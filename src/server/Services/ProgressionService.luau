@@ -104,6 +104,7 @@ function ProgressionService.addXp(
 		gained += 1
 		onLevelUp(player, professionId, progress.level)
 	end
+	DataService.markDirty(profile)
 	return gained
 end
 
@@ -113,6 +114,7 @@ function ProgressionService.setLevel(profile: DataService.Profile, professionId:
 	assert(progress, `Métier inconnu : {professionId}`)
 	progress.level = math.clamp(math.floor(level), 1, Professions.MaxLevel)
 	progress.xp = 0
+	DataService.markDirty(profile)
 end
 
 -- ===== Zones =====
@@ -183,6 +185,7 @@ local function enterZone(player: Player, gate: BasePart, zoneId: string)
 			return
 		end
 		profile.zones[zoneId] = true
+		DataService.markDirty(profile)
 		AnnounceService.tell(player, `{Zones[zoneId].name} unlocked!`, MILESTONE_COLOR)
 	end
 
@@ -207,6 +210,7 @@ local function setupGate(gate: Instance)
 	prompt.ObjectText = Zones[zone].name
 	prompt.MaxActivationDistance = GATE_DISTANCE
 	prompt.RequiresLineOfSight = false
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- dessiné par PromptController (client)
 	prompt.Parent = part
 	prompt.Triggered:Connect(function(player)
 		enterZone(player, part, zone)

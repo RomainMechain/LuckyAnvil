@@ -1,0 +1,161 @@
+--!strict
+-- Envoie à chaque joueur la « vue client » de son profil (remote StateUpdated) quand il change.
+-- La vue contient seulement ce que l'interface affiche : niveaux, piles, objets, et le livre de recettes
+-- limité aux recettes connues et aux recettes cachées DÉJÀ découvertes (les autres ne sont qu'un nombre).
+--
+-- Les changements d'une même frame sont regroupés : un craft qui retire 3 piles et en ajoute une
+-- n'envoie qu'une seule vue.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Resources = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Resources"))
+local Recipes = require(ServerStorage:WaitForChild("Recipes"))
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
+local CraftService = require(script.Parent:WaitForChild("CraftService"))
+
+local ClientStateService = {}
+
+local remote: RemoteEvent
+local pending: { [Player]: boolean } = {}
+local scheduled = false
+
+local function displayName(id: string): string
+	local resource = Resources[id]
+	if resource then
+		return resource.name
+	end
+	local recipe = Recipes.ById[id]
+	return if recipe then recipe.name else id
+end
+
+local function buildView(profile: DataService.Profile)
+	local professions = {}
+	for id, progress in profile.professions do
+		professions[id] = {
+			level = progress.level,
+			xp = progress.xp,
+			xpToNext = ProgressionService.xpToNext(progress.level),
+			title = ProgressionService.getTitle(profile, id),
+		}
+	end
+
+	local stacks = {}
+	for id, qty in profile.stacks do
+		local info = CraftService.parseStack(id)
+		if info then
+			table.insert(stacks, {
+				id = id,
+				baseId = info.baseId,
+				name = CraftService.stackName(id),
+				qty = qty,
+				variant = info.variant.id,
+				luckPerUnit = info.luckPerUnit,
+				category = if Resources[info.baseId] then "Resource" else "Intermediate",
+				icon = CraftService.iconOf(info.baseId),
+			})
+		end
+	end
+
+	local items = {}
+	for _, item in profile.items do
+		local recipe = Recipes.ById[item.id]
+		table.insert(items, {
+			uid = item.uid,
+			id = item.id,
+			name = if recipe then recipe.name else item.id,
+			category = if recipe then recipe.category else "Weapon",
+			rarity = item.rarity,
+			traits = item.traits,
+			icon = CraftService.iconOf(item.id),
+		})
+	end
+
+	local entries = {}
+	local hiddenTotal, hiddenDiscovered, discoveredCount = 0, 0, 0
+	for _, recipe in Recipes.List do
+		local discovered = profile.discovered[recipe.id] == true
+		if discovered then
+			discoveredCount += 1
+		end
+		if recipe.hidden then
+			hiddenTotal += 1
+			if discovered then
+				hiddenDiscovered += 1
+			end
+		end
+		-- Une recette cachée non découverte ne quitte jamais le serveur
+		if not recipe.hidden or discovered then
+			local ingredients = {}
+			for id, qty in recipe.ingredients do
+				table.insert(
+					ingredients,
+					{ id = id, name = displayName(id), qty = qty, icon = CraftService.iconOf(id) }
+				)
+			end
+			table.sort(ingredients, function(a, b)
+				return a.qty > b.qty
+			end)
+			table.insert(entries, {
+				id = recipe.id,
+				name = recipe.name,
+				category = recipe.category,
+				description = recipe.description,
+				minLevel = recipe.minLevel,
+				hidden = recipe.hidden,
+				discovered = discovered,
+				ingredients = ingredients,
+				icon = CraftService.iconOf(recipe.id),
+			})
+		end
+	end
+
+	return {
+		coins = profile.coins,
+		professions = professions,
+		stacks = stacks,
+		items = items,
+		book = {
+			entries = entries,
+			total = #Recipes.List,
+			discoveredCount = discoveredCount,
+			hiddenTotal = hiddenTotal,
+			hiddenDiscovered = hiddenDiscovered,
+		},
+	}
+end
+
+local function flush()
+	scheduled = false
+	for player in pending do
+		pending[player] = nil
+		local profile = DataService.get(player)
+		if profile and player.Parent then
+			remote:FireClient(player, buildView(profile))
+		end
+	end
+end
+
+function ClientStateService:Init()
+	remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("StateUpdated") :: RemoteEvent
+	DataService.onDirty(function(player)
+		pending[player] = true
+		if not scheduled then
+			scheduled = true
+			task.defer(flush)
+		end
+	end)
+end
+
+-- Profils chargés avant l'abonnement ci-dessus : on leur envoie une première vue.
+function ClientStateService:Start()
+	for _, player in game:GetService("Players"):GetPlayers() do
+		local profile = DataService.get(player)
+		if profile then
+			DataService.markDirty(profile)
+		end
+	end
+end
+
+return ClientStateService

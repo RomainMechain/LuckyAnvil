@@ -236,6 +236,7 @@ local function setupNode(instance: Instance)
 	prompt.HoldDuration = Economy.Harvest.BreakTime.BareHands
 	prompt.MaxActivationDistance = PROMPT_DISTANCE
 	prompt.RequiresLineOfSight = false
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- dessiné par PromptController (client)
 	prompt.Parent = anchor
 
 	local node: Node = {

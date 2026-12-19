@@ -1,0 +1,189 @@
+--!strict
+-- HUD de jeu (maquette « HUD — écran de jeu ») : niveaux des métiers en haut à gauche, pièces et chance
+-- en haut au centre, gros boutons RECIPES / ANVIL / BAG à gauche.
+-- Boutique, quêtes du jour et récompense quotidienne viendront avec leurs systèmes (périmètre V1, point 8).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local UI = script.Parent.Parent:WaitForChild("UI")
+local Theme = require(UI:WaitForChild("Theme"))
+local C = require(UI:WaitForChild("Components"))
+local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local UIController = require(script.Parent:WaitForChild("UIController"))
+local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
+
+local HudController = {}
+
+type ProfessionRow = { level: TextLabel, fill: Frame }
+
+local rows: { [string]: ProfessionRow } = {}
+local coinsLabel: TextLabel
+local luckLabel: TextLabel
+
+local function formatNumber(n: number): string
+	local s = tostring(math.floor(n))
+	local formatted = string.reverse(s):gsub("(%d%d%d)", "%1,")
+	formatted = string.reverse(formatted)
+	return (formatted:gsub("^,", ""))
+end
+
+local function professionRow(parent: Instance, order: number, id: string, label: string, glyph: string, color: Color3)
+	local row = C.new("Frame", {
+		Name = id,
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 50),
+		LayoutOrder = order,
+		Parent = parent,
+	})
+	C.label({
+		Text = glyph,
+		TextSize = 30,
+		Size = UDim2.fromOffset(44, 50),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = row,
+	})
+	C.title(label, 24, Theme.Colors.Text, {
+		Size = UDim2.new(0.6, -52, 0, 26),
+		Position = UDim2.fromOffset(52, 0),
+		Parent = row,
+	})
+	local level = C.title("LV 1", 24, color, {
+		Size = UDim2.new(0.4, 0, 0, 26),
+		Position = UDim2.fromScale(0.6, 0),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = row,
+	})
+	local _, fill = C.progress(color, {
+		Size = UDim2.new(1, -52, 0, 16),
+		Position = UDim2.fromOffset(52, 30),
+		Parent = row,
+	})
+	rows[id] = { level = level, fill = fill }
+end
+
+local function pill(parent: Instance, position: UDim2, width: number): Frame
+	return C.new("Frame", {
+		BackgroundColor3 = Theme.Colors.Section,
+		Size = UDim2.fromOffset(width, 62),
+		Position = position,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Parent = parent,
+	}, { C.corner(31), C.stroke(4) })
+end
+
+local function sideButton(parent: Instance, order: number, text: string, glyph: string, color: Color3, window: string)
+	local container, face = C.button({
+		color = color,
+		size = UDim2.fromOffset(104, 104),
+		radius = 20,
+		depth = 8,
+		onClick = function()
+			UIController.toggle(window)
+		end,
+		parent = parent,
+	})
+	container.LayoutOrder = order
+	C.label({
+		Text = glyph,
+		TextSize = 40,
+		Size = UDim2.fromScale(1, 0.62),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = face,
+	})
+	C.title(text, 21, Theme.Colors.Text, {
+		Size = UDim2.fromScale(1, 0.34),
+		Position = UDim2.fromScale(0, 0.6),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = face,
+	})
+end
+
+local function build()
+	local hud = UIController.layers().hud
+
+	-- Métiers (en haut à gauche)
+	local card = C.new("Frame", {
+		Name = "Professions",
+		BackgroundColor3 = Theme.Colors.Section,
+		BackgroundTransparency = 0.05,
+		Size = UDim2.fromOffset(330, 128),
+		Position = UDim2.fromOffset(16, 12),
+		Parent = hud,
+	}, {
+		C.corner(22),
+		C.stroke(4),
+		C.padding(10, 18, 10, 12),
+		C.list(Enum.FillDirection.Vertical, 6),
+	})
+	professionRow(card, 1, "Miner", "MINER", "⛏️", Theme.Colors.Green)
+	professionRow(card, 2, "Blacksmith", "SMITH", "⚔️", Theme.Colors.Orange)
+
+	-- Pièces et chance (en haut au centre)
+	local coins = pill(hud, UDim2.new(0.5, -115, 0, 12), 220)
+	C.new("Frame", {
+		Name = "Coin",
+		BackgroundColor3 = Theme.Colors.Gold,
+		Size = UDim2.fromOffset(38, 38),
+		Position = UDim2.new(0, 14, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Parent = coins,
+	}, { C.corner(999), C.stroke(4, Theme.darken(Theme.Colors.Gold, 0.4)) })
+	coinsLabel = C.title("0", 34, Theme.Colors.Text, {
+		Size = UDim2.new(1, -70, 1, 0),
+		Position = UDim2.fromOffset(62, 0),
+		Parent = coins,
+	})
+
+	local luck = pill(hud, UDim2.new(0.5, 125, 0, 12), 220)
+	C.label({
+		Text = "🍀",
+		TextSize = 32,
+		Size = UDim2.fromOffset(50, 62),
+		Position = UDim2.fromOffset(12, 0),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = luck,
+	})
+	luckLabel = C.title("LUCK ×1.00", 30, Theme.Colors.Green, {
+		Size = UDim2.new(1, -70, 1, 0),
+		Position = UDim2.fromOffset(62, 0),
+		Parent = luck,
+	})
+
+	-- Boutons latéraux
+	local column = C.new("Frame", {
+		Name = "SideButtons",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(110, 360),
+		Position = UDim2.new(0, 16, 0.5, 40),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Parent = hud,
+	}, { C.list(Enum.FillDirection.Vertical, 14) })
+	sideButton(column, 1, "RECIPES", "📖", Theme.Colors.Purple, "Recipes")
+	sideButton(column, 2, "ANVIL", "🔨", Theme.Colors.Orange, "Anvil")
+	sideButton(column, 3, "BAG", "🎒", Theme.Colors.Blue, "Bag")
+end
+
+local function refresh(state: ClientState.State)
+	for id, row in rows do
+		local profession = state.professions[id]
+		if profession then
+			row.level.Text = `LV {profession.level}`
+			C.setProgress(row.fill, profession.xp / math.max(profession.xpToNext, 1))
+		end
+	end
+	coinsLabel.Text = formatNumber(state.coins)
+	-- Chance de base du joueur (niveau de Forgeron), sans les bonus des ingrédients
+	local smith = state.professions.Blacksmith
+	local luck = RarityRoll.luck(if smith then smith.level else 1, 0)
+	luckLabel.Text = string.format("LUCK ×%.2f", luck)
+end
+
+function HudController:Init()
+	build()
+end
+
+function HudController:Start()
+	ClientState.onChanged(refresh)
+end
+
+return HudController

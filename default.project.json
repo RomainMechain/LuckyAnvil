@@ -26,7 +26,15 @@
 				},
 				"Announce": {
 					"$className": "RemoteEvent"
+				},
+				"StateUpdated": {
+					"$className": "RemoteEvent"
 				}
+			}
+		},
+		"StarterGui": {
+			"$properties": {
+				"ScreenOrientation": "LandscapeSensor"
 			}
 		},
 		"StarterPlayer": {

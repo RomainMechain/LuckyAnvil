@@ -74,6 +74,27 @@ local function migrate(data: Profile)
 	end
 end
 
+-- ===== Changements du profil =====
+-- Chaque modification marque le profil « sale » ; ClientStateService envoie alors la nouvelle vue au client.
+-- Les fonctions ci-dessous (addStack, addItem...) le font toutes seules ; une modification directe du profil
+-- (ex. profile.discovered[id] = true) doit appeler DataService.markDirty(profile).
+
+local owners: { [Profile]: Player } = setmetatable({}, { __mode = "k" }) :: any
+local dirtyListeners: { (Player) -> () } = {}
+
+function DataService.onDirty(listener: (Player) -> ())
+	table.insert(dirtyListeners, listener)
+end
+
+function DataService.markDirty(profile: Profile)
+	local player = owners[profile]
+	if player then
+		for _, listener in dirtyListeners do
+			listener(player)
+		end
+	end
+end
+
 local function loadProfile(player: Player)
 	local session = playerStore:StartSessionAsync(`Player_{player.UserId}`, {
 		-- Abandonne si le joueur part pendant le chargement
@@ -98,7 +119,9 @@ local function loadProfile(player: Player)
 
 	if player.Parent == Players then
 		sessions[player] = session
+		owners[session.Data] = player
 		print(`[Data] Profil de {player.Name} chargé ({ProfileStore.DataStoreState})`)
+		DataService.markDirty(session.Data) -- première vue envoyée au client
 	else
 		session:EndSession() -- parti pendant le chargement
 	end
@@ -133,6 +156,7 @@ end
 function DataService.addStack(profile: Profile, id: string, qty: number)
 	local newQty = DataService.getStack(profile, id) + qty
 	profile.stacks[id] = if newQty > 0 then newQty else nil
+	DataService.markDirty(profile)
 end
 
 function DataService.hasStacks(profile: Profile, wanted: { [string]: number }): boolean
@@ -158,6 +182,7 @@ end
 function DataService.addItem(profile: Profile, id: string, rarity: string, traits: { string }): Item
 	local item: Item = { uid = HttpService:GenerateGUID(false), id = id, rarity = rarity, traits = traits }
 	table.insert(profile.items, item)
+	DataService.markDirty(profile)
 	return item
 end
 
@@ -168,6 +193,8 @@ function DataService.reset(player: Player): boolean
 		return false
 	end
 	session.Data = makeTemplate()
+	owners[session.Data] = player
+	DataService.markDirty(session.Data)
 	return true
 end
 

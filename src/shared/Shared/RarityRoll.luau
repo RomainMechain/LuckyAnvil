@@ -22,7 +22,11 @@ end
 
 -- Probabilités de chaque rareté (même ordre que Rarities.List), somme = 1.
 function RarityRoll.probabilities(level: number, bonus: number): { number }
-	local luck = RarityRoll.luck(level, bonus)
+	return RarityRoll.probabilitiesForLuck(RarityRoll.luck(level, bonus))
+end
+
+-- Même calcul à partir d'un multiplicateur de chance déjà connu (ex. renvoyé par le serveur après un craft).
+function RarityRoll.probabilitiesForLuck(luck: number): { number }
 	local weights: { number } = {}
 	local total = 0
 	for i, rarity in Rarities.List do

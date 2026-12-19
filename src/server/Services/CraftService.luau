@@ -18,6 +18,7 @@ local TraitRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild(
 local StackId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StackId"))
 local NodeVariants = require(Config:WaitForChild("NodeVariants"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
+local Icons = require(ServerStorage:WaitForChild("Icons"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
@@ -33,6 +34,8 @@ export type CraftResult = {
 	status: "Crafted" | "Failed" | "LevelTooLow" | "MissingIngredients" | "TooFar" | "TooFast" | "Invalid",
 	itemId: string?,
 	itemName: string?,
+	category: string?,
+	icon: string?,
 	rarity: string?,
 	traits: { string }?,
 	uid: string?,
@@ -136,6 +139,12 @@ function CraftService.parseStack(id: string): StackInfo?
 		return nil -- seuls les intermédiaires avec porteurs ont des variantes
 	end
 	return { baseId = baseId, variant = variant, luckPerUnit = variant.luckBonus * sourceUnits(baseId) }
+end
+
+-- Icône d'un objet ou d'une ressource (ServerStorage/Icons), nil si pas encore importée.
+function CraftService.iconOf(baseId: string): string?
+	local icon = Icons[baseId]
+	return if icon and icon ~= "" then icon else nil
 end
 
 -- Nom affiché d'une pile : « Pure Copper », « Ancient Copper Ingot ».
@@ -303,7 +312,13 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 		baseXp += qty * rawXp(id)
 	end
 
-	local result: CraftResult = { status = "Crafted", itemId = recipe.id, itemName = recipe.name }
+	local result: CraftResult = {
+		status = "Crafted",
+		itemId = recipe.id,
+		itemName = recipe.name,
+		category = recipe.category,
+		icon = CraftService.iconOf(recipe.id),
+	}
 	local xp: number
 	if recipe.category == "Intermediate" then
 		-- Intermédiaire : pas de rareté, s'empile, moitié de l'XP, hérite de la variante de ses porteurs
@@ -334,16 +349,26 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 		xp = baseXp * rarity.craftXpMult
 
 		if rarity.announce then
-			AnnounceService.announce(`{player.DisplayName} forged a {rarity.name} {recipe.name}!`, rarity.color)
+			AnnounceService.announce(
+				`{player.DisplayName} forged a <font color="#{rarity.color:ToHex()}">{string.upper(rarity.name)}</font> {recipe.name}!`,
+				rarity.color
+			)
 		end
 	end
 
-	-- Première découverte d'une recette cachée
-	if recipe.hidden and not profile.discovered[recipe.id] then
+	-- Première fois que le joueur réussit cette recette : elle compte dans « Discovered x / 30 » du livre.
+	-- Pour une recette cachée, c'est une découverte : bonus d'XP et annonce à tout le serveur.
+	if not profile.discovered[recipe.id] then
 		profile.discovered[recipe.id] = true
-		result.firstDiscovery = true
-		xp += Economy.Craft.DiscoveryXpBase + Economy.Craft.DiscoveryXpPerLevel * recipe.minLevel
-		AnnounceService.announce(`{player.DisplayName} discovered the {recipe.name}!`, DISCOVERY_COLOR)
+		DataService.markDirty(profile)
+		if recipe.hidden then
+			result.firstDiscovery = true
+			xp += Economy.Craft.DiscoveryXpBase + Economy.Craft.DiscoveryXpPerLevel * recipe.minLevel
+			AnnounceService.announce(
+				`{player.DisplayName} discovered the <font color="#{DISCOVERY_COLOR:ToHex()}">{recipe.name}</font>!`,
+				DISCOVERY_COLOR
+			)
+		end
 	end
 
 	ProgressionService.addXp(player, profile, "Blacksmith", xp)
@@ -367,6 +392,33 @@ function CraftService:Init()
 	Players.PlayerRemoving:Connect(function(player)
 		lastCraft[player] = nil
 	end)
+end
+
+-- Prompt « Use Anvil » sur chaque établi : le client l'écoute pour ouvrir l'interface de l'établi.
+local function setupWorkbench(bench: Instance)
+	local anchor = if bench:IsA("BasePart")
+		then bench
+		elseif bench:IsA("Model") then bench.PrimaryPart or bench:FindFirstChildWhichIsA("BasePart", true)
+		else nil
+	if not anchor then
+		return
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "AnvilPrompt"
+	prompt.ActionText = "Use Anvil"
+	prompt.ObjectText = "Lucky Anvil"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = MAX_DISTANCE - 4
+	prompt.RequiresLineOfSight = false
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- dessiné par PromptController (client)
+	prompt.Parent = anchor
+end
+
+function CraftService:Start()
+	CollectionService:GetInstanceAddedSignal(WORKBENCH_TAG):Connect(setupWorkbench)
+	for _, bench in CollectionService:GetTagged(WORKBENCH_TAG) do
+		setupWorkbench(bench)
+	end
 end
 
 return CraftService
