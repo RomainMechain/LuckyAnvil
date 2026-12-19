@@ -3,7 +3,13 @@
 	"tree": {
 		"$className": "DataModel",
 		"ServerScriptService": {
-			"$path": "src/server"
+			"$path": "src/server",
+			"Packages": {
+				"$className": "Folder",
+				"ProfileStore": {
+					"$path": "vendor/ProfileStore/ProfileStore.luau"
+				}
+			}
 		},
 		"ServerStorage": {
 			"$path": "src/serverstorage",

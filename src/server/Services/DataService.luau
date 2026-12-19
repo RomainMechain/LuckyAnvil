@@ -1,16 +1,25 @@
 --!strict
--- Profil des joueurs, gardé EN MÉMOIRE pour l'instant (perdu en quittant). La sauvegarde viendra à l'étape suivante.
+-- Profil des joueurs, sauvegardé avec ProfileStore (par-dessus DataStoreService).
+--
+-- Pourquoi ProfileStore : verrou de session (un profil n'est ouvert que sur UN serveur à la fois, ce qui empêche
+-- la duplication d'objets quand un joueur change vite de serveur), sauvegarde automatique, sauvegarde garantie
+-- à la déconnexion et à l'arrêt du serveur, et Reconcile() qui ajoute aux anciens profils les champs créés plus tard.
 --
 -- L'inventaire a deux parties :
 --   stacks : ressources et intermédiaires, simples compteurs (« Wood = 12 », « CopperIngot = 2 »)
 --   items  : objets finis, chacun unique (rareté, plus tard traits), avec un identifiant
--- Les recettes ne prennent que des stacks en ingrédients (vérifié par ConfigValidator).
+-- Les données doivent rester sérialisables : nombres, chaînes, booléens, tables (pas d'Instance ni de Color3).
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
 
 local Professions = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Professions"))
+local ProfileStore = require(ServerScriptService:WaitForChild("Packages"):WaitForChild("ProfileStore"))
+
+-- Changer ce nom repart de profils vides (utile pour un reset complet avant la sortie).
+local STORE_NAME = "PlayerData"
 
 export type Item = {
 	uid: string,
@@ -31,11 +40,7 @@ export type Profile = {
 	discovered: { [string]: boolean }, -- recettes cachées découvertes
 }
 
-local DataService = {}
-
-local profiles: { [Player]: Profile } = {}
-
-local function newProfile(): Profile
+local function makeTemplate(): Profile
 	local professions: { [string]: ProfessionProgress } = {}
 	for _, profession in Professions.List do
 		professions[profession.id] = { level = 1, xp = 0 }
@@ -49,21 +54,62 @@ local function newProfile(): Profile
 	}
 end
 
--- Les profils sont créés dans Init : ils existent avant que les autres services démarrent.
-function DataService:Init()
-	Players.PlayerAdded:Connect(function(player)
-		profiles[player] = newProfile()
+local playerStore = ProfileStore.New(STORE_NAME, makeTemplate())
+
+local DataService = {}
+
+-- Sessions ProfileStore ouvertes, par joueur. Un joueur absent de cette table n'a pas (encore) de profil.
+local sessions: { [Player]: ProfileStore.Profile<Profile> } = {}
+
+local function loadProfile(player: Player)
+	local session = playerStore:StartSessionAsync(`Player_{player.UserId}`, {
+		-- Abandonne si le joueur part pendant le chargement
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+	if session == nil then
+		-- Échec (DataStore indisponible, ou session bloquée ailleurs) : on ne joue pas sans sauvegarde.
+		player:Kick("Could not load your data. Please rejoin.")
+		return
+	end
+
+	session:AddUserId(player.UserId) -- conformité RGPD (suppression des données sur demande)
+	session:Reconcile()
+	session.OnSessionEnd:Connect(function()
+		sessions[player] = nil
+		-- La session peut se terminer parce qu'un autre serveur a pris le profil
+		player:Kick("Your data was opened on another server. Please rejoin.")
 	end)
+
+	if player.Parent == Players then
+		sessions[player] = session
+		print(`[Data] Profil de {player.Name} chargé ({ProfileStore.DataStoreState})`)
+	else
+		session:EndSession() -- parti pendant le chargement
+	end
+end
+
+function DataService:Init()
+	Players.PlayerAdded:Connect(loadProfile)
 	for _, player in Players:GetPlayers() do
-		profiles[player] = profiles[player] or newProfile()
+		task.spawn(loadProfile, player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
-		profiles[player] = nil
+		local session = sessions[player]
+		if session then
+			session:EndSession() -- sauvegarde finale et libération du verrou
+		end
+	end)
+	ProfileStore.OnError:Connect(function(message: string, storeName: string, key: string)
+		warn(`[Data] Erreur ProfileStore ({storeName}/{key}) : {message}`)
 	end)
 end
 
+-- Profil du joueur, ou nil s'il n'est pas encore chargé. Les modifications sont sauvegardées automatiquement.
 function DataService.get(player: Player): Profile?
-	return profiles[player]
+	local session = sessions[player]
+	return if session then session.Data else nil
 end
 
 function DataService.getStack(profile: Profile, id: string): number
@@ -99,6 +145,16 @@ function DataService.addItem(profile: Profile, id: string, rarity: string): Item
 	local item: Item = { uid = HttpService:GenerateGUID(false), id = id, rarity = rarity }
 	table.insert(profile.items, item)
 	return item
+end
+
+-- Remet le profil à zéro (outils de développement).
+function DataService.reset(player: Player): boolean
+	local session = sessions[player]
+	if not session then
+		return false
+	end
+	session.Data = makeTemplate()
+	return true
 end
 
 return DataService

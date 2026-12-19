@@ -6,6 +6,7 @@
 --       !give <Id> <quantité>        ex. !give Copper 10
 --       !level <Métier> <niveau>     ex. !level Blacksmith 4
 --       !craft <Id:qte> [Id:qte] ... ex. !craft CopperIngot:2 WoodenHandle:1 (mêmes vérifications que l'établi)
+--       !reset                       remet le profil à zéro (sauvegardé)
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -156,6 +157,10 @@ local function onChat(player: Player, message: string)
 		end
 		local result = CraftService.craft(player, ingredients)
 		print(`[DevTools] Résultat : {result.status}`, result)
+	elseif command == "!reset" then
+		if DataService.reset(player) then
+			print(`[DevTools] Profil de {player.Name} remis à zéro`)
+		end
 	end
 end
 
