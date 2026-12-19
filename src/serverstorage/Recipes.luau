@@ -26,6 +26,10 @@ export type Recipe = {
 	name: string, -- texte affiché (anglais)
 	category: Category,
 	ingredients: { [string]: number },
+	-- Intermédiaires : ingrédients qui transmettent leur variante (Pur, Ancien). L'intermédiaire prend le rang le plus
+	-- bas de ses porteurs : un lingot n'est Pur que si tous ses cuivres sont Purs (ou mieux). Le bois de combustion
+	-- ne compte pas.
+	variantSources: { string }?,
 	minLevel: number, -- niveau de Forgeron minimum
 	hidden: boolean,
 	description: string,
@@ -43,6 +47,7 @@ local Recipes: { Recipe } = {
 		name = "Wooden Handle",
 		category = "Intermediate",
 		ingredients = { Wood = 3 },
+		variantSources = { "Wood" },
 		minLevel = 1,
 		hidden = false,
 		description = "The base of almost every weapon and tool.",
@@ -53,6 +58,7 @@ local Recipes: { Recipe } = {
 		name = "Copper Ingot",
 		category = "Intermediate",
 		ingredients = { Copper = 3, Wood = 1 },
+		variantSources = { "Copper" },
 		minLevel = 1,
 		hidden = false,
 		description = "Your first metal.",
@@ -64,6 +70,7 @@ local Recipes: { Recipe } = {
 		name = "Iron Ingot",
 		category = "Intermediate",
 		ingredients = { Iron = 3, Wood = 1 },
+		variantSources = { "Iron" },
 		minLevel = 8,
 		hidden = false,
 		description = "The metal of the Deep Mine.",
@@ -75,6 +82,7 @@ local Recipes: { Recipe } = {
 		name = "Silver Ingot",
 		category = "Intermediate",
 		ingredients = { Silver = 3, Wood = 1 },
+		variantSources = { "Silver" },
 		minLevel = 15,
 		hidden = false,
 		description = "A precious metal.",
@@ -86,6 +94,7 @@ local Recipes: { Recipe } = {
 		name = "Cut Quartz",
 		category = "Intermediate",
 		ingredients = { Quartz = 2, Stone = 1 },
+		variantSources = { "Quartz" },
 		minLevel = 12,
 		hidden = false,
 		description = "They say it is used in secret recipes...",
@@ -250,6 +259,7 @@ local Recipes: { Recipe } = {
 		name = "Light Steel",
 		category = "Intermediate",
 		ingredients = { IronIngot = 1, CopperIngot = 1 },
+		variantSources = { "IronIngot", "CopperIngot" },
 		minLevel = 12,
 		hidden = true,
 		description = "An intermediate alloy.",

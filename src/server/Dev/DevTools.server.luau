@@ -11,7 +11,6 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
@@ -24,7 +23,6 @@ local DataService = require(Services:WaitForChild("DataService"))
 local ProgressionService = require(Services:WaitForChild("ProgressionService"))
 local CraftService = require(Services:WaitForChild("CraftService"))
 local HarvestService = require(Services:WaitForChild("HarvestService"))
-local ResourceId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ResourceId"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 
 -- ===== Scène de test =====
@@ -99,12 +97,7 @@ end
 -- ===== Commandes de chat =====
 
 local function nameOf(id: string): string
-	local resourceName = ResourceId.displayName(id)
-	if resourceName then
-		return resourceName
-	end
-	local recipe = Recipes.ById[id]
-	return if recipe then recipe.name else id
+	return CraftService.stackName(id)
 end
 
 local function printInventory(player: Player, profile: DataService.Profile)
@@ -138,7 +131,7 @@ local function onChat(player: Player, message: string)
 	elseif command == "!give" then
 		local id, qty = args[2], tonumber(args[3]) or 1
 		local recipe = id and Recipes.ById[id]
-		if not id or (not ResourceId.parse(id) and not recipe) then
+		if not id or (not CraftService.parseStack(id) and not recipe) then
 			warn(`[DevTools] Id inconnu : {id}`)
 			return
 		end

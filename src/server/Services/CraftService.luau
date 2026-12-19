@@ -14,7 +14,8 @@ local Resources = require(Config:WaitForChild("Resources"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Economy = require(Config:WaitForChild("Economy"))
 local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
-local ResourceId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ResourceId"))
+local StackId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StackId"))
+local NodeVariants = require(Config:WaitForChild("NodeVariants"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
@@ -87,19 +88,95 @@ local function nearWorkbench(player: Player): boolean
 	return false
 end
 
-type Ingredients = {
-	stacks: { [string]: number }, -- ce qui sera retiré de l'inventaire (« Copper_Pure = 2, Copper = 1 »)
-	base: { [string]: number }, -- variantes ramenées à leur ressource (« Copper = 3 ») : sert à trouver la recette
-	luckBonus: number, -- somme des bonus des ressources Pures / Anciennes, par unité
+-- Nombre d'unités « porteuses » contenues dans une pile : 1 pour une ressource, et pour un intermédiaire
+-- la somme de ses porteurs (Lingot de cuivre = 3 cuivres, Acier léger = 3 fers + 3 cuivres = 6).
+-- Un intermédiaire Pur vaut ainsi le bonus de toutes les ressources Pures qu'il contient.
+local sourceUnitsCache: { [string]: number } = {}
+local function sourceUnits(id: string): number
+	local cached = sourceUnitsCache[id]
+	if cached then
+		return cached
+	end
+	local total = 0
+	if Resources[id] then
+		total = 1
+	else
+		local recipe = Recipes.ById[id]
+		for _, sourceId in recipe.variantSources or {} do
+			total += recipe.ingredients[sourceId] * sourceUnits(sourceId)
+		end
+	end
+	sourceUnitsCache[id] = total
+	return total
+end
+
+type StackInfo = {
+	baseId: string, -- « Copper » pour « Copper_Pure », « CopperIngot » pour « CopperIngot_Ancient »
+	variant: NodeVariants.VariantDef,
+	luckPerUnit: number, -- bonus de chance apporté par une unité posée à l'établi
 }
 
+-- Décompose un id de pile (ressource ou intermédiaire, avec ou sans variante). nil si invalide.
+function CraftService.parseStack(id: string): StackInfo?
+	local resource, resourceVariant = StackId.parseResource(id)
+	if resource and resourceVariant then
+		return { baseId = resource.id, variant = resourceVariant, luckPerUnit = resourceVariant.luckBonus }
+	end
+	local baseId, variantId = StackId.split(id)
+	local recipe, variant = Recipes.ById[baseId], NodeVariants[variantId]
+	if not recipe or not variant or id ~= StackId.make(baseId, variantId) then
+		return nil
+	end
+	if variant.id ~= "Normal" and not recipe.variantSources then
+		return nil -- seuls les intermédiaires avec porteurs ont des variantes
+	end
+	return { baseId = baseId, variant = variant, luckPerUnit = variant.luckBonus * sourceUnits(baseId) }
+end
+
+-- Nom affiché d'une pile : « Pure Copper », « Ancient Copper Ingot ».
+function CraftService.stackName(id: string): string
+	local info = CraftService.parseStack(id)
+	if not info then
+		return id
+	end
+	local resource = Resources[info.baseId]
+	local name = if resource then resource.name else Recipes.ById[info.baseId].name
+	return if info.variant.name == "" then name else `{info.variant.name} {name}`
+end
+
+type Ingredients = {
+	stacks: { [string]: StackInfo }, -- piles posées, par id
+	quantities: { [string]: number }, -- ce qui sera retiré de l'inventaire (« Copper_Pure = 2, Copper = 1 »)
+	base: { [string]: number }, -- variantes ramenées à leur type (« Copper = 3 ») : sert à trouver la recette
+	luckBonus: number, -- somme des bonus des piles Pures / Anciennes, par unité
+}
+
+-- Variante héritée par un intermédiaire : le rang le plus bas parmi les piles de ses porteurs.
+-- Copper_Pure ×3 → Lingot Pur ; Copper_Pure ×2 + Copper ×1 → Lingot normal.
+local function inheritedVariant(recipe: Recipes.Recipe, ingredients: Ingredients): NodeVariants.VariantDef
+	local sources = recipe.variantSources
+	if not sources then
+		return NodeVariants.Normal
+	end
+	local result = NodeVariants.Ancient
+	for _, sourceId in sources do
+		for _, info in ingredients.stacks do
+			if info.baseId == sourceId and info.variant.rank < result.rank then
+				result = info.variant
+			end
+		end
+	end
+	return result
+end
+
 -- Ne jamais faire confiance au client : on reconstruit une table propre à partir de ce qu'il envoie.
--- Une ressource Pure ou Ancienne compte comme sa version normale : Copper_Pure ×1 + Copper ×2 = Copper ×3.
+-- Une pile Pure ou Ancienne compte comme sa version normale : Copper_Pure ×1 + Copper ×2 = Copper ×3.
 local function parseIngredients(payload: unknown): Ingredients?
 	if typeof(payload) ~= "table" then
 		return nil
 	end
-	local stacks: { [string]: number } = {}
+	local stacks: { [string]: StackInfo } = {}
+	local quantities: { [string]: number } = {}
 	local base: { [string]: number } = {}
 	local luckBonus = 0
 	for id, qty in payload :: { [unknown]: unknown } do
@@ -110,18 +187,14 @@ local function parseIngredients(payload: unknown): Ingredients?
 		if not (qty >= 1 and qty <= MAX_QTY and qty % 1 == 0) then
 			return nil
 		end
-		local baseId: string
-		local resource, variant = ResourceId.parse(id)
-		if resource and variant then
-			baseId = resource.id
-			luckBonus += qty * variant.luckBonus
-		elseif Recipes.ById[id] then
-			baseId = id
-		else
+		local info = CraftService.parseStack(id)
+		if not info then
 			return nil
 		end
-		stacks[id] = qty
-		base[baseId] = (base[baseId] or 0) + qty
+		stacks[id] = info
+		quantities[id] = qty
+		base[info.baseId] = (base[info.baseId] or 0) + qty
+		luckBonus += qty * info.luckPerUnit
 	end
 	-- Les emplacements se comptent sur les types de base
 	local slots = 0
@@ -134,14 +207,14 @@ local function parseIngredients(payload: unknown): Ingredients?
 	if slots < 1 or slots > MAX_SLOTS then
 		return nil
 	end
-	return { stacks = stacks, base = base, luckBonus = luckBonus }
+	return { stacks = stacks, quantities = quantities, base = base, luckBonus = luckBonus }
 end
 
 -- Combinaison inconnue : tout est consommé, la moitié est rendue, plus 1 Débris par emplacement utilisé.
 local function failCraft(player: Player, profile: DataService.Profile, ingredients: Ingredients): CraftResult
-	DataService.removeStacks(profile, ingredients.stacks)
+	DataService.removeStacks(profile, ingredients.quantities)
 	local refunded: { [string]: number } = {}
-	for id, qty in ingredients.stacks do
+	for id, qty in ingredients.quantities do
 		local back = math.floor(qty * Economy.Craft.FailedRefundFraction)
 		if back > 0 then
 			DataService.addStack(profile, id, back)
@@ -178,7 +251,7 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 	if not ingredients then
 		return { status = "Invalid" }
 	end
-	if not DataService.hasStacks(profile, ingredients.stacks) then
+	if not DataService.hasStacks(profile, ingredients.quantities) then
 		return { status = "MissingIngredients" }
 	end
 
@@ -193,7 +266,7 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 		return { status = "LevelTooLow", requiredLevel = recipe.minLevel }
 	end
 
-	DataService.removeStacks(profile, ingredients.stacks)
+	DataService.removeStacks(profile, ingredients.quantities)
 
 	local baseXp = 0
 	for id, qty in ingredients.base do
@@ -203,8 +276,11 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 	local result: CraftResult = { status = "Crafted", itemId = recipe.id, itemName = recipe.name }
 	local xp: number
 	if recipe.category == "Intermediate" then
-		-- Intermédiaire : pas de rareté, s'empile, moitié de l'XP
-		DataService.addStack(profile, recipe.id, 1)
+		-- Intermédiaire : pas de rareté, s'empile, moitié de l'XP, hérite de la variante de ses porteurs
+		local stackId = StackId.make(recipe.id, inheritedVariant(recipe, ingredients).id)
+		DataService.addStack(profile, stackId, 1)
+		result.itemId = stackId
+		result.itemName = CraftService.stackName(stackId)
 		xp = baseXp * Economy.Craft.IntermediateXpFactor
 	else
 		local rarity = RarityRoll.roll(level, ingredients.luckBonus, nextNumber)
@@ -230,7 +306,7 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 	ProgressionService.addXp(player, profile, "Blacksmith", xp)
 	result.xp = xp
 	print(
-		`[Craft] {player.Name} forge {recipe.name}{if result.rarity
+		`[Craft] {player.Name} forge {result.itemName}{if result.rarity
 			then ` ({result.rarity}, chance {string.format("%.2f", result.luck or 1)})`
 			else ""}, +{xp} XP Forgeron{if result.firstDiscovery then " — PREMIÈRE DÉCOUVERTE !" else ""}`
 	)

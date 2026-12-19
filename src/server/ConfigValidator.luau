@@ -89,6 +89,20 @@ function ConfigValidator.run()
 			fail(`Recettes {signatures[sig]} et {recipe.id} : mêmes ingrédients ({sig})`)
 		end
 		signatures[sig] = recipe.id
+		-- Porteurs de variante : intermédiaire seulement, ingrédients de la recette, eux-mêmes capables de variante
+		for _, sourceId in recipe.variantSources or {} do
+			local sourceResource, sourceRecipe = Resources[sourceId], Recipes.ById[sourceId]
+			if recipe.category ~= "Intermediate" then
+				fail(`Recette {recipe.id} : variantSources réservé aux intermédiaires`)
+			elseif not recipe.ingredients[sourceId] then
+				fail(`Recette {recipe.id} : porteur {sourceId} absent des ingrédients`)
+			elseif
+				not (sourceResource and sourceResource.harvestXp > 0)
+				and not (sourceRecipe and sourceRecipe.variantSources)
+			then
+				fail(`Recette {recipe.id} : le porteur {sourceId} ne peut pas avoir de variante`)
+			end
+		end
 		local minRarity = recipe.effects and recipe.effects.minRarity
 		if minRarity and not Rarities.ById[minRarity] then
 			fail(`Recette {recipe.id} : rareté minimale inconnue "{minRarity}"`)

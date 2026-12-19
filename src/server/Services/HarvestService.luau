@@ -15,7 +15,7 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Resources = require(Config:WaitForChild("Resources"))
 local Economy = require(Config:WaitForChild("Economy"))
 local NodeVariants = require(Config:WaitForChild("NodeVariants"))
-local ResourceId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ResourceId"))
+local StackId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StackId"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
@@ -107,7 +107,7 @@ end
 local function applyVariant(node: Node, variant: NodeVariants.VariantDef)
 	node.variant = variant
 	node.instance:SetAttribute("Variant", variant.id)
-	node.prompt.ObjectText = ResourceId.displayName(ResourceId.make(node.resource.id, variant.id)) or node.resource.name
+	node.prompt.ObjectText = StackId.displayName(StackId.make(node.resource.id, variant.id)) or node.resource.name
 
 	clearVariantFx(node)
 	local color = variant.color
@@ -183,7 +183,7 @@ local function harvest(player: Player, node: Node)
 	setVisible(node.instance, false)
 
 	local variant = node.variant
-	local stackId = ResourceId.make(node.resource.id, variant.id)
+	local stackId = StackId.make(node.resource.id, variant.id)
 	local yield = Economy.Harvest.YieldPerNode
 	local xp = node.resource.harvestXp * variant.xpMult
 	DataService.addStack(profile, stackId, yield)
@@ -192,7 +192,7 @@ local function harvest(player: Player, node: Node)
 	end
 	ProgressionService.addXp(player, profile, "Miner", xp)
 
-	local name = ResourceId.displayName(stackId) or stackId
+	local name = StackId.displayName(stackId) or stackId
 	print(`[Harvest] {player.Name} +{yield} {name} (total {DataService.getStack(profile, stackId)}), +{xp} XP Mineur`)
 	if variant.id == "Ancient" then
 		AnnounceService.announce(`{player.DisplayName} found {name}!`, variant.color or Color3.new(1, 1, 1))
