@@ -11,6 +11,7 @@ local Resources = require(Config:WaitForChild("Resources"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Zones = require(Config:WaitForChild("Zones"))
 local Economy = require(Config:WaitForChild("Economy"))
+local NodeVariants = require(Config:WaitForChild("NodeVariants"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 
 local MAX_SLOTS = 3
@@ -35,12 +36,29 @@ function ConfigValidator.run()
 		fail(`Somme des chances de base = {total} (attendu 1)`)
 	end
 
+	-- Ressources et variantes de nœuds
+	for id in Resources do
+		if string.find(id, "_", 1, true) then
+			fail(`Ressource {id} : "_" est réservé aux variantes (Copper_Pure)`)
+		end
+	end
+	local variantChance = 0
+	for _, variant in NodeVariants do
+		variantChance += variant.chance
+	end
+	if variantChance >= 1 then
+		fail(`NodeVariants : somme des chances = {variantChance} (doit rester < 1)`)
+	end
+
 	-- Recettes
 	local signatures: { [string]: string } = {}
 	local hiddenCount = 0
 	for _, recipe in Recipes.List do
 		if Resources[recipe.id] then
 			fail(`Recette {recipe.id} : même id qu'une ressource`)
+		end
+		if string.find(recipe.id, "_", 1, true) then
+			fail(`Recette {recipe.id} : "_" est réservé aux variantes (Copper_Pure)`)
 		end
 		if recipe.hidden then
 			hiddenCount += 1

@@ -14,6 +14,7 @@ local Resources = require(Config:WaitForChild("Resources"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Economy = require(Config:WaitForChild("Economy"))
 local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
+local ResourceId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ResourceId"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
@@ -35,6 +36,7 @@ export type CraftResult = {
 	requiredLevel: number?,
 	refunded: { [string]: number }?,
 	debris: number?,
+	luck: number?, -- multiplicateur de chance utilisé pour le tirage
 }
 
 local CraftService = {}
@@ -85,44 +87,69 @@ local function nearWorkbench(player: Player): boolean
 	return false
 end
 
+type Ingredients = {
+	stacks: { [string]: number }, -- ce qui sera retiré de l'inventaire (« Copper_Pure = 2, Copper = 1 »)
+	base: { [string]: number }, -- variantes ramenées à leur ressource (« Copper = 3 ») : sert à trouver la recette
+	luckBonus: number, -- somme des bonus des ressources Pures / Anciennes, par unité
+}
+
 -- Ne jamais faire confiance au client : on reconstruit une table propre à partir de ce qu'il envoie.
-local function parseIngredients(payload: unknown): { [string]: number }?
+-- Une ressource Pure ou Ancienne compte comme sa version normale : Copper_Pure ×1 + Copper ×2 = Copper ×3.
+local function parseIngredients(payload: unknown): Ingredients?
 	if typeof(payload) ~= "table" then
 		return nil
 	end
-	local ingredients: { [string]: number } = {}
-	local slots = 0
+	local stacks: { [string]: number } = {}
+	local base: { [string]: number } = {}
+	local luckBonus = 0
 	for id, qty in payload :: { [unknown]: unknown } do
 		if typeof(id) ~= "string" or typeof(qty) ~= "number" then
-			return nil
-		end
-		if not Resources[id] and not Recipes.ById[id] then
 			return nil
 		end
 		-- Entier entre 1 et MAX_QTY (rejette aussi NaN et l'infini)
 		if not (qty >= 1 and qty <= MAX_QTY and qty % 1 == 0) then
 			return nil
 		end
+		local baseId: string
+		local resource, variant = ResourceId.parse(id)
+		if resource and variant then
+			baseId = resource.id
+			luckBonus += qty * variant.luckBonus
+		elseif Recipes.ById[id] then
+			baseId = id
+		else
+			return nil
+		end
+		stacks[id] = qty
+		base[baseId] = (base[baseId] or 0) + qty
+	end
+	-- Les emplacements se comptent sur les types de base
+	local slots = 0
+	for _, qty in base do
 		slots += 1
-		ingredients[id] = qty
+		if qty > MAX_QTY then
+			return nil
+		end
 	end
 	if slots < 1 or slots > MAX_SLOTS then
 		return nil
 	end
-	return ingredients
+	return { stacks = stacks, base = base, luckBonus = luckBonus }
 end
 
--- Combinaison inconnue : tout est consommé, la moitié est rendue, plus 1 Débris par ingrédient posé.
-local function failCraft(player: Player, profile: DataService.Profile, ingredients: { [string]: number }): CraftResult
-	DataService.removeStacks(profile, ingredients)
+-- Combinaison inconnue : tout est consommé, la moitié est rendue, plus 1 Débris par emplacement utilisé.
+local function failCraft(player: Player, profile: DataService.Profile, ingredients: Ingredients): CraftResult
+	DataService.removeStacks(profile, ingredients.stacks)
 	local refunded: { [string]: number } = {}
-	local debris = 0
-	for id, qty in ingredients do
+	for id, qty in ingredients.stacks do
 		local back = math.floor(qty * Economy.Craft.FailedRefundFraction)
 		if back > 0 then
 			DataService.addStack(profile, id, back)
 			refunded[id] = back
 		end
+	end
+	local debris = 0
+	for _ in ingredients.base do
 		debris += Economy.Craft.FailedDebrisPerIngredient
 	end
 	DataService.addStack(profile, "Debris", debris)
@@ -151,11 +178,11 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 	if not ingredients then
 		return { status = "Invalid" }
 	end
-	if not DataService.hasStacks(profile, ingredients) then
+	if not DataService.hasStacks(profile, ingredients.stacks) then
 		return { status = "MissingIngredients" }
 	end
 
-	local recipe = Recipes.BySignature[Recipes.signature(ingredients)]
+	local recipe = Recipes.BySignature[Recipes.signature(ingredients.base)]
 	if not recipe then
 		return failCraft(player, profile, ingredients)
 	end
@@ -166,10 +193,10 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 		return { status = "LevelTooLow", requiredLevel = recipe.minLevel }
 	end
 
-	DataService.removeStacks(profile, ingredients)
+	DataService.removeStacks(profile, ingredients.stacks)
 
 	local baseXp = 0
-	for id, qty in ingredients do
+	for id, qty in ingredients.base do
 		baseXp += qty * rawXp(id)
 	end
 
@@ -180,7 +207,8 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 		DataService.addStack(profile, recipe.id, 1)
 		xp = baseXp * Economy.Craft.IntermediateXpFactor
 	else
-		local rarity = RarityRoll.roll(level, 0, nextNumber)
+		local rarity = RarityRoll.roll(level, ingredients.luckBonus, nextNumber)
+		result.luck = RarityRoll.luck(level, ingredients.luckBonus)
 		local minRarityId = recipe.effects and recipe.effects.minRarity
 		local minRarity = minRarityId and Rarities.ById[minRarityId]
 		if minRarity and rarity.index < minRarity.index then
@@ -202,9 +230,9 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 	ProgressionService.addXp(player, profile, "Blacksmith", xp)
 	result.xp = xp
 	print(
-		`[Craft] {player.Name} forge {recipe.name}{if result.rarity then ` ({result.rarity})` else ""}, +{xp} XP Forgeron{if result.firstDiscovery
-			then " — PREMIÈRE DÉCOUVERTE !"
-			else ""}`
+		`[Craft] {player.Name} forge {recipe.name}{if result.rarity
+			then ` ({result.rarity}, chance {string.format("%.2f", result.luck or 1)})`
+			else ""}, +{xp} XP Forgeron{if result.firstDiscovery then " — PREMIÈRE DÉCOUVERTE !" else ""}`
 	)
 	return result
 end

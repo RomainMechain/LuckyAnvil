@@ -4,12 +4,7 @@
 
 return table.freeze({
 	Harvest = table.freeze({
-		-- Nœuds améliorés : chance d'apparition et multiplicateur d'XP.
-		PureChance = 0.05,
-		PureXpMult = 2,
-		AncientChance = 0.005,
-		AncientXpMult = 10,
-		AncientShardDrop = 1, -- Éclats anciens donnés par un nœud Ancien
+		-- Nœuds Purs / Anciens : voir Config/NodeVariants.
 		YieldPerNode = 1, -- PROVISOIRE : ressources données par nœud, non défini dans les docs
 		RespawnSeconds = 5, -- PROVISOIRE : « quelques secondes » dans les docs
 		-- Temps pour casser un nœud (secondes) selon la pioche équipée (id d'objet).
@@ -30,10 +25,7 @@ return table.freeze({
 		FailedDebrisPerIngredient = 1,
 		DiscoveryXpBase = 200, -- 1re découverte d'une recette cachée : 200 + 25 × niveau requis
 		DiscoveryXpPerLevel = 25,
-		-- Bonus ajoutés au multiplicateur de chance, par ressource Pure / Ancienne utilisée.
-		-- PROVISOIRE : les docs ne donnent pas de valeur.
-		PureLuckBonus = 0.05,
-		AncientLuckBonus = 0.25,
+		-- Bonus de chance des ressources Pures / Anciennes : voir Config/NodeVariants.
 	}),
 
 	Sell = table.freeze({

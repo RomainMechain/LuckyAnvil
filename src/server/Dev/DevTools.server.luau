@@ -6,6 +6,7 @@
 --       !give <Id> <quantité>        ex. !give Copper 10
 --       !level <Métier> <niveau>     ex. !level Blacksmith 4
 --       !craft <Id:qte> [Id:qte] ... ex. !craft CopperIngot:2 WoodenHandle:1 (mêmes vérifications que l'établi)
+--       !node <Pure|Ancient|Normal>  change la variante du nœud le plus proche
 --       !reset                       remet le profil à zéro (sauvegardé)
 
 local CollectionService = game:GetService("CollectionService")
@@ -22,7 +23,8 @@ local Services = script.Parent.Parent:WaitForChild("Services")
 local DataService = require(Services:WaitForChild("DataService"))
 local ProgressionService = require(Services:WaitForChild("ProgressionService"))
 local CraftService = require(Services:WaitForChild("CraftService"))
-local Resources = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Resources"))
+local HarvestService = require(Services:WaitForChild("HarvestService"))
+local ResourceId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ResourceId"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 
 -- ===== Scène de test =====
@@ -97,9 +99,9 @@ end
 -- ===== Commandes de chat =====
 
 local function nameOf(id: string): string
-	local resource = Resources[id]
-	if resource then
-		return resource.name
+	local resourceName = ResourceId.displayName(id)
+	if resourceName then
+		return resourceName
 	end
 	local recipe = Recipes.ById[id]
 	return if recipe then recipe.name else id
@@ -135,11 +137,18 @@ local function onChat(player: Player, message: string)
 		printInventory(player, profile)
 	elseif command == "!give" then
 		local id, qty = args[2], tonumber(args[3]) or 1
-		if not id or (not Resources[id] and not Recipes.ById[id]) then
+		local recipe = id and Recipes.ById[id]
+		if not id or (not ResourceId.parse(id) and not recipe) then
 			warn(`[DevTools] Id inconnu : {id}`)
 			return
 		end
-		DataService.addStack(profile, id, qty)
+		if recipe and recipe.category ~= "Intermediate" then
+			for _ = 1, qty do
+				DataService.addItem(profile, id, "Common") -- objet fini : unique, rareté Commune
+			end
+		else
+			DataService.addStack(profile, id, qty)
+		end
 		print(`[DevTools] +{qty} {nameOf(id)}`)
 	elseif command == "!level" then
 		local professionId, level = args[2], tonumber(args[3])
@@ -157,6 +166,14 @@ local function onChat(player: Player, message: string)
 		end
 		local result = CraftService.craft(player, ingredients)
 		print(`[DevTools] Résultat : {result.status}`, result)
+	elseif command == "!node" then
+		local position = player.Character and player.Character:GetPivot().Position
+		local nodeName = position and HarvestService.forceVariant(position, args[2] or "")
+		if nodeName then
+			print(`[DevTools] {nodeName} devient {args[2]}`)
+		else
+			warn("[DevTools] Usage : !node Normal|Pure|Ancient (près d'un nœud)")
+		end
 	elseif command == "!reset" then
 		if DataService.reset(player) then
 			print(`[DevTools] Profil de {player.Name} remis à zéro`)
