@@ -1,8 +1,8 @@
 --!strict
 -- Établi côté serveur. Le client envoie seulement les ingrédients posés : { [id] = quantité }, 3 types maximum.
 -- Le serveur vérifie tout (distance, délai, format, possession, niveau), cherche la recette,
--- tire la rareté et donne l'objet. Le client ne reçoit que le résultat.
--- Version minimale : pas encore de traits, d'annonce serveur ni de « tu es proche ».
+-- tire la rareté et les traits, et donne l'objet. Le client ne reçoit que le résultat.
+-- Annonces à tout le serveur : première découverte d'une recette cachée, objets Légendaires et Mythiques.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -14,12 +14,15 @@ local Resources = require(Config:WaitForChild("Resources"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Economy = require(Config:WaitForChild("Economy"))
 local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
+local TraitRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TraitRoll"))
 local StackId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StackId"))
 local NodeVariants = require(Config:WaitForChild("NodeVariants"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
+local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
 
+local DISCOVERY_COLOR = Color3.fromHex("#ffbf1f")
 local WORKBENCH_TAG = "Workbench"
 local MAX_DISTANCE = 14 -- studs entre le joueur et l'établi
 local COOLDOWN = 0.5 -- secondes entre deux crafts
@@ -31,6 +34,7 @@ export type CraftResult = {
 	itemId: string?,
 	itemName: string?,
 	rarity: string?,
+	traits: { string }?,
 	uid: string?,
 	xp: number?,
 	firstDiscovery: boolean?,
@@ -38,6 +42,7 @@ export type CraftResult = {
 	refunded: { [string]: number }?,
 	debris: number?,
 	luck: number?, -- multiplicateur de chance utilisé pour le tirage
+	close: boolean?, -- échec : « tu es proche » d'une recette cachée
 }
 
 local CraftService = {}
@@ -210,6 +215,26 @@ local function parseIngredients(payload: unknown): Ingredients?
 	return { stacks = stacks, quantities = quantities, base = base, luckBonus = luckBonus }
 end
 
+-- « Tu es proche » : la combinaison contient-elle une bonne part (type ET quantité) des ingrédients
+-- d'une recette cachée que le joueur n'a pas encore découverte ? Seul un booléen part au client.
+local function isClose(profile: DataService.Profile, base: { [string]: number }): boolean
+	for _, recipe in Recipes.List do
+		if recipe.hidden and not profile.discovered[recipe.id] then
+			local slots, correct = 0, 0
+			for id, qty in recipe.ingredients do
+				slots += 1
+				if base[id] == qty then
+					correct += 1
+				end
+			end
+			if correct / slots >= Economy.Craft.CloseHintThreshold then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Combinaison inconnue : tout est consommé, la moitié est rendue, plus 1 Débris par emplacement utilisé.
 local function failCraft(player: Player, profile: DataService.Profile, ingredients: Ingredients): CraftResult
 	DataService.removeStacks(profile, ingredients.quantities)
@@ -227,8 +252,13 @@ local function failCraft(player: Player, profile: DataService.Profile, ingredien
 	end
 	DataService.addStack(profile, "Debris", debris)
 	ProgressionService.addXp(player, profile, "Blacksmith", Economy.Craft.FailedXp)
-	print(`[Craft] {player.Name} : combinaison inconnue, +{debris} Débris, +{Economy.Craft.FailedXp} XP`)
-	return { status = "Failed", refunded = refunded, debris = debris, xp = Economy.Craft.FailedXp }
+	local close = isClose(profile, ingredients.base)
+	print(
+		`[Craft] {player.Name} : combinaison inconnue, +{debris} Débris, +{Economy.Craft.FailedXp} XP{if close
+			then " — l'établi brille : tu es proche !"
+			else ""}`
+	)
+	return { status = "Failed", refunded = refunded, debris = debris, xp = Economy.Craft.FailedXp, close = close }
 end
 
 function CraftService.craft(player: Player, payload: unknown): CraftResult
@@ -290,10 +320,22 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 		if minRarity and rarity.index < minRarity.index then
 			rarity = minRarity
 		end
-		local item = DataService.addItem(profile, recipe.id, rarity.id)
+		-- Nombre de traits : imposé par la recette, sinon celui de la rareté (avec un minimum éventuel)
+		local effects = recipe.effects
+		local traitCount = if effects and effects.fixedTraits
+			then effects.fixedTraits
+			else math.max(rarity.traitCount, effects and effects.minTraits or 0)
+		local traits = TraitRoll.roll(traitCount, recipe.category, nextNumber)
+
+		local item = DataService.addItem(profile, recipe.id, rarity.id, traits)
 		result.rarity = rarity.id
+		result.traits = traits
 		result.uid = item.uid
 		xp = baseXp * rarity.craftXpMult
+
+		if rarity.announce then
+			AnnounceService.announce(`{player.DisplayName} forged a {rarity.name} {recipe.name}!`, rarity.color)
+		end
 	end
 
 	-- Première découverte d'une recette cachée
@@ -301,13 +343,17 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 		profile.discovered[recipe.id] = true
 		result.firstDiscovery = true
 		xp += Economy.Craft.DiscoveryXpBase + Economy.Craft.DiscoveryXpPerLevel * recipe.minLevel
+		AnnounceService.announce(`{player.DisplayName} discovered the {recipe.name}!`, DISCOVERY_COLOR)
 	end
 
 	ProgressionService.addXp(player, profile, "Blacksmith", xp)
 	result.xp = xp
 	print(
 		`[Craft] {player.Name} forge {result.itemName}{if result.rarity
-			then ` ({result.rarity}, chance {string.format("%.2f", result.luck or 1)})`
+			then ` ({result.rarity}, chance {string.format("%.2f", result.luck or 1)}, traits : {if result.traits
+					and #result.traits > 0
+				then table.concat(result.traits, ", ")
+				else "aucun"})`
 			else ""}, +{xp} XP Forgeron{if result.firstDiscovery then " — PREMIÈRE DÉCOUVERTE !" else ""}`
 	)
 	return result

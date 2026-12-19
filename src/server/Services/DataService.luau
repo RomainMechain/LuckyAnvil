@@ -25,6 +25,7 @@ export type Item = {
 	uid: string,
 	id: string, -- id de la recette / de l'objet
 	rarity: string, -- id de Config/Rarities
+	traits: { string }, -- ids de Config/Traits
 }
 
 export type ProfessionProgress = {
@@ -61,6 +62,16 @@ local DataService = {}
 -- Sessions ProfileStore ouvertes, par joueur. Un joueur absent de cette table n'a pas (encore) de profil.
 local sessions: { [Player]: ProfileStore.Profile<Profile> } = {}
 
+-- Met à jour les données sauvegardées avant un changement de format que Reconcile() ne sait pas faire
+-- (Reconcile complète les clés du modèle, pas les éléments d'une liste comme les objets).
+local function migrate(data: Profile)
+	for _, item in data.items do
+		if (item :: any).traits == nil then
+			item.traits = {} -- objets forgés avant l'ajout des traits
+		end
+	end
+end
+
 local function loadProfile(player: Player)
 	local session = playerStore:StartSessionAsync(`Player_{player.UserId}`, {
 		-- Abandonne si le joueur part pendant le chargement
@@ -76,6 +87,7 @@ local function loadProfile(player: Player)
 
 	session:AddUserId(player.UserId) -- conformité RGPD (suppression des données sur demande)
 	session:Reconcile()
+	migrate(session.Data)
 	session.OnSessionEnd:Connect(function()
 		sessions[player] = nil
 		-- La session peut se terminer parce qu'un autre serveur a pris le profil
@@ -141,8 +153,8 @@ function DataService.removeStacks(profile: Profile, wanted: { [string]: number }
 	return true
 end
 
-function DataService.addItem(profile: Profile, id: string, rarity: string): Item
-	local item: Item = { uid = HttpService:GenerateGUID(false), id = id, rarity = rarity }
+function DataService.addItem(profile: Profile, id: string, rarity: string, traits: { string }): Item
+	local item: Item = { uid = HttpService:GenerateGUID(false), id = id, rarity = rarity, traits = traits }
 	table.insert(profile.items, item)
 	return item
 end

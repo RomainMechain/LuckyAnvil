@@ -111,7 +111,8 @@ local function printInventory(player: Player, profile: DataService.Profile)
 	end
 	print("  Objets :")
 	for _, item in profile.items do
-		print(`    {nameOf(item.id)} [{item.rarity}]`)
+		local traits = if #item.traits > 0 then ` ({table.concat(item.traits, ", ")})` else ""
+		print(`    {nameOf(item.id)} [{item.rarity}]{traits}`)
 	end
 end
 
@@ -137,7 +138,7 @@ local function onChat(player: Player, message: string)
 		end
 		if recipe and recipe.category ~= "Intermediate" then
 			for _ = 1, qty do
-				DataService.addItem(profile, id, "Common") -- objet fini : unique, rareté Commune
+				DataService.addItem(profile, id, "Common", {}) -- objet fini : unique, Commun, sans trait
 			end
 		else
 			DataService.addStack(profile, id, qty)

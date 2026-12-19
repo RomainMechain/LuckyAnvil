@@ -25,6 +25,9 @@ return table.freeze({
 		FailedDebrisPerIngredient = 1,
 		DiscoveryXpBase = 200, -- 1re découverte d'une recette cachée : 200 + 25 × niveau requis
 		DiscoveryXpPerLevel = 25,
+		-- « Tu es proche » : après un échec, l'établi brille si la combinaison contient au moins cette part des
+		-- ingrédients (type ET quantité) d'une recette cachée pas encore découverte. PROVISOIRE.
+		CloseHintThreshold = 0.5,
 		-- Bonus de chance des ressources Pures / Anciennes : voir Config/NodeVariants.
 	}),
 
