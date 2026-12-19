@@ -6,7 +6,10 @@
 			"$path": "src/server"
 		},
 		"ServerStorage": {
-			"$path": "src/serverstorage"
+			"$path": "src/serverstorage",
+			"Tests": {
+				"$path": "src/tests"
+			}
 		},
 		"ReplicatedStorage": {
 			"$path": "src/shared",
