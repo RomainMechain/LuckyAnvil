@@ -1,0 +1,23 @@
+{
+	"name": "LuckyAnvil",
+	"tree": {
+		"$className": "DataModel",
+		"ServerScriptService": {
+			"$path": "src/server"
+		},
+		"ServerStorage": {
+			"$path": "src/serverstorage"
+		},
+		"ReplicatedStorage": {
+			"$path": "src/shared",
+			"Remotes": {
+				"$className": "Folder"
+			}
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"$path": "src/client"
+			}
+		}
+	}
+}
