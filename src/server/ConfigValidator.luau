@@ -1,0 +1,124 @@
+--!strict
+-- Vérifie la cohérence des configs au démarrage du serveur.
+-- Une faute de frappe dans une recette (ingrédient inconnu, doublon...) arrête le serveur avec un message clair,
+-- au lieu de produire un bug silencieux en jeu.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Config = ReplicatedStorage:WaitForChild("Config")
+local Resources = require(Config:WaitForChild("Resources"))
+local Rarities = require(Config:WaitForChild("Rarities"))
+local Zones = require(Config:WaitForChild("Zones"))
+local Economy = require(Config:WaitForChild("Economy"))
+local Recipes = require(ServerStorage:WaitForChild("Recipes"))
+
+local MAX_SLOTS = 3
+
+local ConfigValidator = {}
+
+-- Signature canonique d'une liste d'ingrédients : "id1:qte1|id2:qte2" triée par id.
+-- Deux recettes avec la même signature seraient indiscernables à l'établi.
+function ConfigValidator.signature(ingredients: { [string]: number }): string
+	local parts: { string } = {}
+	for id, qty in ingredients do
+		table.insert(parts, `{id}:{qty}`)
+	end
+	table.sort(parts)
+	return table.concat(parts, "|")
+end
+
+function ConfigValidator.run()
+	local errors: { string } = {}
+	local function fail(msg: string)
+		table.insert(errors, msg)
+	end
+
+	-- Raretés : somme des chances de base = 1
+	local total = 0
+	for i, r in Rarities.List do
+		total += r.baseChance
+		if r.index ~= i - 1 then
+			fail(`Rareté {r.id} : index {r.index} au lieu de {i - 1}`)
+		end
+	end
+	if math.abs(total - 1) > 1e-9 then
+		fail(`Somme des chances de base = {total} (attendu 1)`)
+	end
+
+	-- Recettes
+	local signatures: { [string]: string } = {}
+	local hiddenCount = 0
+	for _, recipe in Recipes.List do
+		if Resources[recipe.id] then
+			fail(`Recette {recipe.id} : même id qu'une ressource`)
+		end
+		if recipe.hidden then
+			hiddenCount += 1
+		end
+		local slots = 0
+		for id, qty in recipe.ingredients do
+			slots += 1
+			if not Resources[id] and not Recipes.ById[id] then
+				fail(`Recette {recipe.id} : ingrédient inconnu "{id}"`)
+			end
+			if qty < 1 or qty % 1 ~= 0 then
+				fail(`Recette {recipe.id} : quantité invalide {qty} pour {id}`)
+			end
+			if id == recipe.id then
+				fail(`Recette {recipe.id} : s'utilise elle-même`)
+			end
+		end
+		if slots < 1 or slots > MAX_SLOTS then
+			fail(`Recette {recipe.id} : {slots} types d'ingrédients (1 à {MAX_SLOTS})`)
+		end
+		local sig = ConfigValidator.signature(recipe.ingredients)
+		if signatures[sig] then
+			fail(`Recettes {signatures[sig]} et {recipe.id} : mêmes ingrédients ({sig})`)
+		end
+		signatures[sig] = recipe.id
+		local minRarity = recipe.effects and recipe.effects.minRarity
+		if minRarity and not Rarities.ById[minRarity] then
+			fail(`Recette {recipe.id} : rareté minimale inconnue "{minRarity}"`)
+		end
+	end
+
+	-- Pas de cycle entre recettes (A utilise B qui utilise A)
+	local state: { [string]: string } = {}
+	local function visit(id: string, path: string)
+		if state[id] == "done" or not Recipes.ById[id] then
+			return
+		end
+		if state[id] == "visiting" then
+			fail(`Cycle de recettes : {path}`)
+			return
+		end
+		state[id] = "visiting"
+		for ingredientId in Recipes.ById[id].ingredients do
+			visit(ingredientId, `{path} -> {ingredientId}`)
+		end
+		state[id] = "done"
+	end
+	for _, recipe in Recipes.List do
+		visit(recipe.id, recipe.id)
+	end
+
+	-- Références vers des objets
+	for _, zone in Zones do
+		if zone.requiredTool and not Recipes.ById[zone.requiredTool] then
+			fail(`Zone {zone.id} : outil requis inconnu "{zone.requiredTool}"`)
+		end
+	end
+	for toolId in Economy.Harvest.BreakTime do
+		if toolId ~= "BareHands" and not Recipes.ById[toolId] then
+			fail(`Economy.Harvest.BreakTime : pioche inconnue "{toolId}"`)
+		end
+	end
+
+	if #errors > 0 then
+		error(`[ConfigValidator] {#errors} erreur(s) :\n  ` .. table.concat(errors, "\n  "))
+	end
+	print(`[ConfigValidator] OK : {#Recipes.List} recettes ({hiddenCount} cachées), {#Rarities.List} raretés`)
+end
+
+return ConfigValidator
