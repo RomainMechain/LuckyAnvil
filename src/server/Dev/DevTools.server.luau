@@ -7,7 +7,8 @@
 --       !level <Métier> <niveau>     ex. !level Blacksmith 4
 --       !craft <Id:qte> [Id:qte] ... ex. !craft CopperIngot:2 WoodenHandle:1 (mêmes vérifications que l'établi)
 --       !node <Pure|Ancient|Normal>  change la variante du nœud le plus proche
---       !lock [Zone]                 reverrouille une zone (DeepMine par défaut)
+--       !xp <Métier> <quantité>      ex. !xp Miner 700 (avec les messages de palier)
+--       !lock [Zone]                reverrouille une zone (DeepMine par défaut)
 --       !reset                       remet le profil à zéro (sauvegardé)
 
 local CollectionService = game:GetService("CollectionService")
@@ -217,6 +218,13 @@ local function onChat(player: Player, message: string)
 		else
 			warn("[DevTools] Usage : !node Normal|Pure|Ancient (près d'un nœud)")
 		end
+	elseif command == "!xp" then
+		local professionId, amount = args[2], tonumber(args[3])
+		if not professionId or not profile.professions[professionId] or not amount then
+			warn("[DevTools] Usage : !xp Miner|Blacksmith <quantité>")
+			return
+		end
+		ProgressionService.addXp(player, profile, professionId, amount) -- déclenche les messages de palier
 	elseif command == "!lock" then
 		local zoneId = args[2] or "DeepMine"
 		profile.zones[zoneId] = nil
