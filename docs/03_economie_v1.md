@@ -1,0 +1,97 @@
+# Économie V1
+
+Objectif : ouvrir la Mine profonde en moins d'une heure de jeu, et finir le contenu de la V1 (Forgeron niveau 22) en 3 à 4 heures, plus la chasse aux Éclats anciens. Tous les chiffres sont des valeurs de départ, à ajuster après les premiers tests.
+
+## Courbe d'XP
+
+La courbe passe à 25 × n^1,5 (au lieu de 100 × n^1,5) : avec 100, il fallait plus de 11 000 XP pour le niveau 10, soit plusieurs heures avant d'ouvrir la Mine.
+
+```latex
+\text{XP pour passer du niveau } n \text{ au niveau } n+1 = 25 \times n^{1{,}5}
+```
+
+| Niveau atteint | XP pour le niveau suivant | XP cumulée | Temps de jeu visé | Ce qui se débloque |
+| --- | --- | --- | --- | --- |
+| 5 | 280 | 426 | \~8 min | Premières armes en cuivre |
+| 10 | 791 | 2 776 | \~55 min | Mine profonde, objets en fer |
+| 15 | 1 452 | 8 000 | \~1 h 20 | Argent, recettes cachées du milieu |
+| 20 | 2 236 | 16 784 | \~2 h 10 | Épée de quartz, fin des recettes connues |
+| 25 | 3 125 | 29 702 | \~3 h 15 | Au-delà du contenu V1 (prépare la V2) |
+
+Les temps visés supposent un joueur qui récolte et crafte en continu, avec 40 % de temps en plus pour se déplacer, gérer l'inventaire et vendre. Mineur et Forgeron montent à peu près au même rythme, puisque chaque ressource récoltée finit dans un craft.
+
+## XP gagnée
+
+Chaque ressource a une valeur d'XP. Le Mineur la gagne en récoltant, et le Forgeron la regagne quand la ressource finit dans un objet : une seule règle fait avancer les deux métiers.
+
+**Récolte (XP de Mineur)**
+
+| Ressource | XP par nœud | Nœud Pur | Nœud Ancien |
+| --- | --- | --- | --- |
+| Bois, Pierre | 5 | ×2 | ×10 + Éclat ancien |
+| Cuivre | 8 | ×2 | ×10 + Éclat ancien |
+| Fer | 15 | ×2 | ×10 + Éclat ancien |
+| Quartz | 20 | ×2 | ×10 + Éclat ancien |
+| Argent | 25 | ×2 | ×10 + Éclat ancien |
+
+**Vitesse des pioches** (temps pour casser un nœud) : pierre 3 s, cuivre 2,2 s, fer 1,6 s, argent 1,2 s, Pioche ancienne 1 s. Le joueur met en moyenne 2 à 3 s de plus pour aller au nœud suivant.
+
+**Craft (XP de Forgeron)**
+
+- **Objet final** : somme de l'XP des ressources brutes qu'il contient × bonus de rareté
+- **Bonus de rareté** : Commun ×1, Peu commun ×1,5, Rare ×2, Épique ×3, Légendaire ×5, Mythique ×10
+- **Intermédiaire** (lingot, manche, quartz taillé, acier léger) : la moitié de l'XP de ses ressources
+- **Combinaison ratée** : 5 XP
+- **Première découverte d'une recette cachée** : 200 + 25 × niveau requis (par exemple 700 XP pour l'Épée de quartz)
+
+Exemple : une Épée en cuivre contient 6 cuivres et 5 bois, soit 73 XP en Commun et 146 XP si elle sort Rare.
+
+## Pièces et prix de vente
+
+La monnaie du jeu s'appelle les pièces. Un objet se vend 1,5 fois la valeur de ses ressources, multipliée par sa rareté : crafter rapporte toujours plus que vendre les ressources brutes.
+
+**Valeur des ressources** : Bois 1, Pierre 1, Cuivre 3, Fer 8, Quartz 12, Argent 20, Débris 0,5, Éclat ancien 500.
+
+**Multiplicateur de rareté** : Commun ×1, Peu commun ×1,5, Rare ×2,5, Épique ×5, Légendaire ×15, Mythique ×50. Les objets issus de recettes cachées valent ×2 en plus.
+
+| Objet | Commun | Rare | Épique | Légendaire | Mythique |
+| --- | --- | --- | --- | --- | --- |
+| Épée en cuivre | 34 | 86 | 172 | 518 | 1 725 |
+| Pioche en fer | 117 | 292 | 585 | 1 755 | 5 850 |
+| Épée en argent | 188 | 469 | 938 | 2 812 | 9 375 |
+| Épée de quartz (cachée) | 342 | 855 | 1 710 | 5 130 | 17 100 |
+
+**Revenu estimé** : environ 1 800 pièces par heure dans la Prairie et 10 000 par heure dans la Mine profonde, en vendant tout ce qui est crafté. Un seul Mythique vaut donc une à deux heures de jeu : c'est ce qui rend le tirage excitant.
+
+## Dépenses en pièces
+
+Les pièces doivent toujours avoir un usage, sinon elles perdent leur intérêt. Les premiers achats tombent en 5 à 15 minutes, les plus chers demandent plusieurs heures dans la Mine.
+
+| Achat | Prix | Effet |
+| --- | --- | --- |
+| Sac +10 places (niveau 1) | 200 | Plus de ressources avant de vendre |
+| Sac +10 places (niveau 2) | 1 000 |  |
+| Sac +10 places (niveau 3) | 5 000 |  |
+| Parchemin d'indice | 300, puis +300 à chaque achat | Révèle un ingrédient d'une recette cachée |
+| Potion de chance mineure | 400 | Chance de rareté ×1,25 pendant 10 min |
+| Établi amélioré | 2 500 | Craft deux fois plus rapide |
+| Emplacement de vitrine en plus | 1 500 | Exposer un objet de plus dans le hub |
+| Cosmétiques de forge (effets d'étincelles, couleurs) | 3 000 à 15 000 | Purement visuel, pour les joueurs avancés |
+
+La potion de chance mineure (en pièces) est plus faible et plus courte que la potion vendue en Robux (×2 pendant 15 min) : le joueur gratuit goûte à l'effet, le joueur payant a la meilleure version.
+
+## Récompense quotidienne
+
+La série dure 7 jours et le 7e jour donne un Éclat ancien, la ressource la plus rare de la V1. Si le joueur rate un jour, la série repart au jour 1.
+
+| Jour | Récompense |
+| --- | --- |
+| 1 | 100 pièces |
+| 2 | 200 pièces |
+| 3 | Parchemin d'indice |
+| 4 | 400 pièces |
+| 5 | Potion de chance mineure |
+| 6 | 600 pièces |
+| 7 | Éclat ancien |
+
+Après le jour 7, la série recommence avec les mêmes récompenses, et un badge « Fidèle » s'affiche dans la vitrine du joueur.
