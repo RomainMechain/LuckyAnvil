@@ -10,6 +10,8 @@ return table.freeze({
 		AncientChance = 0.005,
 		AncientXpMult = 10,
 		AncientShardDrop = 1, -- Éclats anciens donnés par un nœud Ancien
+		YieldPerNode = 1, -- PROVISOIRE : ressources données par nœud, non défini dans les docs
+		RespawnSeconds = 5, -- PROVISOIRE : « quelques secondes » dans les docs
 		-- Temps pour casser un nœud (secondes) selon la pioche équipée (id d'objet).
 		BreakTime = table.freeze({
 			BareHands = 4, -- PROVISOIRE : non défini dans les docs

@@ -1,0 +1,172 @@
+--!strict
+-- OUTILS DE DÉVELOPPEMENT — actifs uniquement dans Studio, jamais dans le jeu publié.
+--  1. Construit une scène de test (filon de cuivre, arbre, rocher, établi) si le Workspace n'a aucun nœud.
+--  2. Commandes de chat pour tester sans interface :
+--       !inv                         affiche l'inventaire et les niveaux dans l'Output
+--       !give <Id> <quantité>        ex. !give Copper 10
+--       !level <Métier> <niveau>     ex. !level Blacksmith 4
+--       !craft <Id:qte> [Id:qte] ... ex. !craft CopperIngot:2 WoodenHandle:1 (mêmes vérifications que l'établi)
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+
+if not RunService:IsStudio() then
+	return
+end
+
+local Services = script.Parent.Parent:WaitForChild("Services")
+local DataService = require(Services:WaitForChild("DataService"))
+local ProgressionService = require(Services:WaitForChild("ProgressionService"))
+local CraftService = require(Services:WaitForChild("CraftService"))
+local Resources = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Resources"))
+local Recipes = require(ServerStorage:WaitForChild("Recipes"))
+
+-- ===== Scène de test =====
+
+local function makePart(parent: Instance, name: string, size: Vector3, position: Vector3, color: Color3): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.Position = position
+	part.Color = color
+	part.Parent = parent
+	return part
+end
+
+local function buildScene()
+	if #CollectionService:GetTagged("HarvestNode") > 0 or #CollectionService:GetTagged("Workbench") > 0 then
+		return -- une vraie scène existe déjà
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "DevScene"
+	folder.Parent = workspace
+
+	local nodes = {
+		{
+			name = "CopperNode",
+			resource = "Copper",
+			size = Vector3.new(4, 4, 4),
+			pos = Vector3.new(14, 2, 0),
+			color = Color3.fromRGB(205, 120, 60),
+		},
+		{
+			name = "Tree",
+			resource = "Wood",
+			size = Vector3.new(2, 10, 2),
+			pos = Vector3.new(-14, 5, 0),
+			color = Color3.fromRGB(110, 70, 40),
+		},
+		{
+			name = "Rock",
+			resource = "Stone",
+			size = Vector3.new(4, 3, 4),
+			pos = Vector3.new(0, 1.5, -14),
+			color = Color3.fromRGB(130, 130, 135),
+		},
+	}
+	for _, def in nodes do
+		local part = makePart(folder, def.name, def.size, def.pos, def.color)
+		part:SetAttribute("Resource", def.resource)
+		CollectionService:AddTag(part, "HarvestNode")
+	end
+
+	local bench =
+		makePart(folder, "Workbench", Vector3.new(8, 3, 4), Vector3.new(0, 1.5, 14), Color3.fromRGB(140, 95, 55))
+	CollectionService:AddTag(bench, "Workbench")
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(160, 40)
+	billboard.StudsOffset = Vector3.new(0, 3, 0)
+	billboard.AlwaysOnTop = true
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = "WORKBENCH"
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Parent = billboard
+	billboard.Parent = bench
+
+	print("[DevTools] Scène de test créée : cuivre (est), arbre (ouest), rocher (nord), établi (sud)")
+end
+
+-- ===== Commandes de chat =====
+
+local function nameOf(id: string): string
+	local resource = Resources[id]
+	if resource then
+		return resource.name
+	end
+	local recipe = Recipes.ById[id]
+	return if recipe then recipe.name else id
+end
+
+local function printInventory(player: Player, profile: DataService.Profile)
+	print(`[DevTools] ===== {player.Name} =====`)
+	for id, progress in profile.professions do
+		print(`  {id} niv. {progress.level} ({progress.xp} / {ProgressionService.xpToNext(progress.level)} XP)`)
+	end
+	print("  Ressources et intermédiaires :")
+	for id, qty in profile.stacks do
+		print(`    {nameOf(id)} x{qty}`)
+	end
+	print("  Objets :")
+	for _, item in profile.items do
+		print(`    {nameOf(item.id)} [{item.rarity}]`)
+	end
+end
+
+local function onChat(player: Player, message: string)
+	local args = string.split(message, " ")
+	local command = string.lower(args[1] or "")
+	if string.sub(command, 1, 1) ~= "!" then
+		return
+	end
+	local profile = DataService.get(player)
+	if not profile then
+		return
+	end
+
+	if command == "!inv" then
+		printInventory(player, profile)
+	elseif command == "!give" then
+		local id, qty = args[2], tonumber(args[3]) or 1
+		if not id or (not Resources[id] and not Recipes.ById[id]) then
+			warn(`[DevTools] Id inconnu : {id}`)
+			return
+		end
+		DataService.addStack(profile, id, qty)
+		print(`[DevTools] +{qty} {nameOf(id)}`)
+	elseif command == "!level" then
+		local professionId, level = args[2], tonumber(args[3])
+		if not professionId or not profile.professions[professionId] or not level then
+			warn("[DevTools] Usage : !level Miner|Blacksmith <niveau>")
+			return
+		end
+		ProgressionService.setLevel(profile, professionId, level)
+		print(`[DevTools] {professionId} niveau {profile.professions[professionId].level}`)
+	elseif command == "!craft" then
+		local ingredients: { [string]: number } = {}
+		for i = 2, #args do
+			local pair = string.split(args[i], ":")
+			ingredients[pair[1]] = tonumber(pair[2]) or 1
+		end
+		local result = CraftService.craft(player, ingredients)
+		print(`[DevTools] Résultat : {result.status}`, result)
+	end
+end
+
+buildScene()
+Players.PlayerAdded:Connect(function(player)
+	player.Chatted:Connect(function(message)
+		onChat(player, message)
+	end)
+end)
+for _, player in Players:GetPlayers() do
+	player.Chatted:Connect(function(message)
+		onChat(player, message)
+	end)
+end

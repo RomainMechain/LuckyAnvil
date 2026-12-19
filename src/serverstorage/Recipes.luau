@@ -366,12 +366,27 @@ local Recipes: { Recipe } = {
 	},
 }
 
+-- Signature canonique d'une liste d'ingrédients : "id1:qte1|id2:qte2", triée par id.
+-- L'ordre des emplacements ne compte pas : deux combinaisons identiques ont la même signature.
+local function signature(ingredients: { [string]: number }): string
+	local parts: { string } = {}
+	for id, qty in ingredients do
+		table.insert(parts, `{id}:{qty}`)
+	end
+	table.sort(parts)
+	return table.concat(parts, "|")
+end
+
 local ById: { [string]: Recipe } = {}
+local BySignature: { [string]: Recipe } = {}
 for _, recipe in Recipes do
 	ById[recipe.id] = recipe
+	BySignature[signature(recipe.ingredients)] = recipe -- les doublons sont détectés par ConfigValidator
 end
 
 return table.freeze({
 	List = Recipes,
 	ById = ById,
+	BySignature = BySignature,
+	signature = signature,
 })

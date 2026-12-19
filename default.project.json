@@ -14,7 +14,10 @@
 		"ReplicatedStorage": {
 			"$path": "src/shared",
 			"Remotes": {
-				"$className": "Folder"
+				"$className": "Folder",
+				"Craft": {
+					"$className": "RemoteFunction"
+				}
 			}
 		},
 		"StarterPlayer": {

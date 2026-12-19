@@ -17,17 +17,6 @@ local MAX_SLOTS = 3
 
 local ConfigValidator = {}
 
--- Signature canonique d'une liste d'ingrédients : "id1:qte1|id2:qte2" triée par id.
--- Deux recettes avec la même signature seraient indiscernables à l'établi.
-function ConfigValidator.signature(ingredients: { [string]: number }): string
-	local parts: { string } = {}
-	for id, qty in ingredients do
-		table.insert(parts, `{id}:{qty}`)
-	end
-	table.sort(parts)
-	return table.concat(parts, "|")
-end
-
 function ConfigValidator.run()
 	local errors: { string } = {}
 	local function fail(msg: string)
@@ -59,8 +48,12 @@ function ConfigValidator.run()
 		local slots = 0
 		for id, qty in recipe.ingredients do
 			slots += 1
-			if not Resources[id] and not Recipes.ById[id] then
+			local ingredientRecipe = Recipes.ById[id]
+			if not Resources[id] and not ingredientRecipe then
 				fail(`Recette {recipe.id} : ingrédient inconnu "{id}"`)
+			elseif ingredientRecipe and ingredientRecipe.category ~= "Intermediate" then
+				-- L'inventaire empile ressources et intermédiaires ; les objets finis (rareté, traits) sont uniques.
+				fail(`Recette {recipe.id} : l'ingrédient {id} doit être une ressource ou un intermédiaire`)
 			end
 			if qty < 1 or qty % 1 ~= 0 then
 				fail(`Recette {recipe.id} : quantité invalide {qty} pour {id}`)
@@ -72,7 +65,8 @@ function ConfigValidator.run()
 		if slots < 1 or slots > MAX_SLOTS then
 			fail(`Recette {recipe.id} : {slots} types d'ingrédients (1 à {MAX_SLOTS})`)
 		end
-		local sig = ConfigValidator.signature(recipe.ingredients)
+		-- Deux recettes avec la même signature seraient indiscernables à l'établi.
+		local sig = Recipes.signature(recipe.ingredients)
 		if signatures[sig] then
 			fail(`Recettes {signatures[sig]} et {recipe.id} : mêmes ingrédients ({sig})`)
 		end
