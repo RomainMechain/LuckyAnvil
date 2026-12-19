@@ -85,8 +85,8 @@ src/
 1. [x] Structure Rojo + configs (ressources, raretés, 30 recettes, économie)
 2. [x] `RarityRoll` + test statistique (100 000 tirages ≈ table théorique)
 3. [x] Sauvegarde du profil
-4. [ ] Récolte (nœud, XP, réapparition, nœuds Purs/Anciens)
-5. [ ] Établi serveur (recette, tirage, traits, échec, 1re découverte + annonce serveur)
+4. [x] Récolte (nœud, XP, réapparition, nœuds Purs/Anciens)
+5. [x] Établi serveur (recette, tirage, traits, échec, 1re découverte + annonce serveur)
 6. [ ] Progression (niveaux, paliers, accès Mine profonde)
 7. [ ] UI minimale : inventaire, établi, livre de recettes, drop rare
 8. [ ] Récompense quotidienne, 1 gamepass (XP ×2), 1 dev product (potion de chance)

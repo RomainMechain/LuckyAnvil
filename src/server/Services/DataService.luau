@@ -39,6 +39,7 @@ export type Profile = {
 	items: { Item },
 	professions: { [string]: ProfessionProgress },
 	discovered: { [string]: boolean }, -- recettes cachées découvertes
+	zones: { [string]: boolean }, -- zones débloquées (la Prairie est toujours accessible)
 }
 
 local function makeTemplate(): Profile
@@ -52,6 +53,7 @@ local function makeTemplate(): Profile
 		items = {},
 		professions = professions,
 		discovered = {},
+		zones = {},
 	}
 end
 

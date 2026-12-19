@@ -7,6 +7,7 @@
 --       !level <Métier> <niveau>     ex. !level Blacksmith 4
 --       !craft <Id:qte> [Id:qte] ... ex. !craft CopperIngot:2 WoodenHandle:1 (mêmes vérifications que l'établi)
 --       !node <Pure|Ancient|Normal>  change la variante du nœud le plus proche
+--       !lock [Zone]                 reverrouille une zone (DeepMine par défaut)
 --       !reset                       remet le profil à zéro (sauvegardé)
 
 local CollectionService = game:GetService("CollectionService")
@@ -36,6 +37,60 @@ local function makePart(parent: Instance, name: string, size: Vector3, position:
 	part.Color = color
 	part.Parent = parent
 	return part
+end
+
+local function addLabel(part: BasePart, text: string)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(160, 40)
+	billboard.StudsOffset = Vector3.new(0, 3, 0)
+	billboard.AlwaysOnTop = true
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.Parent = billboard
+	billboard.Parent = part
+end
+
+-- Mine profonde de test : plateforme en hauteur (inaccessible à pied), porte d'entrée dans la Prairie,
+-- porte de sortie sur la plateforme.
+local function buildDeepMine(folder: Instance)
+	local gateColor = Color3.fromRGB(90, 60, 160)
+	local stone = Color3.fromRGB(70, 65, 80)
+
+	local gate = makePart(folder, "DeepMineGate", Vector3.new(6, 6, 1), Vector3.new(0, 3, -28), gateColor)
+	gate:SetAttribute("Zone", "DeepMine")
+	CollectionService:AddTag(gate, "ZoneGate")
+	addLabel(gate, "DEEP MINE")
+
+	local meadowSpawn = makePart(folder, "MeadowSpawn", Vector3.new(4, 1, 4), Vector3.new(0, 0.5, -22), stone)
+	meadowSpawn.Transparency = 0.5
+	meadowSpawn.CanCollide = false
+	meadowSpawn:SetAttribute("Zone", "Meadow")
+	CollectionService:AddTag(meadowSpawn, "ZoneSpawn")
+
+	makePart(folder, "DeepMineFloor", Vector3.new(60, 2, 60), Vector3.new(0, 100, -60), stone)
+	local mineSpawn = makePart(folder, "DeepMineSpawn", Vector3.new(4, 1, 4), Vector3.new(0, 101.5, -45), gateColor)
+	mineSpawn:SetAttribute("Zone", "DeepMine")
+	CollectionService:AddTag(mineSpawn, "ZoneSpawn")
+
+	local exit = makePart(folder, "ExitGate", Vector3.new(6, 6, 1), Vector3.new(0, 104, -36), gateColor)
+	exit:SetAttribute("Zone", "Meadow")
+	CollectionService:AddTag(exit, "ZoneGate")
+	addLabel(exit, "MEADOW")
+
+	local ores = {
+		{ "IronNode", "Iron", Vector3.new(-12, 103, -65), Color3.fromRGB(120, 135, 160) },
+		{ "SilverNode", "Silver", Vector3.new(0, 103, -72), Color3.fromRGB(225, 230, 240) },
+		{ "QuartzNode", "Quartz", Vector3.new(12, 103, -65), Color3.fromRGB(240, 160, 200) },
+	}
+	for _, ore in ores do
+		local part = makePart(folder, ore[1] :: string, Vector3.new(4, 4, 4), ore[3] :: Vector3, ore[4] :: Color3)
+		part:SetAttribute("Resource", ore[2])
+		CollectionService:AddTag(part, "HarvestNode")
+	end
 end
 
 local function buildScene()
@@ -78,20 +133,14 @@ local function buildScene()
 	local bench =
 		makePart(folder, "Workbench", Vector3.new(8, 3, 4), Vector3.new(0, 1.5, 14), Color3.fromRGB(140, 95, 55))
 	CollectionService:AddTag(bench, "Workbench")
-	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(160, 40)
-	billboard.StudsOffset = Vector3.new(0, 3, 0)
-	billboard.AlwaysOnTop = true
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = "WORKBENCH"
-	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.Parent = billboard
-	billboard.Parent = bench
+	addLabel(bench, "WORKBENCH")
 
-	print("[DevTools] Scène de test créée : cuivre (est), arbre (ouest), rocher (nord), établi (sud)")
+	buildDeepMine(folder)
+
+	print(
+		"[DevTools] Scène de test créée : cuivre (est), arbre (ouest), rocher et porte de la Mine profonde (nord),"
+			.. " établi (sud)"
+	)
 end
 
 -- ===== Commandes de chat =====
@@ -168,6 +217,10 @@ local function onChat(player: Player, message: string)
 		else
 			warn("[DevTools] Usage : !node Normal|Pure|Ancient (près d'un nœud)")
 		end
+	elseif command == "!lock" then
+		local zoneId = args[2] or "DeepMine"
+		profile.zones[zoneId] = nil
+		print(`[DevTools] Zone {zoneId} reverrouillée`)
 	elseif command == "!reset" then
 		if DataService.reset(player) then
 			print(`[DevTools] Profil de {player.Name} remis à zéro`)

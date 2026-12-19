@@ -162,6 +162,13 @@ local function harvest(player: Player, node: Node)
 		return -- profil pas encore chargé, ou nœud déjà pris par un autre joueur
 	end
 
+	-- 0. Accès à la zone de la ressource (un joueur qui passe à travers un mur ne peut pas miner)
+	local zoneId = node.resource.zone
+	if zoneId and not ProgressionService.hasZoneAccess(profile, zoneId) then
+		warn(`[Harvest] {player.Name} n'a pas accès à la zone {zoneId}`)
+		return
+	end
+
 	-- 1. Distance
 	local position = rootPosition(player)
 	if not position or (position - node.anchor.Position).Magnitude > PROMPT_DISTANCE + DISTANCE_TOLERANCE then
