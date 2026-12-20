@@ -136,9 +136,19 @@ function ConfigValidator.run()
 			fail(`Zone {zone.id} : outil requis inconnu "{zone.requiredTool}"`)
 		end
 	end
-	for toolId in Economy.Harvest.BreakTime do
+	for toolId in Economy.Harvest.ToolPower do
 		if toolId ~= "BareHands" and not Recipes.ById[toolId] then
-			fail(`Economy.Harvest.BreakTime : pioche inconnue "{toolId}"`)
+			fail(`Economy.Harvest.ToolPower : outil inconnu "{toolId}"`)
+		end
+	end
+	for toolId, def in Economy.Harvest.SpecialistPower do
+		if not Recipes.ById[toolId] or not Resources[def.resource] then
+			fail(`Economy.Harvest.SpecialistPower : outil ou ressource inconnus ("{toolId}")`)
+		end
+	end
+	for id, resource in Resources do
+		if resource.harvestXp > 0 and not (resource.hp and resource.hp > 0) then
+			fail(`Ressource {id} : récoltable sur un nœud mais sans PV (hp)`)
 		end
 	end
 

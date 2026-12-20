@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Professions = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Professions"))
+local Economy = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Economy"))
 local ProfileStore = require(ServerScriptService:WaitForChild("Packages"):WaitForChild("ProfileStore"))
 
 -- Changer ce nom repart de profils vides (utile pour un reset complet avant la sortie).
@@ -57,6 +58,7 @@ export type Profile = {
 	luckBoost: LuckBoost,
 	daily: DailyProgress, -- récompense quotidienne
 	receipts: { string }, -- derniers achats Robux traités (PurchaseId), contre le double traitement
+	bagLevel: number, -- agrandissements du sac achetés (Economy.Shop.BagUpgrades)
 }
 
 local function makeTemplate(): Profile
@@ -75,6 +77,7 @@ local function makeTemplate(): Profile
 		luckBoost = { bonus = 0, expiresAt = 0, source = "" },
 		daily = { lastDay = 0, streak = 0 },
 		receipts = {},
+		bagLevel = 0,
 	}
 end
 
@@ -225,6 +228,21 @@ function DataService.addConsumable(profile: Profile, id: string, qty: number)
 	local newQty = DataService.getConsumable(profile, id) + qty
 	profile.consumables[id] = if newQty > 0 then newQty else nil
 	DataService.markDirty(profile)
+end
+
+-- ===== Sac =====
+-- Capacité : unités de ressources et d'intermédiaires (les objets finis n'y comptent pas).
+
+function DataService.bagSize(profile: Profile): number
+	return Economy.Bag.BaseSize + profile.bagLevel * Economy.Shop.BagSlotsPerUpgrade
+end
+
+function DataService.bagUsed(profile: Profile): number
+	local used = 0
+	for _, qty in profile.stacks do
+		used += qty
+	end
+	return used
 end
 
 -- Remet le profil à zéro (outils de développement).

@@ -8,16 +8,26 @@ export type ResourceDef = {
 	name: string, -- texte affiché en jeu (anglais)
 	value: number, -- valeur en pièces, base du prix de vente
 	harvestXp: number, -- XP de Mineur par nœud normal (0 = ne se récolte pas sur un nœud)
+	hitKind: string?, -- son et éclats des coups : "Wood", "Stone", "Ore" ou "Crystal"
+	hp: number?, -- PV du nœud pour la récolte par coups (Economy.Harvest). PROVISOIRE : non défini dans les docs
 	zone: string?, -- zone où se trouve le nœud (nil = obtenue autrement)
 }
 
 local Resources: { [string]: ResourceDef } = {
-	Wood = { id = "Wood", name = "Wood", value = 1, harvestXp = 5, zone = "Meadow" },
-	Stone = { id = "Stone", name = "Stone", value = 1, harvestXp = 5, zone = "Meadow" },
-	Copper = { id = "Copper", name = "Copper", value = 3, harvestXp = 8, zone = "Meadow" },
-	Iron = { id = "Iron", name = "Iron", value = 8, harvestXp = 15, zone = "DeepMine" },
-	Quartz = { id = "Quartz", name = "Quartz", value = 12, harvestXp = 20, zone = "DeepMine" },
-	Silver = { id = "Silver", name = "Silver", value = 20, harvestXp = 25, zone = "DeepMine" },
+	Wood = { id = "Wood", name = "Wood", value = 1, harvestXp = 5, hp = 4, hitKind = "Wood", zone = "Meadow" },
+	Stone = { id = "Stone", name = "Stone", value = 1, harvestXp = 5, hp = 4, hitKind = "Stone", zone = "Meadow" },
+	Copper = { id = "Copper", name = "Copper", value = 3, harvestXp = 8, hp = 6, hitKind = "Ore", zone = "Meadow" },
+	Iron = { id = "Iron", name = "Iron", value = 8, harvestXp = 15, hp = 10, hitKind = "Ore", zone = "DeepMine" },
+	Quartz = {
+		id = "Quartz",
+		name = "Quartz",
+		value = 12,
+		harvestXp = 20,
+		hp = 12,
+		hitKind = "Crystal",
+		zone = "DeepMine",
+	},
+	Silver = { id = "Silver", name = "Silver", value = 20, harvestXp = 25, hp = 14, hitKind = "Ore", zone = "DeepMine" },
 	-- Spéciales : pas de nœud dédié.
 	-- XP à 0 faute de valeur dans les docs (voir questions ouvertes).
 	AncientShard = { id = "AncientShard", name = "Ancient Shard", value = 500, harvestXp = 0 }, -- bonus d'un nœud Ancien

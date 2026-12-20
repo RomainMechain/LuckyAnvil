@@ -36,6 +36,12 @@
 				},
 				"StateUpdated": {
 					"$className": "RemoteEvent"
+				},
+				"HarvestHit": {
+					"$className": "RemoteEvent"
+				},
+				"HarvestFx": {
+					"$className": "RemoteEvent"
 				}
 			}
 		},

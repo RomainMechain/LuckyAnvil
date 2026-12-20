@@ -1,11 +1,16 @@
 --!strict
--- Récolte : tout objet du Workspace avec le tag "HarvestNode" et l'attribut Resource (ex. "Copper")
--- devient un nœud récoltable. Le joueur maintient le ProximityPrompt ; le serveur vérifie, donne la ressource
--- et l'XP de Mineur, puis le nœud disparaît quelques secondes avant de réapparaître.
+-- Récolte par coups : tout objet du Workspace avec le tag "HarvestNode" et l'attribut Resource (ex. "Copper")
+-- devient un nœud récoltable, avec des PV (Config/Resources). Le joueur frappe avec son outil (ToolService) :
+-- le client envoie seulement « je frappe ce nœud » (remote HarvestHit) ; le serveur vérifie la cadence,
+-- la distance, l'outil en main, l'accès à la zone et la place dans le sac, puis calcule les dégâts
+-- (et le « LUCKY HIT »). Quand les PV tombent à 0, le joueur qui a donné le dernier coup récupère la ressource.
+-- Les effets (éclats, chiffres, sons) sont joués par les clients à partir du remote HarvestFx.
 --
 -- À chaque apparition, le nœud tire sa variante (Normal, Pur, Ancien : Config/NodeVariants).
 -- La variante est visible (effet + attribut "Variant") : tous les joueurs voient un nœud Ancien,
--- et le premier qui le mine le récupère.
+-- et le premier qui le casse le récupère.
+--
+-- Attributs posés sur le nœud (lus par le client) : Hp, MaxHp, Alive, Variant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -19,45 +24,38 @@ local StackId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("S
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
+local ToolService = require(script.Parent:WaitForChild("ToolService"))
+local CraftService = require(script.Parent:WaitForChild("CraftService"))
 
 local NODE_TAG = "HarvestNode"
 local FX_ATTRIBUTE = "VariantFX"
-local PROMPT_DISTANCE = 10
 local DISTANCE_TOLERANCE = 6 -- marge pour la latence : le serveur voit le joueur un peu en retard
-local HOLD_TOLERANCE = 0.25 -- secondes
+local SWING_TOLERANCE = 0.8 -- on accepte un coup après 80 % de l'intervalle (gigue du réseau)
 
 type Node = {
 	instance: Instance,
 	anchor: BasePart,
-	prompt: ProximityPrompt,
+	radius: number, -- demi-largeur au sol de la hitbox
 	resource: Resources.ResourceDef,
 	variant: NodeVariants.VariantDef,
+	maxHp: number,
+	hp: number,
+	lastHit: number,
+	alive: boolean,
 	generation: number, -- incrémenté à chaque apparition : une réapparition programmée périmée est ignorée
 }
 
 local HarvestService = {}
 
 local nodes: { [Instance]: Node } = {}
--- Début du maintien du bouton, par joueur : on refuse une récolte plus rapide que le temps de casse.
-local holdStarts: { [Player]: { prompt: ProximityPrompt, time: number } } = {}
+local lastSwing: { [Player]: number } = {}
 local rng = Random.new()
+local fxRemote: RemoteEvent
 
 local function rootPosition(player: Player): Vector3?
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	return if root and root:IsA("BasePart") then root.Position else nil
-end
-
--- Temps de casse du joueur : celui de sa meilleure pioche, ou à mains nues.
-local function breakTime(profile: DataService.Profile): number
-	local best = Economy.Harvest.BreakTime.BareHands
-	for _, item in profile.items do
-		local t = (Economy.Harvest.BreakTime :: { [string]: number })[item.id]
-		if t and t < best then
-			best = t
-		end
-	end
-	return best
 end
 
 local function rollVariant(): NodeVariants.VariantDef
@@ -89,11 +87,12 @@ local function setVisible(node: Instance, visible: boolean)
 			end
 			part.CanCollide = visible and collides :: boolean
 		end
+		if part:IsA("Light") or part:IsA("ParticleEmitter") then
+			part.Enabled = visible
+		end
 	end
 end
 
--- Effets provisoires en attendant les modèles Pur / Ancien : étincelles pour Pur ; lumière, particules
--- et contour turquoise pour Ancien.
 local function clearVariantFx(node: Node)
 	for _, child in node.anchor:GetChildren() do
 		if child:GetAttribute(FX_ATTRIBUTE) then
@@ -112,7 +111,10 @@ end
 local function applyVariant(node: Node, variant: NodeVariants.VariantDef)
 	node.variant = variant
 	node.instance:SetAttribute("Variant", variant.id)
-	node.prompt.ObjectText = StackId.displayName(StackId.make(node.resource.id, variant.id)) or node.resource.name
+	node.instance:SetAttribute(
+		"DisplayName",
+		StackId.displayName(StackId.make(node.resource.id, variant.id)) or node.resource.name
+	)
 
 	clearVariantFx(node)
 	local color = variant.color
@@ -148,11 +150,18 @@ local function applyVariant(node: Node, variant: NodeVariants.VariantDef)
 	end
 end
 
+local function setHp(node: Node, hp: number)
+	node.hp = hp
+	node.instance:SetAttribute("Hp", hp)
+end
+
 local function spawnNode(node: Node, variant: NodeVariants.VariantDef?)
 	node.generation += 1
+	node.alive = true
+	setHp(node, node.maxHp)
 	applyVariant(node, variant or rollVariant())
 	setVisible(node.instance, true)
-	node.prompt.Enabled = true
+	node.instance:SetAttribute("Alive", true)
 	if node.variant.id == "Ancient" then
 		AnnounceService.announce(
 			`An Ancient {node.resource.name} node has appeared!`,
@@ -161,51 +170,30 @@ local function spawnNode(node: Node, variant: NodeVariants.VariantDef?)
 	end
 end
 
-local function harvest(player: Player, node: Node)
-	local profile = DataService.get(player)
-	if not profile or not node.prompt.Enabled then
-		return -- profil pas encore chargé, ou nœud déjà pris par un autre joueur
-	end
-
-	-- 0. Accès à la zone de la ressource (un joueur qui passe à travers un mur ne peut pas miner)
-	local zoneId = node.resource.zone
-	if zoneId and not ProgressionService.hasZoneAccess(profile, zoneId) then
-		warn(`[Harvest] {player.Name} n'a pas accès à la zone {zoneId}`)
-		return
-	end
-
-	-- 1. Distance
-	local position = rootPosition(player)
-	if not position or (position - node.anchor.Position).Magnitude > PROMPT_DISTANCE + DISTANCE_TOLERANCE then
-		warn(`[Harvest] {player.Name} trop loin du nœud`)
-		return
-	end
-
-	-- 2. Temps de maintien (empêche de déclencher la récolte sans attendre)
-	local hold = holdStarts[player]
-	holdStarts[player] = nil
-	if not hold or hold.prompt ~= node.prompt or os.clock() - hold.time < breakTime(profile) - HOLD_TOLERANCE then
-		warn(`[Harvest] {player.Name} récolte trop rapide`)
-		return
-	end
-
-	-- 3. Récolte : le nœud est pris (premier arrivé, premier servi)
-	node.prompt.Enabled = false
+-- Le nœud est cassé : le joueur reçoit la ressource et l'XP, le nœud disparaît puis réapparaît.
+local function breakNode(player: Player, profile: DataService.Profile, node: Node)
+	node.alive = false
+	node.instance:SetAttribute("Alive", false)
 	clearVariantFx(node)
 	setVisible(node.instance, false)
 
 	local variant = node.variant
 	local stackId = StackId.make(node.resource.id, variant.id)
 	local yield = Economy.Harvest.YieldPerNode
-	local xp = node.resource.harvestXp * variant.xpMult
 	DataService.addStack(profile, stackId, yield)
 	if variant.shardDrop > 0 then
 		DataService.addStack(profile, "AncientShard", variant.shardDrop)
 	end
-	xp = ProgressionService.grantXp(player, profile, "Miner", xp)
+	local xp = ProgressionService.grantXp(player, profile, "Miner", node.resource.harvestXp * variant.xpMult)
 
 	local name = StackId.displayName(stackId) or stackId
-	print(`[Harvest] {player.Name} +{yield} {name} (total {DataService.getStack(profile, stackId)}), +{xp} XP Mineur`)
+	fxRemote:FireAllClients("Break", node.instance, player, {
+		name = name,
+		qty = yield,
+		xp = xp,
+		icon = CraftService.iconOf(node.resource.id),
+		color = variant.color,
+	})
 	if variant.id == "Ancient" then
 		AnnounceService.announce(`{player.DisplayName} found {name}!`, variant.color or Color3.new(1, 1, 1))
 	end
@@ -218,49 +206,106 @@ local function harvest(player: Player, node: Node)
 	end)
 end
 
+local function hit(player: Player, target: unknown)
+	-- 0. Requête valide : un nœud connu et vivant, un profil chargé
+	if typeof(target) ~= "Instance" then
+		return
+	end
+	local node = nodes[target]
+	local profile = DataService.get(player)
+	if not node or not node.alive or not profile then
+		return
+	end
+
+	-- 1. Cadence
+	local now = os.clock()
+	if now - (lastSwing[player] or 0) < Economy.Harvest.SwingInterval * SWING_TOLERANCE then
+		return
+	end
+	lastSwing[player] = now
+
+	-- 2. Outil en main, distance, accès à la zone (un joueur qui passe à travers un mur ne peut pas miner)
+	if not ToolService.isEquipped(player) then
+		return
+	end
+	local position = rootPosition(player)
+	if not position then
+		return
+	end
+	local offset = position - node.anchor.Position
+	local flatDistance = Vector3.new(offset.X, 0, offset.Z).Magnitude - node.radius
+	if flatDistance > Economy.Harvest.HitRange + DISTANCE_TOLERANCE or math.abs(offset.Y) > 30 then
+		return
+	end
+	local zoneId = node.resource.zone
+	if zoneId and not ProgressionService.hasZoneAccess(profile, zoneId) then
+		return
+	end
+
+	-- 3. Place dans le sac
+	if DataService.bagUsed(profile) + Economy.Harvest.YieldPerNode > DataService.bagSize(profile) then
+		fxRemote:FireClient(player, "BagFull")
+		return
+	end
+
+	-- 4. Dégâts : puissance de l'outil, parfois un « LUCKY HIT »
+	if now - node.lastHit > Economy.Harvest.HpResetSeconds then
+		setHp(node, node.maxHp) -- nœud entamé puis abandonné : il a récupéré
+	end
+	node.lastHit = now
+	local damage = ToolService.power(profile, node.resource.id)
+	local lucky = rng:NextNumber() < Economy.Harvest.LuckyHitChance
+	if lucky then
+		damage *= Economy.Harvest.LuckyHitMult
+	end
+	setHp(node, math.max(0, node.hp - damage))
+	fxRemote:FireAllClients("Hit", node.instance, player, damage, lucky)
+
+	if node.hp <= 0 then
+		breakNode(player, profile, node)
+	end
+end
+
 local function setupNode(instance: Instance)
 	local resourceId = instance:GetAttribute("Resource")
 	local resource = if typeof(resourceId) == "string" then Resources[resourceId] else nil
-	if not resource or resource.harvestXp <= 0 then
+	if not resource or resource.harvestXp <= 0 or not resource.hp then
 		warn(`[Harvest] {instance:GetFullName()} : attribut Resource invalide ({resourceId})`)
 		return
 	end
 
-	-- Le prompt doit être sous une BasePart (pour un Model : sa PrimaryPart).
+	-- Pièce de référence : la hitbox (PrimaryPart) d'un Model, ou la pièce elle-même.
 	local anchor: BasePart? = if instance:IsA("BasePart")
 		then instance
 		elseif instance:IsA("Model") then instance.PrimaryPart or instance:FindFirstChildWhichIsA("BasePart", true)
 		else nil
 	if not anchor then
-		warn(`[Harvest] {instance:GetFullName()} : aucune pièce pour placer le prompt`)
+		warn(`[Harvest] {instance:GetFullName()} : aucune pièce de référence`)
 		return
 	end
 
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Harvest"
-	prompt.HoldDuration = Economy.Harvest.BreakTime.BareHands
-	prompt.MaxActivationDistance = PROMPT_DISTANCE
-	prompt.RequiresLineOfSight = false
-	prompt.Style = Enum.ProximityPromptStyle.Custom -- dessiné par PromptController (client)
-	prompt.Parent = anchor
+	-- Ancien système (maintien d'un ProximityPrompt) : on retire les prompts restés dans la map.
+	for _, descendant in instance:GetDescendants() do
+		if descendant:IsA("ProximityPrompt") then
+			descendant:Destroy()
+		end
+	end
 
+	local hp = resource.hp :: number
 	local node: Node = {
 		instance = instance,
 		anchor = anchor,
-		prompt = prompt,
+		radius = math.max(anchor.Size.X, anchor.Size.Z) / 2,
 		resource = resource,
 		variant = NodeVariants.Normal,
+		maxHp = hp,
+		hp = hp,
+		lastHit = 0,
+		alive = false,
 		generation = 0,
 	}
 	nodes[instance] = node
-
-	prompt.PromptButtonHoldBegan:Connect(function(player)
-		holdStarts[player] = { prompt = prompt, time = os.clock() }
-	end)
-	prompt.Triggered:Connect(function(player)
-		harvest(player, node)
-	end)
-
+	instance:SetAttribute("MaxHp", hp)
 	spawnNode(node)
 end
 
@@ -284,6 +329,13 @@ function HarvestService.forceVariant(position: Vector3, variantId: string): stri
 	return closest.instance.Name
 end
 
+function HarvestService:Init()
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	fxRemote = remotes:WaitForChild("HarvestFx") :: RemoteEvent
+	local hitRemote = remotes:WaitForChild("HarvestHit") :: RemoteEvent
+	hitRemote.OnServerEvent:Connect(hit)
+end
+
 function HarvestService:Start()
 	CollectionService:GetInstanceAddedSignal(NODE_TAG):Connect(setupNode)
 	for _, instance in CollectionService:GetTagged(NODE_TAG) do
@@ -293,7 +345,7 @@ function HarvestService:Start()
 		nodes[instance] = nil
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		holdStarts[player] = nil
+		lastSwing[player] = nil
 	end)
 end
 

@@ -7,15 +7,34 @@ return table.freeze({
 		-- Nœuds Purs / Anciens : voir Config/NodeVariants.
 		YieldPerNode = 1, -- PROVISOIRE : ressources données par nœud, non défini dans les docs
 		RespawnSeconds = 5, -- PROVISOIRE : « quelques secondes » dans les docs
-		-- Temps pour casser un nœud (secondes) selon la pioche équipée (id d'objet).
-		BreakTime = table.freeze({
-			BareHands = 4, -- PROVISOIRE : non défini dans les docs
-			StonePickaxe = 3,
-			CopperPickaxe = 2.2,
-			IronPickaxe = 1.6,
-			SilverPickaxe = 1.2,
-			AncientPickaxe = 1,
+		-- Récolte par coups : chaque nœud a des PV (Config/Resources, champ hp) ; chaque coup retire la
+		-- puissance de l'outil. Temps de casse = ceil(hp / puissance) × SwingInterval.
+		-- PROVISOIRE : réglé pour retrouver à peu près les anciens temps de casse (4 s à mains nues).
+		SwingInterval = 0.5, -- secondes entre deux coups
+		HitRange = 11, -- distance max (studs) entre le joueur et le bord du nœud
+		LuckyHitChance = 0.1, -- « LUCKY HIT » : dégâts multipliés
+		LuckyHitMult = 2,
+		HpResetSeconds = 8, -- un nœud entamé et laissé tranquille retrouve tous ses PV
+		-- Puissance par coup selon l'outil possédé (id d'objet) ; la meilleure est utilisée.
+		ToolPower = table.freeze({
+			BareHands = 1,
+			StonePickaxe = 2,
+			CopperPickaxe = 3,
+			IronPickaxe = 4,
+			ProspectorsPickaxe = 4,
+			SilverPickaxe = 5,
+			AncientPickaxe = 7,
 		}),
+		-- Outils spécialisés : puissance contre une seule ressource (la hache coupe mieux le bois).
+		SpecialistPower = table.freeze({
+			CopperAxe = table.freeze({ resource = "Wood", power = 4 }),
+		}),
+	}),
+
+	-- Sac : nombre total d'unités de ressources et d'intermédiaires (les objets finis n'y comptent pas).
+	-- Sac plein = plus de récolte : il faut vendre ou forger. Agrandissements : Shop.BagUpgrades.
+	Bag = table.freeze({
+		BaseSize = 30,
 	}),
 
 	Craft = table.freeze({

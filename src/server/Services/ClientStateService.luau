@@ -176,6 +176,7 @@ local function buildView(profile: DataService.Profile)
 		consumables = consumables,
 		luckBoost = luckBoost,
 		daily = dailyView(profile),
+		bag = { used = DataService.bagUsed(profile), size = DataService.bagSize(profile) },
 		book = {
 			entries = entries,
 			total = #Recipes.List,

@@ -13,7 +13,9 @@
 --       !pass DoubleXp on|off        simule la possession d'un gamepass
 --       !buy LuckPotion              simule l'achat d'un dev product
 --       !tp hub|mine|cave            téléporte au hub, devant la mine ou dans la caverne
+--       !bag <niveau>                niveau d'agrandissement du sac (ex. !bag 3)
 --       !reset                       remet le profil à zéro (sauvegardé)
+--  Aussi sans chat : game.ServerStorage.DevCommand:Invoke("!give CopperPickaxe")
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -172,12 +174,31 @@ local function onChat(player: Player, message: string)
 			return
 		end
 		character:PivotTo(CFrame.new(target + Vector3.new(0, 5, 0)))
+	elseif command == "!bag" then
+		-- Niveau d'agrandissement du sac : !bag 3
+		profile.bagLevel = math.max(0, tonumber(args[2]) or 0)
+		DataService.markDirty(profile)
+		print(`[DevTools] Sac : {DataService.bagUsed(profile)} / {DataService.bagSize(profile)}`)
 	elseif command == "!reset" then
 		if DataService.reset(player) then
 			print(`[DevTools] Profil de {player.Name} remis à zéro`)
 		end
 	end
 end
+
+-- Même commandes sans le chat, pour les tests automatisés (outil MCP de Studio, barre de commande en Play) :
+--   game.ServerStorage.DevCommand:Invoke("!give CopperPickaxe")   -- premier joueur
+local devCommand = Instance.new("BindableFunction")
+devCommand.Name = "DevCommand"
+devCommand.OnInvoke = function(message: string, userId: number?)
+	local player = if userId then Players:GetPlayerByUserId(userId) else Players:GetPlayers()[1]
+	if not player then
+		return "aucun joueur"
+	end
+	onChat(player, message)
+	return "ok"
+end
+devCommand.Parent = ServerStorage
 
 Players.PlayerAdded:Connect(function(player)
 	player.Chatted:Connect(function(message)

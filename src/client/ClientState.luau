@@ -91,6 +91,7 @@ export type State = {
 	consumables: { Consumable },
 	luckBoost: LuckBoost?,
 	daily: Daily,
+	bag: { used: number, size: number }, -- unités de ressources et d'intermédiaires / capacité
 	book: {
 		entries: { BookEntry },
 		total: number,
