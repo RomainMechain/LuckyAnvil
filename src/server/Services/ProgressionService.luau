@@ -19,6 +19,7 @@ local Zones = require(Config:WaitForChild("Zones"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
+local MonetizationService = require(script.Parent:WaitForChild("MonetizationService"))
 
 local GATE_TAG = "ZoneGate"
 local SPAWN_TAG = "ZoneSpawn"
@@ -106,6 +107,19 @@ function ProgressionService.addXp(
 	end
 	DataService.markDirty(profile)
 	return gained
+end
+
+-- XP gagnée en jouant (récolte, craft) : applique les multiplicateurs (gamepass 2× XP) puis l'ajoute.
+-- addXp, lui, ajoute l'XP brute (outils de développement). Renvoie l'XP réellement gagnée, pour l'affichage.
+function ProgressionService.grantXp(
+	player: Player,
+	profile: DataService.Profile,
+	professionId: string,
+	baseAmount: number
+): number
+	local amount = baseAmount * MonetizationService.xpMultiplier(player)
+	ProgressionService.addXp(player, profile, professionId, amount)
+	return amount
 end
 
 -- Fixe directement un niveau (outils de développement : pas de message de palier).

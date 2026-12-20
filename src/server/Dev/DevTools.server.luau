@@ -10,6 +10,7 @@
 --       !xp <Métier> <quantité>      ex. !xp Miner 700 (avec les messages de palier)
 --       !lock [Zone]                reverrouille une zone (DeepMine par défaut)
 --       !daily next|skip|reset       simule le jour suivant, un jour raté, ou efface la série
+--       !pass DoubleXp on|off        simule la possession d'un gamepass
 --       !reset                       remet le profil à zéro (sauvegardé)
 
 local CollectionService = game:GetService("CollectionService")
@@ -27,6 +28,8 @@ local ProgressionService = require(Services:WaitForChild("ProgressionService"))
 local CraftService = require(Services:WaitForChild("CraftService"))
 local HarvestService = require(Services:WaitForChild("HarvestService"))
 local DailyRewardService = require(Services:WaitForChild("DailyRewardService"))
+local MonetizationService = require(Services:WaitForChild("MonetizationService"))
+local Monetization = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"):WaitForChild("Monetization"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local Consumables = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"):WaitForChild("Consumables"))
 
@@ -252,6 +255,16 @@ local function onChat(player: Player, message: string)
 		end
 		local status = DailyRewardService.status(profile)
 		print(`[DevTools] Récompense quotidienne : jour {status.day}, disponible : {status.available}`)
+	elseif command == "!pass" then
+		-- Simule la possession d'un gamepass (sans achat) : !pass DoubleXp on|off
+		local pass = (Monetization.GamePasses :: any)[args[2] or ""]
+		if not pass then
+			warn("[DevTools] Usage : !pass DoubleXp on|off")
+			return
+		end
+		local owned = args[3] ~= "off"
+		MonetizationService.setPass(player, pass, owned)
+		print(`[DevTools] Gamepass {pass.key} : {if owned then "actif" else "inactif"}`)
 	elseif command == "!reset" then
 		if DataService.reset(player) then
 			print(`[DevTools] Profil de {player.Name} remis à zéro`)

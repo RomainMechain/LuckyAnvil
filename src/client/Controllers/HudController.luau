@@ -3,6 +3,8 @@
 -- en haut au centre, gros boutons RECIPES / ANVIL / BAG à gauche.
 -- Le bouton de récompense quotidienne est géré par DailyRewardController ; boutique et quêtes viendront plus tard.
 
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -11,6 +13,7 @@ local C = require(UI:WaitForChild("Components"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
+local Monetization = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Monetization"))
 
 local HudController = {}
 
@@ -21,6 +24,21 @@ local coinsLabel: TextLabel
 local luckLabel: TextLabel
 local potionBadge: Frame
 local potionLabel: TextLabel
+local passButton: Frame
+local passLabel: TextButton
+
+local DOUBLE_XP = Monetization.GamePasses.DoubleXp
+
+-- Attribut posé par le serveur (MonetizationService) : le client ne fait que le lire
+local function ownsDoubleXp(): boolean
+	return Players.LocalPlayer:GetAttribute(`Pass_{DOUBLE_XP.key}`) == true
+end
+
+local function refreshPass()
+	local owned = ownsDoubleXp()
+	C.setButtonColor(passButton, if owned then Theme.Colors.Gold else Theme.Colors.Purple)
+	passLabel.Text = if owned then "2× XP ✓" else "2× XP"
+end
 
 local function formatNumber(n: number): string
 	local s = tostring(math.floor(n))
@@ -120,6 +138,28 @@ local function build()
 	professionRow(card, 1, "Miner", "MINER", "⛏️", Theme.Colors.Green)
 	professionRow(card, 2, "Blacksmith", "SMITH", "⚔️", Theme.Colors.Orange)
 
+	-- Gamepass 2× XP, sous la carte des métiers : bouton d'achat, puis badge doré une fois possédé
+	local passContainer, passFace = C.button({
+		text = "2× XP",
+		color = Theme.Colors.Purple,
+		size = UDim2.fromOffset(150, 56),
+		position = UDim2.fromOffset(16, 152),
+		textSize = 24,
+		radius = 16,
+		onClick = function()
+			if ownsDoubleXp() then
+				UIController.toast("2× XP is active: all XP you earn is doubled!", Theme.Colors.Gold)
+			elseif DOUBLE_XP.id == 0 then
+				UIController.toast("Game pass not set up yet.", Theme.Colors.Red)
+			else
+				MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, DOUBLE_XP.id)
+			end
+		end,
+		parent = hud,
+	})
+	passButton = passContainer
+	passLabel = passFace
+
 	-- Pièces et chance (en haut au centre)
 	local coins = pill(hud, UDim2.new(0.5, -115, 0, 12), 220)
 	C.new("Frame", {
@@ -211,6 +251,8 @@ end
 
 function HudController:Start()
 	ClientState.onChanged(refresh)
+	refreshPass()
+	Players.LocalPlayer:GetAttributeChangedSignal(`Pass_{DOUBLE_XP.key}`):Connect(refreshPass)
 	while true do
 		task.wait(1)
 		refreshLuck()

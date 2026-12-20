@@ -261,14 +261,14 @@ local function failCraft(player: Player, profile: DataService.Profile, ingredien
 		debris += Economy.Craft.FailedDebrisPerIngredient
 	end
 	DataService.addStack(profile, "Debris", debris)
-	ProgressionService.addXp(player, profile, "Blacksmith", Economy.Craft.FailedXp)
+	local failedXp = ProgressionService.grantXp(player, profile, "Blacksmith", Economy.Craft.FailedXp)
 	local close = isClose(profile, ingredients.base)
 	print(
-		`[Craft] {player.Name} : combinaison inconnue, +{debris} Débris, +{Economy.Craft.FailedXp} XP{if close
+		`[Craft] {player.Name} : combinaison inconnue, +{debris} Débris, +{failedXp} XP{if close
 			then " — l'établi brille : tu es proche !"
 			else ""}`
 	)
-	return { status = "Failed", refunded = refunded, debris = debris, xp = Economy.Craft.FailedXp, close = close }
+	return { status = "Failed", refunded = refunded, debris = debris, xp = failedXp, close = close }
 end
 
 function CraftService.craft(player: Player, payload: unknown): CraftResult
@@ -374,7 +374,7 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 		end
 	end
 
-	ProgressionService.addXp(player, profile, "Blacksmith", xp)
+	xp = ProgressionService.grantXp(player, profile, "Blacksmith", xp)
 	result.xp = xp
 	print(
 		`[Craft] {player.Name} forge {result.itemName}{if result.rarity

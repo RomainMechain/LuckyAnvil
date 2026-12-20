@@ -197,7 +197,7 @@ local function harvest(player: Player, node: Node)
 	if variant.shardDrop > 0 then
 		DataService.addStack(profile, "AncientShard", variant.shardDrop)
 	end
-	ProgressionService.addXp(player, profile, "Miner", xp)
+	xp = ProgressionService.grantXp(player, profile, "Miner", xp)
 
 	local name = StackId.displayName(stackId) or stackId
 	print(`[Harvest] {player.Name} +{yield} {name} (total {DataService.getStack(profile, stackId)}), +{xp} XP Mineur`)
