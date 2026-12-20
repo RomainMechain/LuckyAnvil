@@ -8,13 +8,13 @@
 -- Une chaîne vide = pas encore d'icône : l'interface affiche une tuile de remplacement.
 
 local Icons: { [string]: string } = {
-	-- Ressources (pas encore de PNG)
-	Wood = "rbxassetid://70776321191706",
-	Stone = "rbxassetid://133195562486946",
-	Copper = "rbxassetid://96981478534929",
-	Iron = "rbxassetid://99751278459178",
-	Quartz = "rbxassetid://127903772059085",
-	Silver = "rbxassetid://76015629841804",
+	-- Ressources
+	Wood = "rbxassetid://111441792197340",
+	Stone = "rbxassetid://105839636766381",
+	Copper = "rbxassetid://76114535146528",
+	Iron = "rbxassetid://111508336841377",
+	Quartz = "rbxassetid://89520641207327",
+	Silver = "rbxassetid://119142856829012",
 	AncientShard = "rbxassetid://127434579724276", -- EclatAncien.png
 	Debris = "rbxassetid://92072067476175", -- Debris.png
 
