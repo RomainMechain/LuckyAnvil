@@ -56,6 +56,7 @@ export type Profile = {
 	-- Le temps court aussi hors ligne (heure réelle, comme la plupart des boosts Roblox).
 	luckBoost: LuckBoost,
 	daily: DailyProgress, -- récompense quotidienne
+	receipts: { string }, -- derniers achats Robux traités (PurchaseId), contre le double traitement
 }
 
 local function makeTemplate(): Profile
@@ -73,6 +74,7 @@ local function makeTemplate(): Profile
 		consumables = {},
 		luckBoost = { bonus = 0, expiresAt = 0, source = "" },
 		daily = { lastDay = 0, streak = 0 },
+		receipts = {},
 	}
 end
 
@@ -160,6 +162,11 @@ function DataService:Init()
 	ProfileStore.OnError:Connect(function(message: string, storeName: string, key: string)
 		warn(`[Data] Erreur ProfileStore ({storeName}/{key}) : {message}`)
 	end)
+end
+
+-- Session ProfileStore (sauvegarde forcée, LastSavedData) : utilisée pour les achats Robux.
+function DataService.getSession(player: Player): ProfileStore.Profile<Profile>?
+	return sessions[player]
 end
 
 -- Profil du joueur, ou nil s'il n'est pas encore chargé. Les modifications sont sauvegardées automatiquement.

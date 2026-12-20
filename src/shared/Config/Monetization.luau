@@ -9,6 +9,14 @@ export type GamePass = {
 	xpMult: number?,
 }
 
+-- Dev product : achat répétable (Creator Hub → Monetization → Developer Products)
+export type Product = {
+	key: string,
+	id: number,
+	name: string,
+	consumable: string?, -- id de Config/Consumables donné à l'achat (une potion est bue tout de suite)
+}
+
 local doubleXp: GamePass = {
 	key = "DoubleXp",
 	id = 2130131287,
@@ -16,8 +24,18 @@ local doubleXp: GamePass = {
 	xpMult = 2, -- toute l'XP gagnée en jouant (récolte, craft, découvertes), dans les deux métiers
 }
 
+local luckPotion: Product = {
+	key = "LuckPotion",
+	id = 3748910508,
+	name = "Luck Potion",
+	consumable = "LuckPotion", -- +0,25 de chance pendant 15 min (Config/Consumables)
+}
+
 return table.freeze({
 	GamePasses = table.freeze({
 		DoubleXp = table.freeze(doubleXp),
+	}),
+	Products = table.freeze({
+		LuckPotion = table.freeze(luckPotion),
 	}),
 })

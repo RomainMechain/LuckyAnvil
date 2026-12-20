@@ -11,6 +11,7 @@
 --       !lock [Zone]                reverrouille une zone (DeepMine par défaut)
 --       !daily next|skip|reset       simule le jour suivant, un jour raté, ou efface la série
 --       !pass DoubleXp on|off        simule la possession d'un gamepass
+--       !buy LuckPotion              simule l'achat d'un dev product
 --       !reset                       remet le profil à zéro (sauvegardé)
 
 local CollectionService = game:GetService("CollectionService")
@@ -265,6 +266,14 @@ local function onChat(player: Player, message: string)
 		local owned = args[3] ~= "off"
 		MonetizationService.setPass(player, pass, owned)
 		print(`[DevTools] Gamepass {pass.key} : {if owned then "actif" else "inactif"}`)
+	elseif command == "!buy" then
+		-- Simule l'achat d'un dev product (sans Robux ni ProcessReceipt) : !buy LuckPotion
+		local product = (Monetization.Products :: any)[args[2] or ""]
+		if not product then
+			warn("[DevTools] Usage : !buy LuckPotion")
+			return
+		end
+		MonetizationService.simulateProduct(player, product)
 	elseif command == "!reset" then
 		if DataService.reset(player) then
 			print(`[DevTools] Profil de {player.Name} remis à zéro`)

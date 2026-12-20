@@ -1,5 +1,5 @@
 --!strict
--- Gamepasses (V1 : 2× XP). Plus tard : dev products (potion de chance) via ProcessReceipt.
+-- Gamepasses (2× XP) et dev products (potion de chance, via ProcessReceipt).
 --
 -- La possession d'un gamepass est vérifiée à la connexion (UserOwnsGamePassAsync) et après un achat en jeu,
 -- puis posée en attribut sur le joueur (`Pass_DoubleXp = true`). Un attribut posé par le serveur est
@@ -12,8 +12,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Monetization = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Monetization"))
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
+local DataService = require(script.Parent:WaitForChild("DataService"))
+local ConsumableService = require(script.Parent:WaitForChild("ConsumableService"))
 
 local PASS_COLOR = Color3.fromHex("#ffbf1f")
+local PRODUCT_COLOR = Color3.fromHex("#44d354")
+local MAX_RECEIPTS = 50 -- achats gardés dans le profil (Roblox ne rejoue que les achats récents)
 
 local MonetizationService = {}
 
@@ -66,7 +70,77 @@ local function checkPasses(player: Player)
 	end
 end
 
+-- ===== Dev products =====
+-- Roblox appelle ProcessReceipt après chaque paiement, et peut le rappeler pour le même achat (serveur planté,
+-- joueur parti...). Méthode recommandée avec ProfileStore :
+--   1. le PurchaseId déjà présent dans le profil → déjà donné, on ne redonne rien ;
+--   2. sinon on donne l'objet et on note le PurchaseId dans le profil ;
+--   3. on ne répond PurchaseGranted qu'une fois ce PurchaseId SAUVEGARDÉ (LastSavedData). Si le serveur
+--      plante avant, Roblox rappellera ProcessReceipt sur un autre serveur, qui donnera l'objet.
+
+local function productById(id: number): Monetization.Product?
+	for _, product in Monetization.Products do
+		if product.id == id then
+			return product
+		end
+	end
+	return nil
+end
+
+local function grantProduct(player: Player, profile: DataService.Profile, product: Monetization.Product)
+	if product.consumable then
+		local message = ConsumableService.grantAndUse(profile, product.consumable)
+		AnnounceService.tell(player, `Thanks! {message}`, PRODUCT_COLOR)
+	end
+	print(`[Monetization] {player.Name} achète {product.key}`)
+end
+
+local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local product = productById(receipt.ProductId)
+	local session = player and DataService.getSession(player)
+	if not player or not product or not session or not session:IsActive() then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- Roblox réessaiera plus tard
+	end
+	local purchaseId = tostring(receipt.PurchaseId)
+	local profile = session.Data
+
+	if not table.find(profile.receipts, purchaseId) then
+		local ok, err = pcall(grantProduct, player, profile, product)
+		if not ok then
+			warn(`[Monetization] Échec de l'achat {product.key} : {err}`)
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		table.insert(profile.receipts, purchaseId)
+		while #profile.receipts > MAX_RECEIPTS do
+			table.remove(profile.receipts, 1)
+		end
+		session:Save()
+	end
+
+	local function isSaved(): boolean
+		local saved = session.LastSavedData
+		return saved ~= nil and saved.receipts ~= nil and table.find(saved.receipts, purchaseId) ~= nil
+	end
+	while not isSaved() do
+		if not session:IsActive() then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		(session.OnAfterSave :: any):Wait()
+	end
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+-- Outils de développement : donne un produit comme après un achat (sans passer par Roblox).
+function MonetizationService.simulateProduct(player: Player, product: Monetization.Product)
+	local profile = DataService.get(player)
+	if profile then
+		grantProduct(player, profile, product)
+	end
+end
+
 function MonetizationService:Init()
+	MarketplaceService.ProcessReceipt = processReceipt
 	Players.PlayerAdded:Connect(checkPasses)
 	for _, player in Players:GetPlayers() do
 		task.spawn(checkPasses, player)

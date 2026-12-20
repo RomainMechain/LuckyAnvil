@@ -176,7 +176,7 @@ local function build()
 		Parent = coins,
 	})
 
-	local luck = pill(hud, UDim2.new(0.5, 125, 0, 12), 220)
+	local luck = pill(hud, UDim2.new(0.5, 150, 0, 12), 270)
 	C.label({
 		Text = "🍀",
 		TextSize = 32,
@@ -186,9 +186,24 @@ local function build()
 		Parent = luck,
 	})
 	luckLabel = C.title("LUCK ×1.00", 30, Theme.Colors.Green, {
-		Size = UDim2.new(1, -70, 1, 0),
+		Size = UDim2.new(1, -124, 1, 0),
 		Position = UDim2.fromOffset(62, 0),
 		Parent = luck,
+	})
+	-- « + » vert (comme celui des pièces sur la maquette) : achat de la potion de chance en Robux
+	C.button({
+		text = "+",
+		color = Theme.Colors.Green,
+		size = UDim2.fromOffset(50, 50),
+		position = UDim2.new(1, -8, 0.5, 2),
+		anchor = Vector2.new(1, 0.5),
+		textSize = 34,
+		radius = 14,
+		depth = 5,
+		onClick = function()
+			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, Monetization.Products.LuckPotion.id)
+		end,
+		parent = luck,
 	})
 
 	-- Potion de chance active : badge sous la pastille de chance, avec le temps restant
@@ -196,7 +211,7 @@ local function build()
 		Name = "Potion",
 		BackgroundColor3 = Theme.Colors.Section,
 		Size = UDim2.fromOffset(200, 38),
-		Position = UDim2.new(0.5, 125, 0, 80),
+		Position = UDim2.new(0.5, 150, 0, 80),
 		AnchorPoint = Vector2.new(0.5, 0),
 		Visible = false,
 		Parent = hud,
