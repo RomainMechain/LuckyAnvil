@@ -13,6 +13,7 @@
 		},
 		"ServerStorage": {
 			"$path": "src/serverstorage",
+			"$ignoreUnknownInstances": true,
 			"Tests": {
 				"$path": "src/tests"
 			}

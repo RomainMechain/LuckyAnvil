@@ -82,7 +82,12 @@ local function setVisible(node: Instance, visible: boolean)
 				part:SetAttribute("OriginalTransparency", original)
 			end
 			part.Transparency = if visible then original :: number else 1
-			part.CanCollide = visible
+			local collides = part:GetAttribute("OriginalCanCollide")
+			if collides == nil then
+				collides = part.CanCollide
+				part:SetAttribute("OriginalCanCollide", collides)
+			end
+			part.CanCollide = visible and collides :: boolean
 		end
 	end
 end
