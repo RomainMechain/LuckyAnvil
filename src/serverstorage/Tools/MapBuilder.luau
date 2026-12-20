@@ -7,6 +7,8 @@
 --   require(game.ServerStorage.Tools.MapBuilder).build()        -- première génération
 --   require(game.ServerStorage.Tools.MapBuilder).build(true)    -- tout effacer et regénérer
 --   require(game.ServerStorage.Tools.MapBuilder).prepareModels() -- les 43 modèles dans ServerStorage.Models
+--   require(game.ServerStorage.Tools.MapBuilder).rebuildWorkbench() -- remplace seulement l'établi
+--   require(game.ServerStorage.Tools.MapBuilder).prepareTools()  -- pioches en main (ServerStorage.ToolModels)
 -- Puis File → Save (ou Publish) pour garder la map.
 --
 -- Les services du jeu ne connaissent pas la map : ils trouvent nœuds, établi et portes par leurs tags
@@ -484,12 +486,8 @@ local function applyMaterials(model: Model)
 end
 
 -- Modèle prêt à cloner (chargé si besoin), ou nil si le chargement échoue
-local function template(name: string): Model?
-	local folderOfModels = templatesFolder()
-	local existing = folderOfModels:FindFirstChild(name)
-	if existing and existing:IsA("Model") then
-		return existing
-	end
+-- Charge un modèle envoyé sur Roblox (ModelAssets) et applique les matériaux. Pivot laissé à l'origine du FBX.
+local function loadModel(name: string): Model?
 	local assetId = (ModelAssets :: any)[name]
 	if not assetId then
 		warn(`[MapBuilder] Modèle {name} absent de ModelAssets (outils/upload_models.sh)`)
@@ -516,6 +514,20 @@ local function template(name: string): Model?
 	model.Parent = nil -- le sortir du conteneur avant de le détruire (sinon il est détruit avec lui)
 	container:Destroy()
 	applyMaterials(model)
+	return model
+end
+
+-- Modèle de décor (pivot au centre de la base), gardé dans ServerStorage.Models.
+local function template(name: string): Model?
+	local folderOfModels = templatesFolder()
+	local existing = folderOfModels:FindFirstChild(name)
+	if existing and existing:IsA("Model") then
+		return existing
+	end
+	local model = loadModel(name)
+	if not model then
+		return nil
+	end
 	local box, size = model:GetBoundingBox()
 	model.WorldPivot = CFrame.new(box.Position - Vector3.new(0, size.Y / 2, 0))
 	model.Parent = folderOfModels
@@ -667,6 +679,20 @@ function MapBuilder.build(overwrite: boolean?)
 	)
 end
 
+-- Remplace seulement l'établi (taille / orientation de MapLayout.Hub.workbench), sans toucher au reste.
+function MapBuilder.rebuildWorkbench()
+	local map = workspace:FindFirstChild("Map")
+	if not map or not map:IsA("Folder") then
+		warn("[MapBuilder] Pas de map : lance d'abord build().")
+		return
+	end
+	mapFolder = map
+	for _, bench in CollectionService:GetTagged("Workbench") do
+		bench:Destroy()
+	end
+	placeWorkbench()
+	print("[MapBuilder] Établi remplacé. Pense à sauvegarder la place.")
+end
 -- Charge et prépare les 43 modèles dans ServerStorage.Models (pour les placer à la main).
 function MapBuilder.prepareModels()
 	local count = 0
@@ -676,6 +702,40 @@ function MapBuilder.prepareModels()
 		end
 	end
 	print(`[MapBuilder] {count} modèles prêts dans ServerStorage.Models`)
+end
+
+-- Modèles des outils tenus en main (ToolService) : pivot à la poignée (origine du FBX), pièces non ancrées
+-- au moment de la construction du Tool. Relancer après un nouvel envoi de modèles.
+local TOOL_MODELS = {
+	"PiocheEnPierre",
+	"PiocheEnCuivre",
+	"PiocheEnFer",
+	"PiocheEnArgent",
+	"PiocheDuProspecteur",
+	"PiocheAncienne",
+}
+
+function MapBuilder.prepareTools()
+	local existing = ServerStorage:FindFirstChild("ToolModels")
+	if existing then
+		existing:Destroy()
+	end
+	local toolModels = Instance.new("Folder")
+	toolModels.Name = "ToolModels"
+	for _, name in TOOL_MODELS do
+		local model = loadModel(name)
+		if model then
+			model.WorldPivot = CFrame.new()
+			for _, light in model:GetDescendants() do
+				if light:IsA("Light") then
+					light.Range = 4 -- lumière plus discrète en main
+				end
+			end
+			model.Parent = toolModels
+		end
+	end
+	toolModels.Parent = ServerStorage
+	print(`[MapBuilder] {#toolModels:GetChildren()} modèles d'outils prêts. Pense à sauvegarder la place.`)
 end
 
 return MapBuilder

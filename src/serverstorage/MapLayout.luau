@@ -40,7 +40,7 @@ return table.freeze({
 		radius = 36, -- place pavée
 		lampCount = 8,
 		spawn = Vector3.new(0, 0, -16),
-		workbench = { position = Vector3.new(0, 0, 10), size = 11, yaw = 180 },
+		workbench = { position = Vector3.new(0, 0, 10), size = 20, yaw = 180 }, -- size : largeur (four + table + enclume)
 	},
 
 	-- Chemins de terre (du hub vers la Prairie et vers la mine), en segments au sol
