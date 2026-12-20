@@ -39,3 +39,20 @@ Toutes les pièces lumineuses (`Neon`) des objets cachés gagnent à avoir une P
 | `Lueur` | 179, 225, 255 | Neon |
 | `Metal_chaud` | 196, 97, 56 | Neon |
 | `Emplacements` | 249, 225, 149 | Neon |
+
+## Bâtiments du hub
+
+Chaque toit reprend la couleur de la fenêtre d'interface du bâtiment : Forge orange, Marchand jaune, Boutique verte, Records violet.
+
+| Pièce (nom de MeshPart) | Couleur RVB | Matériau conseillé |
+| --- | --- | --- |
+| `Enduit` | 236, 222, 190 | Plaster |
+| `Tuile` | 214, 112, 64 | SmoothPlastic |
+| `Tuile_verte` | 82, 168, 92 | SmoothPlastic |
+| `Tuile_violette` | 150, 98, 214 | SmoothPlastic |
+| `Toile_jaune` | 255, 196, 64 | Fabric |
+| `Vitre` | 160, 205, 235 | Glass, transparence 0,3 |
+| `Eau` | 90, 175, 235 | Glass, transparence 0,25 |
+| `Or` | 255, 191, 31 | Metal |
+| `Ecran` | 43, 30, 77 | SmoothPlastic |
+| `Potion` | 90, 220, 110 | Glass, transparence 0,2 |

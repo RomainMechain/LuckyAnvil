@@ -7,10 +7,20 @@ export type PartMaterial = {
 	color: Color3,
 	material: Enum.Material,
 	light: boolean?,
+	transparency: number?,
 }
 
 local function def(r: number, g: number, b: number, material: Enum.Material, light: boolean?): PartMaterial
 	return table.freeze({ color = Color3.fromRGB(r, g, b), material = material, light = light })
+end
+
+local function seeThrough(base: PartMaterial, transparency: number): PartMaterial
+	return table.freeze({
+		color = base.color,
+		material = base.material,
+		light = base.light,
+		transparency = transparency,
+	})
 end
 
 local M = Enum.Material
@@ -50,4 +60,15 @@ return table.freeze({
 	Metal_chaud = def(196, 97, 56, M.Neon, true),
 	-- Neon seulement quand un ingrédient est posé (docs) : éteint par défaut
 	Emplacements = def(249, 225, 149, M.SmoothPlastic),
+	-- Bâtiments du hub (outils/blender/modeles_hub.py) : chaque toit reprend la couleur de sa fenêtre d'UI
+	Enduit = def(236, 222, 190, M.Plaster),
+	Tuile = def(214, 112, 64, M.SmoothPlastic), -- Forge, maisons
+	Tuile_verte = def(82, 168, 92, M.SmoothPlastic), -- Boutique
+	Tuile_violette = def(150, 98, 214, M.SmoothPlastic), -- tableau des records
+	Toile_jaune = def(255, 196, 64, M.Fabric), -- Marchand
+	Vitre = seeThrough(def(160, 205, 235, M.Glass), 0.3),
+	Eau = seeThrough(def(90, 175, 235, M.Glass), 0.25),
+	Or = def(255, 191, 31, M.Metal),
+	Ecran = def(43, 30, 77, M.SmoothPlastic),
+	Potion = seeThrough(def(90, 220, 110, M.Glass), 0.2),
 })

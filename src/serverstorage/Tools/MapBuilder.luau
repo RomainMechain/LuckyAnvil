@@ -468,6 +468,7 @@ local function applyMaterials(model: Model)
 			if def then
 				descendant.Color = def.color
 				descendant.Material = def.material
+				descendant.Transparency = def.transparency or 0
 				if descendant:IsA("MeshPart") then
 					descendant.TextureID = "" -- la couleur vient du matériau Roblox, pas d'une texture FBX
 				end
