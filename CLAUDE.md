@@ -90,7 +90,7 @@ src/
 6. [x] Progression (niveaux, paliers, accès Mine profonde)
 7. [x] UI minimale : inventaire, établi, livre de recettes, drop rare
 8. [x] Récompense quotidienne, 1 gamepass (XP ×2), 1 dev product (potion de chance)
-9. [ ] Map V1 : Prairie + Mine profonde + hub
+9. [x] Map V1 : Prairie + Mine profonde + hub (ville : forge, marchand, boutique, fontaine, records)
 
 **Premier jalon : miner un filon et forger une épée dans une scène de test.**
 
