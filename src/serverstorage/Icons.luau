@@ -15,44 +15,44 @@ local Icons: { [string]: string } = {
 	Iron = "",
 	Quartz = "",
 	Silver = "",
-	AncientShard = "", -- EclatAncien.png
-	Debris = "", -- Debris.png
+	AncientShard = "rbxassetid://127434579724276", -- EclatAncien.png
+	Debris = "rbxassetid://92072067476175", -- Debris.png
 
 	-- Intermédiaires
-	WoodenHandle = "", -- MancheEnBois.png
-	CopperIngot = "", -- Lingot_Cuivre.png
-	IronIngot = "", -- Lingot_Fer_lame.png
-	SilverIngot = "", -- Lingot_Argent.png
-	CutQuartz = "", -- QuartzTaille.png
-	LightSteel = "", -- AcierLeger.png
+	WoodenHandle = "rbxassetid://93209344246862", -- MancheEnBois.png
+	CopperIngot = "rbxassetid://78134730348833", -- Lingot_Cuivre.png
+	IronIngot = "rbxassetid://105992492830802", -- Lingot_Fer_lame.png
+	SilverIngot = "rbxassetid://98652433295735", -- Lingot_Argent.png
+	CutQuartz = "rbxassetid://134224151025481", -- QuartzTaille.png
+	LightSteel = "rbxassetid://102094602334386", -- AcierLeger.png
 
 	-- Outils
 	StonePickaxe = "",
-	CopperPickaxe = "", -- PiocheEnCuivre.png
+	CopperPickaxe = "rbxassetid://129758390538930", -- PiocheEnCuivre.png
 	CopperAxe = "",
-	IronPickaxe = "", -- PiocheEnFer.png
+	IronPickaxe = "rbxassetid://98797455185548", -- PiocheEnFer.png
 	SilverPickaxe = "",
-	SmithsHammer = "", -- MarteauDuForgeron.png
+	SmithsHammer = "rbxassetid://101144096411344", -- MarteauDuForgeron.png
 	ProspectorsPickaxe = "",
-	AncientPickaxe = "", -- PiocheAncienne.png
+	AncientPickaxe = "rbxassetid://102515411931628", -- PiocheAncienne.png
 
 	-- Armes et bijou
 	WoodenSword = "",
 	StoneMace = "",
 	CopperDagger = "",
-	CopperSword = "", -- EpeeEnCuivre.png
+	CopperSword = "rbxassetid://106106108359239", -- EpeeEnCuivre.png
 	WoodenShield = "",
-	IronSword = "", -- EpeeEnFer.png
+	IronSword = "rbxassetid://100455859379792", -- EpeeEnFer.png
 	IronSpear = "",
 	IronWarAxe = "",
-	IronShield = "", -- BouclierEnFer.png
+	IronShield = "rbxassetid://108868353784304", -- BouclierEnFer.png
 	SilverSword = "",
-	SteelBlade = "", -- LameDAcier.png
+	SteelBlade = "rbxassetid://112128828923782", -- LameDAcier.png
 	DebrisDagger = "",
-	LuckTalisman = "", -- TalismanDeChance.png
-	BimetalSword = "", -- EpeeBimetal.png
-	QuartzSword = "", -- EpeeDeQuartz.png
-	AncientBlade = "", -- LameAncienne.png
+	LuckTalisman = "rbxassetid://104803540433052", -- TalismanDeChance.png
+	BimetalSword = "rbxassetid://81868182470234", -- EpeeBimetal.png
+	QuartzSword = "rbxassetid://113784620169603", -- EpeeDeQuartz.png
+	AncientBlade = "rbxassetid://130229800785709", -- LameAncienne.png
 }
 
 return table.freeze(Icons)

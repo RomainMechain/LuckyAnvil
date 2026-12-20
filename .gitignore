@@ -2,3 +2,6 @@
 *.rbxl.lock
 sourcemap.json
 .DS_Store
+
+# Clé Open Cloud (ne jamais commiter)
+.roblox-api-key
