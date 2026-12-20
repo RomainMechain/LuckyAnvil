@@ -244,7 +244,7 @@ local function buildSurface()
 	for _ = 1, 10 do
 		local radius = rng:NextNumber(22, 38)
 		local angle = rng:NextNumber(0, math.pi * 2)
-		local distance = rng:NextNumber(hub.radius + radius + 15, s.mountainRadius - radius - 20)
+		local distance = rng:NextNumber(hub.townRadius + radius, s.mountainRadius - radius - 20)
 		local center =
 			Vector3.new(math.cos(angle) * distance, -radius + rng:NextNumber(4, 7), math.sin(angle) * distance)
 		local nearPath = false
@@ -285,16 +285,21 @@ local function buildSurface()
 	end
 end
 
+local function pathWidth(path: MapLayout.Path): number
+	return path.width or MapLayout.PathWidth
+end
+
 local function buildPaths()
-	local half = MapLayout.PathWidth / 2
 	for _, path in MapLayout.Paths do
+		local half = pathWidth(path) / 2
+		local material = if path.paved then Enum.Material.Cobblestone else Enum.Material.Ground
 		local length = (flat(path.to) - flat(path.from)).Magnitude
 		local steps = math.ceil(length / 3)
 		for i = 0, steps do
 			local point = path.from:Lerp(path.to, i / steps)
 			local region = Region3.new(point - Vector3.new(half, 12, half), point + Vector3.new(half, 12, half))
 				:ExpandToGrid(4)
-			terrain:ReplaceMaterial(region, 4, Enum.Material.Grass, Enum.Material.Ground)
+			terrain:ReplaceMaterial(region, 4, Enum.Material.Grass, material)
 		end
 	end
 end
@@ -327,7 +332,27 @@ local function buildHub()
 	end
 	spawn.Parent = hubFolder
 
-	sign(CFrame.new(hub.center + Vector3.new(0, 2.6, hub.radius + 3)), "LUCKY ANVIL", "Mine · Forge · Discover")
+	-- Arche d'entrée au-dessus de la rue sud
+	for _, x in { -9, 9 } do
+		part({
+			Name = "ArchPillar",
+			Size = Vector3.new(3, 15, 3),
+			Position = hub.arch + Vector3.new(x, 7.5, 0),
+			Color = Color3.fromRGB(166, 166, 170),
+			Material = Enum.Material.Cobblestone,
+			Parent = hubFolder,
+		})
+		part({
+			Name = "ArchCap",
+			Size = Vector3.new(4, 1, 4),
+			Position = hub.arch + Vector3.new(x, 15.5, 0),
+			Color = Color3.fromRGB(93, 93, 101),
+			Material = Enum.Material.Slate,
+			Parent = hubFolder,
+		})
+		lamp(hubFolder, hub.arch + Vector3.new(x * 1.45, 0, 3), 8)
+	end
+	sign(CFrame.new(hub.arch + Vector3.new(0, 17.5, 0)), "LUCKY ANVIL", "Mine · Forge · Discover")
 end
 
 local function buildMineEntrance()
@@ -551,10 +576,53 @@ local function placeModel(name: string, size: number, position: Vector3, yaw: nu
 	return model
 end
 
+-- Les modèles FBX ont leur façade vers -Z une fois importés. Le plan (MapLayout) raisonne dans un
+-- « repère de façade » où +Z sort par la façade : c'est le pivot du modèle tourné d'un demi-tour.
+local HALF_TURN = CFrame.Angles(0, math.pi, 0)
+
+local function facadeFrame(model: Model): CFrame
+	return model:GetPivot() * HALF_TURN
+end
+
+-- Orientation (degrés) à donner au modèle pour que sa façade regarde `target`
+local function yawToward(from: Vector3, target: Vector3): number
+	local direction = flat(target) - flat(from)
+	return math.deg(math.atan2(direction.X, direction.Z)) + 180
+end
+
+-- Hauteur du sol d'un bâtiment (dallage de la forge...) sous un point, en partant de `fromY`
+local function floorOf(model: Model, position: Vector3, fromY: number): number
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { model }
+	local result = workspace:Raycast(Vector3.new(position.X, fromY, position.Z), Vector3.new(0, -40, 0), params)
+	return if result then result.Position.Y else position.Y
+end
+
+local function findForge(): Model?
+	for _, building in CollectionService:GetTagged("HubBuilding") do
+		if building:IsA("Model") and building:GetAttribute("Role") == "Forge" then
+			return building
+		end
+	end
+	return nil
+end
+
 local function placeWorkbench()
 	local bench = MapLayout.Hub.workbench
 	local hubFolder = mapFolder:FindFirstChild("Hub") or mapFolder
-	local model = placeModel("Etabli", bench.size, bench.position, bench.yaw, hubFolder)
+	local forge = findForge()
+	local benchCFrame = if forge
+		then facadeFrame(forge) * CFrame.new(bench.offset)
+		else CFrame.new(MapLayout.Hub.center + Vector3.new(0, 0, 10))
+	local position = benchCFrame.Position
+	local yawRad = 0
+	if forge then
+		position = Vector3.new(position.X, floorOf(forge, position, position.Y + 8), position.Z)
+		local _, forgeYaw = forge:GetPivot():ToEulerAnglesYXZ()
+		yawRad = forgeYaw -- même orientation que la forge : façade vers la place
+	end
+	local model = placeModel("Etabli", bench.size, position, math.deg(yawRad), hubFolder)
 	local target: Instance
 	if model then
 		addHitbox(model)
@@ -564,13 +632,115 @@ local function placeWorkbench()
 		target = part({
 			Name = "Workbench",
 			Size = Vector3.new(8, 3, 4),
-			Position = bench.position + Vector3.new(0, 1.5, 0),
+			Position = position + Vector3.new(0, 1.5, 0),
 			Color = COLORS.woodLight,
 			Material = Enum.Material.Wood,
 			Parent = hubFolder,
 		})
 	end
 	CollectionService:AddTag(target, "Workbench")
+end
+
+-- Partie invisible tagguée : point d'interaction d'un bâtiment (le prompt y est posé par le service)
+local function interactionPoint(parent: Instance, cframe: CFrame, tag: string)
+	local point = part({
+		Name = `{tag}Point`,
+		Size = Vector3.new(4, 6, 4),
+		CFrame = cframe,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		Parent = parent,
+	})
+	CollectionService:AddTag(point, tag)
+end
+
+-- Écran du tableau des records : partie plate devant le panneau sombre (« Ecran ») du modèle,
+-- tagguée RecordsBoard (LeaderboardService y dessine un SurfaceGui sur sa face avant)
+local function recordsScreen(model: Model)
+	local panel = model:FindFirstChild("Ecran", true)
+	if not panel or not panel:IsA("BasePart") then
+		warn("[MapBuilder] TableauRecords : pièce Ecran introuvable")
+		return
+	end
+	local pivot = model:GetPivot()
+	local forward = pivot.LookVector -- façade du modèle importé = -Z
+	local center = panel.Position + forward * 0.2
+	-- étendue du panneau le long d'un axe du bâtiment (la MeshPart importée peut être tournée)
+	local function extent(axis: Vector3): number
+		local c = panel.CFrame
+		return math.abs(axis:Dot(c.RightVector)) * panel.Size.X
+			+ math.abs(axis:Dot(c.UpVector)) * panel.Size.Y
+			+ math.abs(axis:Dot(c.LookVector)) * panel.Size.Z
+	end
+	local screen = part({
+		Name = "Screen",
+		Size = Vector3.new(extent(pivot.RightVector), extent(pivot.UpVector), 0.2),
+		CFrame = CFrame.lookAt(center, center + forward),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		Parent = model,
+	})
+	CollectionService:AddTag(screen, "RecordsBoard")
+end
+
+-- Bâtiments : une MeshPart par couleur regroupe des morceaux éloignés (dallage, murs et cheminée en pierre...).
+-- L'enveloppe de collision par défaut boucherait l'intérieur : on passe en décomposition précise.
+local function preciseCollisions(model: Model)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("MeshPart") then
+			descendant.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
+		end
+	end
+end
+
+-- Pas d'herbe (décoration du terrain) qui traverse les planchers : terre sous l'emprise du modèle
+local function clearGrassUnder(model: Model)
+	local cframe, size = model:GetBoundingBox()
+	local half = math.max(size.X, size.Z) / 2 + 2
+	local bottom = cframe.Position - Vector3.new(0, size.Y / 2, 0)
+	local region = Region3.new(bottom - Vector3.new(half, 8, half), bottom + Vector3.new(half, 4, half)):ExpandToGrid(4)
+	terrain:ReplaceMaterial(region, 4, Enum.Material.Grass, Enum.Material.Ground)
+end
+
+local function placeTown()
+	local hub = MapLayout.Hub
+	local hubFolder = mapFolder:FindFirstChild("Hub") or mapFolder
+	-- posé sur le terrain (sa surface n'est pas exactement à Y = 0 : voxels de 4 studs)
+	local function onGround(position: Vector3): Vector3
+		local ground = groundAt(position, position.Y + 40)
+		return if ground then Vector3.new(position.X, ground.Y, position.Z) else position
+	end
+	local fountain = placeModel("Fontaine", hub.fountain.size, onGround(hub.fountain.position), 0, hubFolder)
+	if fountain then
+		preciseCollisions(fountain)
+	end
+	occupy(hub.fountain.position, hub.fountain.size / 2)
+	for _, building in hub.buildings do
+		local yaw = yawToward(building.position, building.facing or hub.center)
+		local model = placeModel(building.model, building.size, onGround(building.position), yaw, hubFolder)
+		if not model then
+			continue
+		end
+		occupy(building.position, building.size * 0.6)
+		preciseCollisions(model)
+		clearGrassUnder(model)
+		CollectionService:AddTag(model, "HubBuilding")
+		local cframe = facadeFrame(model)
+		if building.role then
+			model:SetAttribute("Role", building.role)
+			if building.role == "Merchant" or building.role == "Shop" then
+				interactionPoint(model, cframe * CFrame.new(building.interact or Vector3.new(0, 3, 10)), building.role)
+			elseif building.role == "Records" then
+				recordsScreen(model)
+			end
+		end
+		if building.sign then
+			-- le panneau regarde vers la façade (texte des deux côtés)
+			sign(cframe * CFrame.new(building.sign.offset), building.sign.title, building.sign.subtitle)
+		end
+	end
 end
 
 local function validSpot(position: Vector3, underground: boolean): boolean
@@ -583,8 +753,11 @@ local function validSpot(position: Vector3, underground: boolean): boolean
 	if flat(position).Magnitude > MapLayout.Surface.mountainRadius - 45 then
 		return false
 	end
+	if (flat(position) - flat(MapLayout.Hub.center)).Magnitude < MapLayout.Hub.townRadius then
+		return false
+	end
 	for _, path in MapLayout.Paths do
-		if distanceToSegment(position, path.from, path.to) < MapLayout.PathWidth / 2 + 5 then
+		if distanceToSegment(position, path.from, path.to) < pathWidth(path) / 2 + 5 then
 			return false
 		end
 	end
@@ -652,9 +825,12 @@ function MapBuilder.build(overwrite: boolean?)
 	if existing then
 		existing:Destroy()
 	end
-	local baseplate = workspace:FindFirstChild("Baseplate") -- scène de départ du modèle de place
-	if baseplate then
-		baseplate:Destroy()
+	-- scène de départ du modèle de place (le spawn d'origine tomberait sous la fontaine)
+	for _, name in { "Baseplate", "SpawnLocation" } do
+		local leftover = workspace:FindFirstChild(name)
+		if leftover then
+			leftover:Destroy()
+		end
 	end
 	terrain:Clear()
 	rng = Random.new(MapLayout.Seed)
@@ -672,6 +848,8 @@ function MapBuilder.build(overwrite: boolean?)
 	buildMineEntrance()
 	buildCave()
 	print(string.format("[MapBuilder] Terrain construit en %.1f s", os.clock() - started))
+	placeTown()
+	task.wait(2) -- la collision précise des bâtiments est calculée en différé (le sol de la forge pour l'établi)
 	placeWorkbench()
 	placeNodes()
 	print(

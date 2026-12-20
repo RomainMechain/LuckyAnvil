@@ -19,6 +19,25 @@ export type NodeGroup = {
 	regions: { Region },
 }
 
+-- Bâtiment du hub (modèle de assets/modeles/, voir outils/blender/modeles_hub.py).
+-- La façade regarde `facing` (par défaut le centre du hub).
+export type Building = {
+	model: string,
+	size: number, -- plus grande dimension en studs
+	position: Vector3,
+	facing: Vector3?,
+	role: string?, -- "Forge" (établi dessous), "Merchant", "Shop", "Records"
+	sign: { title: string, subtitle: string, offset: Vector3 }?, -- offset dans le repère du bâtiment (+Z = façade)
+	interact: Vector3?, -- point d'interaction (prompt) dans le repère du bâtiment
+}
+
+export type Path = {
+	from: Vector3,
+	to: Vector3,
+	width: number?,
+	paved: boolean?, -- rue pavée (ville) plutôt que chemin de terre
+}
+
 local function region(x: number, y: number, z: number, width: number, depth: number): Region
 	return { center = Vector3.new(x, y, z), size = Vector2.new(width, depth) }
 end
@@ -35,21 +54,73 @@ return table.freeze({
 		mountainCount = 34,
 	},
 
+	-- La ville : place pavée avec la fontaine au centre, bâtiments tout autour, rue principale au sud.
+	--   nord : chemin de la mine · nord-ouest : records · nord-est : boutique · est : marchand
+	--   ouest : forge (établi dessous) · sud : arche « LUCKY ANVIL » et rue bordée de maisons
 	Hub = {
 		center = Vector3.new(0, 0, 0),
-		radius = 36, -- place pavée
+		radius = 34, -- place pavée
+		townRadius = 82, -- ni collines ni nœuds dans ce rayon
 		lampCount = 8,
-		spawn = Vector3.new(0, 0, -16),
-		workbench = { position = Vector3.new(0, 0, 10), size = 20, yaw = 180 }, -- size : largeur (four + table + enclume)
+		spawn = Vector3.new(0, 0, 20), -- regarde vers le nord (la fontaine, puis la mine)
+		fountain = { size = 24, position = Vector3.new(0, 0, 0) },
+		arch = Vector3.new(0, 0, 40), -- arche d'entrée au-dessus de la rue sud
+		-- établi posé sous la forge : décalage dans le repère de la forge (+Z = façade)
+		workbench = { size = 20, offset = Vector3.new(0, 0, 1.5) },
+		buildings = {
+			{
+				model = "Forge",
+				size = 40,
+				position = Vector3.new(-54, 0, 0),
+				role = "Forge",
+				sign = { title = "FORGE", subtitle = "Craft · Discover", offset = Vector3.new(0, 19.5, 13) },
+			},
+			{
+				model = "Marchand",
+				size = 30,
+				position = Vector3.new(52, 0, 6),
+				role = "Merchant",
+				sign = { title = "MERCHANT", subtitle = "Sell your loot", offset = Vector3.new(0, 14, 7) },
+				interact = Vector3.new(0, 3, 9),
+			},
+			{
+				model = "Boutique",
+				size = 30,
+				position = Vector3.new(38, 0, -42),
+				role = "Shop",
+				sign = {
+					title = "GENERAL STORE",
+					subtitle = "Bags · Potions · Hints",
+					offset = Vector3.new(0, 19, 11),
+				},
+				interact = Vector3.new(0, 3, 14),
+			},
+			{ model = "TableauRecords", size = 26, position = Vector3.new(-34, 0, -38), role = "Records" },
+			-- rue principale (sud)
+			{ model = "Maison", size = 22, position = Vector3.new(24, 0, 58), facing = Vector3.new(0, 0, 58) },
+			{ model = "MaisonHaute", size = 28, position = Vector3.new(-24, 0, 60), facing = Vector3.new(0, 0, 60) },
+			{ model = "MaisonHaute", size = 28, position = Vector3.new(24, 0, 86), facing = Vector3.new(0, 0, 86) },
+			{ model = "Maison", size = 22, position = Vector3.new(-24, 0, 88), facing = Vector3.new(0, 0, 88) },
+			-- derrière la place
+			{ model = "Maison", size = 22, position = Vector3.new(-72, 0, -38) },
+			{ model = "MaisonHaute", size = 28, position = Vector3.new(76, 0, -30) },
+		} :: { Building },
 	},
 
-	-- Chemins de terre (du hub vers la Prairie et vers la mine), en segments au sol
+	-- Rues pavées de la ville et chemins de terre (vers la Prairie et la mine), en segments au sol
 	Paths = {
-		{ from = Vector3.new(0, 0, -36), to = Vector3.new(0, 0, -118) }, -- vers la mine (nord)
-		{ from = Vector3.new(36, 0, 0), to = Vector3.new(120, 0, 30) }, -- vers l'est
-		{ from = Vector3.new(-36, 0, 0), to = Vector3.new(-120, 0, 40) }, -- vers l'ouest
-		{ from = Vector3.new(0, 0, 36), to = Vector3.new(20, 0, 130) }, -- vers le sud
-	},
+		{ from = Vector3.new(0, 0, -30), to = Vector3.new(0, 0, -118) }, -- vers la mine (nord)
+		{ from = Vector3.new(0, 0, 30), to = Vector3.new(0, 0, 100), width = 13, paved = true }, -- rue principale
+		{ from = Vector3.new(0, 0, 100), to = Vector3.new(20, 0, 140) }, -- vers le sud
+		{ from = Vector3.new(24, 0, 24), to = Vector3.new(115, 0, 95) }, -- vers le sud-est (forêt)
+		{ from = Vector3.new(-24, 0, 24), to = Vector3.new(-115, 0, 85) }, -- vers le sud-ouest (forêt)
+		{ from = Vector3.new(30, 0, -14), to = Vector3.new(120, 0, -45) }, -- vers l'est (rochers, cuivre)
+		{ from = Vector3.new(-30, 0, -14), to = Vector3.new(-120, 0, -60) }, -- vers l'ouest (forêt)
+		-- parvis pavés devant les bâtiments
+		{ from = Vector3.new(-30, 0, 0), to = Vector3.new(-40, 0, 0), width = 16, paved = true },
+		{ from = Vector3.new(30, 0, 4), to = Vector3.new(40, 0, 5), width = 14, paved = true },
+		{ from = Vector3.new(22, 0, -24), to = Vector3.new(30, 0, -32), width = 12, paved = true },
+	} :: { Path },
 	PathWidth = 9,
 
 	MineEntrance = {

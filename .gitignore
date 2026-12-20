@@ -5,3 +5,4 @@ sourcemap.json
 
 # Clé Open Cloud (ne jamais commiter)
 .roblox-api-key
+__pycache__/
