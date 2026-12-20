@@ -42,6 +42,24 @@ declare -A ITEM_IDS=(
 	[PiocheEnFer]=IronPickaxe
 	[QuartzTaille]=CutQuartz
 	[TalismanDeChance]=LuckTalisman
+	[Bois]=Wood
+	[Pierre]=Stone
+	[Cuivre]=Copper
+	[Fer]=Iron
+	[Quartz]=Quartz
+	[Argent]=Silver
+	[PiocheEnPierre]=StonePickaxe
+	[HacheEnCuivre]=CopperAxe
+	[PiocheEnArgent]=SilverPickaxe
+	[PiocheDuProspecteur]=ProspectorsPickaxe
+	[EpeeEnBois]=WoodenSword
+	[MasseEnPierre]=StoneMace
+	[DagueEnCuivre]=CopperDagger
+	[BouclierEnBois]=WoodenShield
+	[LanceEnFer]=IronSpear
+	[HacheDeGuerreEnFer]=IronWarAxe
+	[EpeeEnArgent]=SilverSword
+	[DagueDeDebris]=DebrisDagger
 )
 
 if [[ ! -s "$KEY_FILE" ]]; then

@@ -9,12 +9,12 @@
 
 local Icons: { [string]: string } = {
 	-- Ressources (pas encore de PNG)
-	Wood = "",
-	Stone = "",
-	Copper = "",
-	Iron = "",
-	Quartz = "",
-	Silver = "",
+	Wood = "rbxassetid://70776321191706",
+	Stone = "rbxassetid://133195562486946",
+	Copper = "rbxassetid://96981478534929",
+	Iron = "rbxassetid://99751278459178",
+	Quartz = "rbxassetid://127903772059085",
+	Silver = "rbxassetid://76015629841804",
 	AncientShard = "rbxassetid://127434579724276", -- EclatAncien.png
 	Debris = "rbxassetid://92072067476175", -- Debris.png
 
@@ -27,28 +27,28 @@ local Icons: { [string]: string } = {
 	LightSteel = "rbxassetid://102094602334386", -- AcierLeger.png
 
 	-- Outils
-	StonePickaxe = "",
+	StonePickaxe = "rbxassetid://97836756562256",
 	CopperPickaxe = "rbxassetid://129758390538930", -- PiocheEnCuivre.png
-	CopperAxe = "",
+	CopperAxe = "rbxassetid://130075743827295",
 	IronPickaxe = "rbxassetid://98797455185548", -- PiocheEnFer.png
-	SilverPickaxe = "",
+	SilverPickaxe = "rbxassetid://109498241014631",
 	SmithsHammer = "rbxassetid://101144096411344", -- MarteauDuForgeron.png
-	ProspectorsPickaxe = "",
+	ProspectorsPickaxe = "rbxassetid://91704003729673",
 	AncientPickaxe = "rbxassetid://102515411931628", -- PiocheAncienne.png
 
 	-- Armes et bijou
-	WoodenSword = "",
-	StoneMace = "",
-	CopperDagger = "",
+	WoodenSword = "rbxassetid://96845920795908",
+	StoneMace = "rbxassetid://127433580743180",
+	CopperDagger = "rbxassetid://99983002272350",
 	CopperSword = "rbxassetid://106106108359239", -- EpeeEnCuivre.png
-	WoodenShield = "",
+	WoodenShield = "rbxassetid://112216487665712",
 	IronSword = "rbxassetid://100455859379792", -- EpeeEnFer.png
-	IronSpear = "",
-	IronWarAxe = "",
+	IronSpear = "rbxassetid://139112298615965",
+	IronWarAxe = "rbxassetid://125217454265703",
 	IronShield = "rbxassetid://108868353784304", -- BouclierEnFer.png
-	SilverSword = "",
+	SilverSword = "rbxassetid://120499644001238",
 	SteelBlade = "rbxassetid://112128828923782", -- LameDAcier.png
-	DebrisDagger = "",
+	DebrisDagger = "rbxassetid://105270355522481",
 	LuckTalisman = "rbxassetid://104803540433052", -- TalismanDeChance.png
 	BimetalSword = "rbxassetid://81868182470234", -- EpeeBimetal.png
 	QuartzSword = "rbxassetid://113784620169603", -- EpeeDeQuartz.png
