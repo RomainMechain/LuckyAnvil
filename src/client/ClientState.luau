@@ -40,6 +40,23 @@ export type LuckBoost = {
 	name: string,
 }
 
+export type DailyReward = {
+	day: number,
+	coins: number?,
+	item: string?,
+	amount: number?,
+	name: string?,
+	icon: string?,
+}
+
+export type Daily = {
+	day: number, -- jour de la série à réclamer (ou réclamé aujourd'hui)
+	available: boolean,
+	streak: number,
+	secondsToReset: number, -- à la réception de la vue
+	rewards: { DailyReward },
+}
+
 export type Profession = {
 	level: number,
 	xp: number,
@@ -73,6 +90,7 @@ export type State = {
 	items: { Item },
 	consumables: { Consumable },
 	luckBoost: LuckBoost?,
+	daily: Daily,
 	book: {
 		entries: { BookEntry },
 		total: number,
@@ -116,6 +134,31 @@ function ClientState.luckBoost(): (number, number)
 		return 0, 0
 	end
 	return boost.bonus, remaining
+end
+
+-- Récompense quotidienne, avec le passage à minuit (UTC) décompté localement :
+-- jour à afficher, disponible ou non, secondes avant le prochain jour.
+function ClientState.daily(): (number, boolean, number)
+	local state = ClientState.current
+	if not state then
+		return 1, false, 0
+	end
+	local daily = state.daily
+	local remaining = daily.secondsToReset - (os.clock() - receivedAt)
+	if daily.available then
+		return daily.day, true, remaining
+	end
+	if remaining <= 0 then
+		-- Minuit est passé depuis la dernière vue : la récompense suivante est disponible
+		return daily.day % #daily.rewards + 1, true, remaining + 86400
+	end
+	return daily.day, false, remaining
+end
+
+-- « 5:02:09 »
+function ClientState.formatClock(seconds: number): string
+	local s = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d:%02d", s // 3600, (s // 60) % 60, s % 60)
 end
 
 -- « 9:05 »

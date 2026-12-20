@@ -9,6 +9,7 @@
 --       !node <Pure|Ancient|Normal>  change la variante du nœud le plus proche
 --       !xp <Métier> <quantité>      ex. !xp Miner 700 (avec les messages de palier)
 --       !lock [Zone]                reverrouille une zone (DeepMine par défaut)
+--       !daily next|skip|reset       simule le jour suivant, un jour raté, ou efface la série
 --       !reset                       remet le profil à zéro (sauvegardé)
 
 local CollectionService = game:GetService("CollectionService")
@@ -25,6 +26,7 @@ local DataService = require(Services:WaitForChild("DataService"))
 local ProgressionService = require(Services:WaitForChild("ProgressionService"))
 local CraftService = require(Services:WaitForChild("CraftService"))
 local HarvestService = require(Services:WaitForChild("HarvestService"))
+local DailyRewardService = require(Services:WaitForChild("DailyRewardService"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local Consumables = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"):WaitForChild("Consumables"))
 
@@ -235,6 +237,21 @@ local function onChat(player: Player, message: string)
 		local zoneId = args[2] or "DeepMine"
 		profile.zones[zoneId] = nil
 		print(`[DevTools] Zone {zoneId} reverrouillée`)
+	elseif command == "!daily" then
+		local action = args[2] or "next"
+		if action == "next" then
+			DailyRewardService.shiftDays(profile, 1) -- comme si un jour était passé : la série continue
+		elseif action == "skip" then
+			DailyRewardService.shiftDays(profile, 2) -- un jour raté : la série repart au jour 1
+		elseif action == "reset" then
+			profile.daily = { lastDay = 0, streak = 0 }
+			DataService.markDirty(profile)
+		else
+			warn("[DevTools] Usage : !daily next|skip|reset")
+			return
+		end
+		local status = DailyRewardService.status(profile)
+		print(`[DevTools] Récompense quotidienne : jour {status.day}, disponible : {status.available}`)
 	elseif command == "!reset" then
 		if DataService.reset(player) then
 			print(`[DevTools] Profil de {player.Name} remis à zéro`)

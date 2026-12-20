@@ -34,6 +34,11 @@ export type LuckBoost = {
 	source: string, -- id du consommable
 }
 
+export type DailyProgress = {
+	lastDay: number, -- jour (UTC) de la dernière récompense : os.time() // 86400, 0 = jamais
+	streak: number, -- dernier jour de la série réclamé (1 à 7)
+}
+
 export type ProfessionProgress = {
 	level: number,
 	xp: number, -- XP accumulée dans le niveau en cours
@@ -50,6 +55,7 @@ export type Profile = {
 	-- Potion de chance active : bonus additif jusqu'à expiresAt (os.time). bonus = 0 : aucune potion.
 	-- Le temps court aussi hors ligne (heure réelle, comme la plupart des boosts Roblox).
 	luckBoost: LuckBoost,
+	daily: DailyProgress, -- récompense quotidienne
 }
 
 local function makeTemplate(): Profile
@@ -66,6 +72,7 @@ local function makeTemplate(): Profile
 		zones = {},
 		consumables = {},
 		luckBoost = { bonus = 0, expiresAt = 0, source = "" },
+		daily = { lastDay = 0, streak = 0 },
 	}
 end
 
@@ -196,6 +203,11 @@ function DataService.addItem(profile: Profile, id: string, rarity: string, trait
 	table.insert(profile.items, item)
 	DataService.markDirty(profile)
 	return item
+end
+
+function DataService.addCoins(profile: Profile, amount: number)
+	profile.coins = math.max(0, profile.coins + amount)
+	DataService.markDirty(profile)
 end
 
 function DataService.getConsumable(profile: Profile, id: string): number

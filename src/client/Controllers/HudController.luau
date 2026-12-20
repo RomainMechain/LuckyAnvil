@@ -1,7 +1,7 @@
 --!strict
 -- HUD de jeu (maquette « HUD — écran de jeu ») : niveaux des métiers en haut à gauche, pièces et chance
 -- en haut au centre, gros boutons RECIPES / ANVIL / BAG à gauche.
--- Boutique, quêtes du jour et récompense quotidienne viendront avec leurs systèmes (périmètre V1, point 8).
+-- Le bouton de récompense quotidienne est géré par DailyRewardController ; boutique et quêtes viendront plus tard.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 

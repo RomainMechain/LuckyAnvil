@@ -15,7 +15,9 @@ local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
 local CraftService = require(script.Parent:WaitForChild("CraftService"))
 local ConsumableService = require(script.Parent:WaitForChild("ConsumableService"))
+local DailyRewardService = require(script.Parent:WaitForChild("DailyRewardService"))
 local Consumables = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Consumables"))
+local Economy = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Economy"))
 
 local ClientStateService = {}
 
@@ -30,6 +32,33 @@ local function displayName(id: string): string
 	end
 	local recipe = Recipes.ById[id]
 	return if recipe then recipe.name else id
+end
+
+-- Récompense quotidienne : état de la série + les 7 récompenses (nom et icône lisibles par l'interface)
+local function dailyView(profile: DataService.Profile)
+	local rewards = {}
+	for day, reward in Economy.DailyRewards do
+		local entry: any = reward
+		local item = entry.item
+		local consumable = item and Consumables.ById[item]
+		local resource = item and Resources[item]
+		table.insert(rewards, {
+			day = day,
+			coins = entry.coins,
+			item = item,
+			amount = entry.amount,
+			name = if consumable then consumable.name elseif resource then resource.name else nil,
+			icon = if item then CraftService.iconOf(item) else nil,
+		})
+	end
+	local status = DailyRewardService.status(profile)
+	return {
+		day = status.day,
+		available = status.available,
+		streak = status.streak,
+		secondsToReset = status.secondsToReset,
+		rewards = rewards,
+	}
 end
 
 local function buildView(profile: DataService.Profile)
@@ -146,6 +175,7 @@ local function buildView(profile: DataService.Profile)
 		items = items,
 		consumables = consumables,
 		luckBoost = luckBoost,
+		daily = dailyView(profile),
 		book = {
 			entries = entries,
 			total = #Recipes.List,

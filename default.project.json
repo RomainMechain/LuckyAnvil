@@ -30,6 +30,9 @@
 				"UseConsumable": {
 					"$className": "RemoteFunction"
 				},
+				"ClaimDaily": {
+					"$className": "RemoteFunction"
+				},
 				"StateUpdated": {
 					"$className": "RemoteEvent"
 				}
