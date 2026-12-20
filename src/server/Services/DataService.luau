@@ -61,6 +61,7 @@ export type Profile = {
 	bagLevel: number, -- agrandissements du sac achetés (Economy.Shop.BagUpgrades)
 	hintPurchases: number, -- parchemins d'indice achetés en pièces (le prix monte à chaque achat)
 	hints: { [string]: { string } }, -- recette cachée -> ingrédients révélés par des parchemins d'indice
+	equipped: { [string]: string }, -- emplacement (Pickaxe, Axe, Weapon) -> uid de l'objet équipé
 }
 
 local function makeTemplate(): Profile
@@ -82,6 +83,7 @@ local function makeTemplate(): Profile
 		bagLevel = 0,
 		hintPurchases = 0,
 		hints = {},
+		equipped = {},
 	}
 end
 

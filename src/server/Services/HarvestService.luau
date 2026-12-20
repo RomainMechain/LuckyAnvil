@@ -1,6 +1,6 @@
 --!strict
 -- Récolte par coups : tout objet du Workspace avec le tag "HarvestNode" et l'attribut Resource (ex. "Copper")
--- devient un nœud récoltable, avec des PV (Config/Resources). Le joueur frappe avec son outil (ToolService) :
+-- devient un nœud récoltable, avec des PV (Config/Resources). Le joueur frappe avec son outil équipé (EquipmentService) :
 -- le client envoie seulement « je frappe ce nœud » (remote HarvestHit) ; le serveur vérifie la cadence,
 -- la distance, l'outil en main, l'accès à la zone et la place dans le sac, puis calcule les dégâts
 -- (et le « LUCKY HIT »). Quand les PV tombent à 0, le joueur qui a donné le dernier coup récupère la ressource.
@@ -24,7 +24,7 @@ local StackId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("S
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
-local ToolService = require(script.Parent:WaitForChild("ToolService"))
+local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local CraftService = require(script.Parent:WaitForChild("CraftService"))
 
 local NODE_TAG = "HarvestNode"
@@ -225,7 +225,7 @@ local function hit(player: Player, target: unknown)
 	lastSwing[player] = now
 
 	-- 2. Outil en main, distance, accès à la zone (un joueur qui passe à travers un mur ne peut pas miner)
-	if not ToolService.isEquipped(player) then
+	if not EquipmentService.isHolding(player) then
 		return
 	end
 	local position = rootPosition(player)
@@ -248,12 +248,12 @@ local function hit(player: Player, target: unknown)
 		return
 	end
 
-	-- 4. Dégâts : puissance de l'outil, parfois un « LUCKY HIT »
+	-- 4. Dégâts : outil équipé adapté au nœud (hache sur le bois...), parfois un « LUCKY HIT »
 	if now - node.lastHit > Economy.Harvest.HpResetSeconds then
 		setHp(node, node.maxHp) -- nœud entamé puis abandonné : il a récupéré
 	end
 	node.lastHit = now
-	local damage = ToolService.power(profile, node.resource.id)
+	local damage = EquipmentService.harvestDamage(profile, node.resource.hitKind)
 	local lucky = rng:NextNumber() < Economy.Harvest.LuckyHitChance
 	if lucky then
 		damage *= Economy.Harvest.LuckyHitMult

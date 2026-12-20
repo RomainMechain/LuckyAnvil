@@ -22,6 +22,12 @@ type ProfessionRow = { level: TextLabel, fill: Frame }
 local rows: { [string]: ProfessionRow } = {}
 local coinsLabel: TextLabel
 local luckLabel: TextLabel
+
+-- Barre d'équipement (en bas au centre) : un emplacement par objet équipé
+type EquipSlot = { icon: Frame, damage: TextLabel, rarity: Frame }
+local EQUIP_SLOTS =
+	{ { id = "Pickaxe", glyph = "⛏️" }, { id = "Axe", glyph = "🪓" }, { id = "Weapon", glyph = "⚔️" } }
+local equipSlots: { [string]: EquipSlot } = {}
 local potionBadge: Frame
 local potionLabel: TextLabel
 local passButton: Frame
@@ -234,6 +240,86 @@ local function build()
 	sideButton(column, 1, "RECIPES", "📖", Theme.Colors.Purple, "Recipes")
 	sideButton(column, 2, "ANVIL", "🔨", Theme.Colors.Orange, "Anvil")
 	sideButton(column, 3, "BAG", "🎒", Theme.Colors.Blue, "Bag")
+
+	-- Équipement (en bas au centre) : icône, dégâts, rareté ; un tap ouvre le sac
+	local bar = C.new("Frame", {
+		Name = "Equipment",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(3 * 92 + 2 * 12, 112),
+		Position = UDim2.new(0.5, 0, 1, -12),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Parent = hud,
+	}, { C.list(Enum.FillDirection.Horizontal, 12) })
+	for i, def in EQUIP_SLOTS do
+		local container, face = C.button({
+			color = Theme.Colors.Section,
+			size = UDim2.fromOffset(92, 92),
+			radius = 18,
+			depth = 6,
+			onClick = function()
+				UIController.open("Bag")
+			end,
+			parent = bar,
+		})
+		container.LayoutOrder = i
+		local icon = C.new("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, -16, 1, -30),
+			Position = UDim2.fromOffset(8, 4),
+			Parent = face,
+		})
+		local damage = C.title("", 20, Theme.Colors.Yellow, {
+			Size = UDim2.new(1, 0, 0, 22),
+			Position = UDim2.new(0, 0, 1, -26),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 4,
+			Parent = face,
+		})
+		local rarity = C.new("Frame", {
+			BackgroundColor3 = Theme.Colors.Tile,
+			Size = UDim2.new(0.6, 0, 0, 5),
+			Position = UDim2.new(0.5, 0, 0, 4),
+			AnchorPoint = Vector2.new(0.5, 0),
+			ZIndex = 4,
+			Parent = face,
+		}, { C.corner(999) })
+		equipSlots[def.id] = { icon = icon, damage = damage, rarity = rarity }
+	end
+end
+
+local function refreshEquipment(state: ClientState.State)
+	for _, def in EQUIP_SLOTS do
+		local slot = equipSlots[def.id]
+		for _, child in slot.icon:GetChildren() do
+			child:Destroy()
+		end
+		local uid = state.equipped[def.id]
+		local item: ClientState.Item? = nil
+		for _, candidate in state.items do
+			if candidate.uid == uid then
+				item = candidate
+			end
+		end
+		if item then
+			C.icon(slot.icon, item.icon, item.name, item.category)
+			slot.damage.Text = if item.damage == math.floor(item.damage)
+				then `⚡{item.damage}`
+				else string.format("⚡%.1f", item.damage)
+			slot.rarity.BackgroundColor3 = Theme.rarityColor(item.rarity)
+			slot.rarity.Visible = true
+		else
+			C.label({
+				Text = def.glyph,
+				TextSize = 34,
+				TextTransparency = 0.55,
+				Size = UDim2.fromScale(1, 1),
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Parent = slot.icon,
+			})
+			slot.damage.Text = if def.id == "Pickaxe" then "⚡1" else ""
+			slot.rarity.Visible = false
+		end
+	end
 end
 
 -- Chance de base du joueur (niveau de Forgeron + potion active), sans les bonus des ingrédients.
@@ -257,6 +343,7 @@ local function refresh(state: ClientState.State)
 		end
 	end
 	coinsLabel.Text = formatNumber(state.coins)
+	refreshEquipment(state)
 	refreshLuck()
 end
 

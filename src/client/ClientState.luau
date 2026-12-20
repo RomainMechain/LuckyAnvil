@@ -25,7 +25,10 @@ export type Item = {
 	traits: { string },
 	icon: string?,
 	price: number, -- prix de vente chez le marchand
-	locked: boolean, -- pioche en main : invendable
+	locked: boolean, -- objet équipé : invendable
+	slot: string?, -- Pickaxe, Axe, Weapon (nil : non équipable)
+	damage: number, -- dégâts par coup (base × rareté × traits)
+	equipped: boolean,
 }
 
 export type Consumable = {
@@ -103,6 +106,7 @@ export type State = {
 	bag: { used: number, size: number }, -- unités de ressources et d'intermédiaires / capacité
 	shop: { BagUpgrade: number?, MinorLuckPotion: number, HintScroll: number }, -- prix de la boutique
 	hints: { Hint }, -- indices des parchemins (recettes cachées pas encore découvertes)
+	equipped: { [string]: string }, -- emplacement -> uid de l'objet équipé
 	book: {
 		entries: { BookEntry },
 		total: number,

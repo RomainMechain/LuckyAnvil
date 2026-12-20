@@ -11,11 +11,19 @@ local Theme = require(UI:WaitForChild("Theme"))
 local C = require(UI:WaitForChild("Components"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
+local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local Config = ReplicatedStorage:WaitForChild("Config")
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Traits = require(Config:WaitForChild("Traits"))
 
 local useRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("UseConsumable") :: RemoteFunction
+local equipRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Equip") :: RemoteFunction
+
+local SLOT_LABEL: { [string]: string } = {
+	Pickaxe = "PICKAXE · ore, stone, crystals",
+	Axe = "AXE · wood",
+	Weapon = "WEAPON · in hand when idle",
+}
 
 type Tab = "Materials" | "Items" | "Boosts"
 
@@ -108,6 +116,54 @@ local function header(name: string, color: Color3, category: string, icon: strin
 	})
 end
 
+local function formatDamage(damage: number): string
+	return if damage == math.floor(damage) then tostring(damage) else string.format("%.1f", damage)
+end
+
+local equipping = false
+
+local function equipItem(item: ClientState.Item)
+	if equipping then
+		return
+	end
+	equipping = true
+	local ok, result = pcall(function()
+		return equipRemote:InvokeServer(item.uid)
+	end)
+	equipping = false
+	if ok and typeof(result) == "table" and result.ok then
+		SoundController.play("Buy")
+		UIController.toast(result.message or "Equipped!", Theme.Colors.Green)
+	elseif ok and typeof(result) == "table" and result.message then
+		SoundController.play("Error")
+		UIController.toast(result.message, Theme.Colors.Red)
+	end
+end
+
+-- Dégâts de l'objet, comparés à celui déjà équipé au même emplacement
+local function damageLine(item: ClientState.Item): string
+	local slot = item.slot :: string
+	local line = `{SLOT_LABEL[slot] or slot}\nDAMAGE <font color="#ffc21f">{formatDamage(item.damage)}</font>`
+	local state = ClientState.current
+	local currentUid = state and state.equipped[slot]
+	if state and currentUid and currentUid ~= item.uid then
+		for _, other in state.items do
+			if other.uid == currentUid then
+				local diff = item.damage - other.damage
+				if math.abs(diff) >= 0.05 then
+					line ..= string.format(
+						' <font color="%s">(%s%s vs equipped)</font>',
+						if diff > 0 then "#44d354" else "#ff5a5a",
+						if diff > 0 then "+" else "-",
+						formatDamage(math.floor(math.abs(diff) * 10 + 0.5) / 10)
+					)
+				end
+			end
+		end
+	end
+	return line
+end
+
 local function showItem(item: ClientState.Item)
 	local rarity = Rarities.ById[item.rarity]
 	local color = Theme.rarityColor(item.rarity)
@@ -116,10 +172,48 @@ local function showItem(item: ClientState.Item)
 	chip.Position = UDim2.new(0.5, 0, 0, 256)
 	chip.AnchorPoint = Vector2.new(0.5, 0)
 
-	local list = C.new("Frame", {
+	local top = 306
+	local bottom = 14
+	if item.slot then
+		C.label({
+			Text = damageLine(item),
+			RichText = true,
+			TextSize = 19,
+			TextWrapped = true,
+			LineHeight = 1.15,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Size = UDim2.new(1, -24, 0, 50),
+			Position = UDim2.fromOffset(12, 300),
+			Parent = detail,
+		})
+		top = 356
+		bottom = 100
+		C.button({
+			text = if item.equipped then "EQUIPPED" else "EQUIP",
+			color = if item.equipped then Theme.Colors.Tile else Theme.Colors.Green,
+			size = UDim2.new(1, -60, 0, 70),
+			position = UDim2.new(0.5, 0, 1, -18),
+			anchor = Vector2.new(0.5, 1),
+			textSize = 32,
+			onClick = if item.equipped
+				then nil
+				else function()
+					equipItem(item)
+				end,
+			parent = detail,
+		})
+	end
+
+	-- liste déroulante : un Mythique a jusqu'à 3 traits, la place manque au-dessus du bouton EQUIP
+	local list = C.new("ScrollingFrame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -32, 1, -320),
-		Position = UDim2.fromOffset(16, 306),
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, -32, 1, -(top + bottom)),
+		Position = UDim2.fromOffset(16, top),
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 4,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Parent = detail,
 	}, { C.list(Enum.FillDirection.Vertical, 8) })
 	if #item.traits == 0 then
@@ -300,7 +394,7 @@ refresh = function()
 				icon = item.icon,
 				name = item.name,
 				colorKey = item.category,
-				borderColor = if selected then Theme.Colors.Yellow else nil,
+				borderColor = if selected then Theme.Colors.Yellow elseif item.equipped then Theme.Colors.Green else nil,
 				bottomBar = Theme.rarityColor(item.rarity),
 				layoutOrder = i,
 				onClick = function()

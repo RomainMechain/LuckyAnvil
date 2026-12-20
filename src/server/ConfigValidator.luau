@@ -14,6 +14,7 @@ local Economy = require(Config:WaitForChild("Economy"))
 local NodeVariants = require(Config:WaitForChild("NodeVariants"))
 local Consumables = require(Config:WaitForChild("Consumables"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
+local Equipment = require(ServerStorage:WaitForChild("Equipment"))
 
 local MAX_SLOTS = 3
 
@@ -136,15 +137,27 @@ function ConfigValidator.run()
 			fail(`Zone {zone.id} : outil requis inconnu "{zone.requiredTool}"`)
 		end
 	end
-	for toolId in Economy.Harvest.ToolPower do
-		if toolId ~= "BareHands" and not Recipes.ById[toolId] then
-			fail(`Economy.Harvest.ToolPower : outil inconnu "{toolId}"`)
+	-- Équipement : chaque outil et arme a un emplacement et des dégâts, et seulement eux
+	local validSlots = {}
+	for _, slot in Equipment.Slots do
+		validSlots[slot] = true
+	end
+	for itemId, def in Equipment.ById do
+		local recipe = Recipes.ById[itemId]
+		if not recipe or (recipe.category ~= "Tool" and recipe.category ~= "Weapon") then
+			fail(`Equipment : "{itemId}" n'est pas un outil ou une arme`)
+		end
+		if not validSlots[def.slot] or def.damage <= 0 then
+			fail(`Equipment : {itemId} : emplacement ou dégâts invalides`)
 		end
 	end
-	for toolId, def in Economy.Harvest.SpecialistPower do
-		if not Recipes.ById[toolId] or not Resources[def.resource] then
-			fail(`Economy.Harvest.SpecialistPower : outil ou ressource inconnus ("{toolId}")`)
+	for _, recipe in Recipes.List do
+		if (recipe.category == "Tool" or recipe.category == "Weapon") and not Equipment.ById[recipe.id] then
+			fail(`Equipment : {recipe.id} ({recipe.category}) n'a ni emplacement ni dégâts`)
 		end
+	end
+	if Economy.Harvest.BareHandsDamage <= 0 then
+		fail("Economy.Harvest.BareHandsDamage doit être positif")
 	end
 	for id, resource in Resources do
 		if resource.harvestXp > 0 and not (resource.hp and resource.hp > 0) then

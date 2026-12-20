@@ -13,6 +13,7 @@ export type TraitDef = {
 	weight: number, -- poids relatif au tirage
 	appliesTo: { [string]: boolean }, -- catégories de recette : Weapon, Tool, Trinket
 	value: number, -- intensité de l'effet (sens propre à chaque trait)
+	damageBonus: number?, -- ajouté au multiplicateur de dégâts de l'objet (outil : récolte, arme : combat)
 }
 
 local WEAPON = { Weapon = true }
@@ -28,9 +29,26 @@ local List: { TraitDef } = {
 		weight = 20,
 		appliesTo = WEAPON,
 		value = 0.10,
+		damageBonus = 0.10,
 	},
-	{ id = "Light", name = "Light", description = "+10% attack speed", weight = 20, appliesTo = WEAPON, value = 0.10 },
-	{ id = "Swift", name = "Swift", description = "+10% harvest speed", weight = 20, appliesTo = TOOL, value = 0.10 },
+	{
+		id = "Light",
+		name = "Light",
+		description = "+10% attack speed",
+		weight = 20,
+		appliesTo = WEAPON,
+		value = 0.10,
+		damageBonus = 0.10,
+	},
+	{
+		id = "Swift",
+		name = "Swift",
+		description = "+10% harvest damage",
+		weight = 20,
+		appliesTo = TOOL,
+		value = 0.10,
+		damageBonus = 0.10,
+	},
 	{
 		id = "Sturdy",
 		name = "Sturdy",
@@ -59,10 +77,11 @@ local List: { TraitDef } = {
 	{
 		id = "Divine",
 		name = "Divine",
-		description = "A blessing from the old gods",
+		description = "A blessing from the old gods: +25% damage",
 		weight = 0.5,
 		appliesTo = ALL,
 		value = 1,
+		damageBonus = 0.25, -- PROVISOIRE
 	},
 }
 

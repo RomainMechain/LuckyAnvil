@@ -20,7 +20,7 @@ local Consumables = require(Config:WaitForChild("Consumables"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local CraftService = require(script.Parent:WaitForChild("CraftService"))
-local ToolService = require(script.Parent:WaitForChild("ToolService"))
+local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 
 local MERCHANT_TAG = "Merchant"
 local SHOP_TAG = "Shop"
@@ -80,19 +80,9 @@ function ShopService.itemPrice(item: DataService.Item): number
 	return math.max(1, math.floor(price))
 end
 
--- Objet impossible à vendre : la pioche en main (la vendre laisserait le joueur sans outil sans prévenir).
+-- Objet impossible à vendre : un objet équipé (il faut d'abord en équiper un autre).
 function ShopService.isLocked(profile: DataService.Profile, item: DataService.Item): boolean
-	local best = ToolService.bestTool(profile)
-	if item.id ~= best then
-		return false
-	end
-	-- Avec plusieurs exemplaires de la meilleure pioche, seul le premier est bloqué.
-	for _, other in profile.items do
-		if other.id == best then
-			return other.uid == item.uid
-		end
-	end
-	return false
+	return EquipmentService.isEquipped(profile, item)
 end
 
 -- Prix de la boutique pour ce joueur (nil = plus disponible).

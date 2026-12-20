@@ -295,7 +295,7 @@ refresh = function()
 					function()
 						sell({ items = { item.uid } })
 					end,
-					if item.locked then "This is the pickaxe you're using. Forge a better one first!" else nil
+					if item.locked then "This item is equipped. Equip another one first!" else nil
 				)
 			end
 		end

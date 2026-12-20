@@ -883,16 +883,23 @@ function MapBuilder.prepareModels()
 	print(`[MapBuilder] {count} modèles prêts dans ServerStorage.Models`)
 end
 
--- Modèles des outils tenus en main (ToolService) : pivot à la poignée (origine du FBX), pièces non ancrées
--- au moment de la construction du Tool. Relancer après un nouvel envoi de modèles.
-local TOOL_MODELS = {
-	"PiocheEnPierre",
-	"PiocheEnCuivre",
-	"PiocheEnFer",
-	"PiocheEnArgent",
-	"PiocheDuProspecteur",
-	"PiocheAncienne",
-}
+-- Modèles des objets tenus en main (EquipmentService) : tous les outils et armes de ServerStorage/Equipment,
+-- pivot à la poignée (origine du FBX), pièces non ancrées au moment de la construction du Tool.
+-- Relancer après un nouvel envoi de modèles.
+local function toolModelNames(): { string }
+	local Recipes = require(ServerStorage:WaitForChild("Recipes")) :: any
+	local Equipment = require(ServerStorage:WaitForChild("Equipment")) :: any
+	local names, seen = {}, {}
+	for itemId in Equipment.ById do
+		local recipe = Recipes.ById[itemId]
+		if recipe and recipe.model and not seen[recipe.model] then
+			seen[recipe.model] = true
+			table.insert(names, recipe.model)
+		end
+	end
+	table.sort(names)
+	return names
+end
 
 function MapBuilder.prepareTools()
 	local existing = ServerStorage:FindFirstChild("ToolModels")
@@ -901,7 +908,7 @@ function MapBuilder.prepareTools()
 	end
 	local toolModels = Instance.new("Folder")
 	toolModels.Name = "ToolModels"
-	for _, name in TOOL_MODELS do
+	for _, name in toolModelNames() do
 		local model = loadModel(name)
 		if model then
 			model.WorldPivot = CFrame.new()

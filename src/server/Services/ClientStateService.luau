@@ -17,6 +17,7 @@ local CraftService = require(script.Parent:WaitForChild("CraftService"))
 local ConsumableService = require(script.Parent:WaitForChild("ConsumableService"))
 local DailyRewardService = require(script.Parent:WaitForChild("DailyRewardService"))
 local ShopService = require(script.Parent:WaitForChild("ShopService"))
+local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local HintService = require(script.Parent:WaitForChild("HintService"))
 local Consumables = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Consumables"))
 local Economy = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Economy"))
@@ -122,7 +123,10 @@ local function buildView(profile: DataService.Profile)
 			traits = item.traits,
 			icon = CraftService.iconOf(item.id),
 			price = ShopService.itemPrice(item),
-			locked = ShopService.isLocked(profile, item), -- pioche en main : invendable
+			locked = ShopService.isLocked(profile, item), -- objet équipé : invendable
+			slot = EquipmentService.slotOf(item.id), -- Pickaxe, Axe, Weapon (nil : non équipable)
+			damage = EquipmentService.damageOf(item),
+			equipped = EquipmentService.isEquipped(profile, item),
 		})
 	end
 
@@ -201,6 +205,7 @@ local function buildView(profile: DataService.Profile)
 		daily = dailyView(profile),
 		bag = { used = DataService.bagUsed(profile), size = DataService.bagSize(profile) },
 		shop = ShopService.offers(profile),
+		equipped = table.clone(profile.equipped), -- emplacement -> uid
 		hints = hintsView(profile),
 		book = {
 			entries = entries,

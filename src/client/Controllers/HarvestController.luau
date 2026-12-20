@@ -1,8 +1,9 @@
 --!strict
 -- Récolte côté client : viser un nœud, frapper, et jouer les effets.
 --
--- Entrée : le Tool en main (ToolService). Tool.Activated / Deactivated marchent pareil au clic, au tap et
--- à la gâchette de manette ; garder appuyé enchaîne les coups. Le client choisit la cible (nœud sous le
+-- Entrée : les Tools des objets équipés (EquipmentService). Tool.Activated marche pareil au clic, au tap et
+-- à la gâchette de manette ; garder appuyé enchaîne les coups. L'objet en main change tout seul : hache sur un
+-- arbre, pioche sur un minerai (ou mains nues), puis retour à l'arme après quelques secondes sans frapper. Le client choisit la cible (nœud sous le
 -- doigt ou la souris, sinon le plus proche) et envoie seulement « je frappe ce nœud » au serveur, qui
 -- vérifie tout et calcule les dégâts. Les effets arrivent par HarvestFx, pour tous les joueurs :
 --   Hit   : le nœud tremble, des éclats volent, les dégâts s'affichent (« LUCKY HIT! » en or)
@@ -28,7 +29,9 @@ local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 
 local NODE_TAG = "HarvestNode"
-local TOOL_ATTRIBUTE = "MiningTool"
+local TOOL_ATTRIBUTE = "LuckyTool" -- emplacement : Pickaxe, Axe, Weapon, Hands
+local IDLE_RETURN = 2.5 -- secondes sans frapper avant de reprendre l'arme
+local EQUIP_DELAY = 0.12 -- le temps que le nouvel objet arrive en main
 local SWING = Economy.Harvest.SwingInterval
 local RANGE = Economy.Harvest.HitRange
 local HIT_SOUNDS: { [string]: string } =
@@ -38,7 +41,10 @@ local player = Players.LocalPlayer
 local HarvestController = {}
 
 local hitRemote: RemoteEvent
-local equipped: Tool? = nil
+local equipped: Tool? = nil -- un de nos Tools, en main
+local tools: { [string]: Tool } = {} -- emplacement -> Tool (sac à dos ou main)
+local watched: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local lastHarvest = 0
 local holding = false
 local swinging = false
 local pointer: Vector2? = nil -- dernière position de la souris ou du doigt (écran)
@@ -449,24 +455,63 @@ local function faceTarget(node: Instance)
 	end
 end
 
-local function swing(tool: Tool)
+local function humanoidOf(): Humanoid?
+	local character = player.Character
+	return character and character:FindFirstChildOfClass("Humanoid")
+end
+
+-- Emplacement à utiliser sur ce nœud : hache pour le bois, pioche pour le reste (sinon pioche, sinon mains)
+local function slotFor(node: Instance): string
+	local resource = Resources[node:GetAttribute("Resource") :: string]
+	if resource and resource.hitKind == "Wood" and tools.Axe then
+		return "Axe"
+	end
+	return if tools.Pickaxe then "Pickaxe" else "Hands"
+end
+
+-- Met l'objet de cet emplacement en main ; renvoie true s'il a fallu changer
+local function hold(slot: string): boolean
+	local tool = tools[slot]
+	local humanoid = humanoidOf()
+	if not tool or not humanoid or tool.Parent == player.Character then
+		return false
+	end
+	humanoid:EquipTool(tool)
+	return true
+end
+
+local function playSwing(tool: Tool)
 	-- Animation de coup du script Animate par défaut
 	local anim = Instance.new("StringValue")
 	anim.Name = "toolanim"
 	anim.Value = "Slash"
 	anim.Parent = tool
 	Debris:AddItem(anim, 1)
+end
 
+local function swing()
 	local node = pickTarget()
-	if node then
-		faceTarget(node)
-		local state = ClientState.current
-		if state and state.bag.used >= state.bag.size then
-			onBagFull()
-			return
+	if not node then
+		if equipped then
+			playSwing(equipped) -- coup dans le vide
 		end
-		hitRemote:FireServer(node)
+		return
 	end
+	if hold(slotFor(node)) then
+		task.wait(EQUIP_DELAY)
+	end
+	if not equipped then
+		return
+	end
+	faceTarget(node)
+	playSwing(equipped)
+	lastHarvest = os.clock()
+	local state = ClientState.current
+	if state and state.bag.used >= state.bag.size then
+		onBagFull()
+		return
+	end
+	hitRemote:FireServer(node)
 end
 
 local function startSwinging()
@@ -475,14 +520,36 @@ local function startSwinging()
 	end
 	swinging = true
 	while holding and equipped and equipped.Parent == player.Character do
-		swing(equipped)
+		swing()
 		task.wait(SWING + 0.02)
 	end
 	swinging = false
 end
 
+local function scanTools()
+	tools = {}
+	equipped = nil
+	local character = player.Character
+	for _, container in { character, player:FindFirstChildOfClass("Backpack") } :: { Instance? } do
+		if container then
+			for _, child in container:GetChildren() do
+				local slot = child:GetAttribute(TOOL_ATTRIBUTE)
+				if child:IsA("Tool") and typeof(slot) == "string" then
+					tools[slot] = child
+					if container == character then
+						equipped = child
+					end
+				end
+			end
+		end
+	end
+end
+
 local function watchTool(tool: Tool)
-	equipped = tool
+	if watched[tool] then
+		return
+	end
+	watched[tool] = true
 	tool.Activated:Connect(function()
 		holding = true
 		task.spawn(startSwinging)
@@ -490,24 +557,27 @@ local function watchTool(tool: Tool)
 	tool.Deactivated:Connect(function()
 		holding = false
 	end)
-	tool.AncestryChanged:Connect(function()
-		if tool.Parent ~= player.Character and equipped == tool then
-			equipped = nil
-			holding = false
-		end
-	end)
 end
 
-local function watchCharacter(character: Model)
+local function watchContainer(container: Instance)
 	local function check(child: Instance)
 		if child:IsA("Tool") and child:GetAttribute(TOOL_ATTRIBUTE) then
 			watchTool(child)
 		end
+		task.defer(scanTools)
 	end
-	character.ChildAdded:Connect(check)
-	for _, child in character:GetChildren() do
+	container.ChildAdded:Connect(check)
+	container.ChildRemoved:Connect(function()
+		task.defer(scanTools)
+	end)
+	for _, child in container:GetChildren() do
 		check(child)
 	end
+end
+
+local function watchCharacter(character: Model)
+	watchContainer(character)
+	watchContainer(player:WaitForChild("Backpack"))
 end
 
 -- ===== Cible affichée : nom, barre de PV, aide =====
@@ -641,6 +711,15 @@ function HarvestController:Start()
 			pointer = Vector2.new(input.Position.X, input.Position.Y)
 		end
 	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if
+			input.UserInputType == Enum.UserInputType.Touch
+			or input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.KeyCode == Enum.KeyCode.ButtonR2
+		then
+			holding = false
+		end
+	end)
 	UserInputService.InputChanged:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseMovement then
 			pointer = Vector2.new(input.Position.X, input.Position.Y)
@@ -658,6 +737,16 @@ function HarvestController:Start()
 		if elapsed >= 0.1 then
 			elapsed = 0
 			updateTarget()
+			-- Retour à l'arme au repos
+			if
+				not holding
+				and lastHarvest > 0
+				and os.clock() - lastHarvest > IDLE_RETURN
+				and tools.Weapon
+				and equipped ~= tools.Weapon
+			then
+				hold("Weapon")
+			end
 		end
 	end)
 end

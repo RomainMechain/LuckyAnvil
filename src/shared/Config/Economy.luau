@@ -7,28 +7,16 @@ return table.freeze({
 		-- Nœuds Purs / Anciens : voir Config/NodeVariants.
 		YieldPerNode = 1, -- PROVISOIRE : ressources données par nœud, non défini dans les docs
 		RespawnSeconds = 5, -- PROVISOIRE : « quelques secondes » dans les docs
-		-- Récolte par coups : chaque nœud a des PV (Config/Resources, champ hp) ; chaque coup retire la
-		-- puissance de l'outil. Temps de casse = ceil(hp / puissance) × SwingInterval.
+		-- Récolte par coups : chaque nœud a des PV (Config/Resources, champ hp) ; chaque coup retire les
+		-- dégâts de l'outil équipé (ServerStorage/Equipment). Temps de casse = ceil(hp / dégâts) × SwingInterval.
 		-- PROVISOIRE : réglé pour retrouver à peu près les anciens temps de casse (4 s à mains nues).
 		SwingInterval = 0.5, -- secondes entre deux coups
 		HitRange = 11, -- distance max (studs) entre le joueur et le bord du nœud
 		LuckyHitChance = 0.1, -- « LUCKY HIT » : dégâts multipliés
 		LuckyHitMult = 2,
 		HpResetSeconds = 8, -- un nœud entamé et laissé tranquille retrouve tous ses PV
-		-- Puissance par coup selon l'outil possédé (id d'objet) ; la meilleure est utilisée.
-		ToolPower = table.freeze({
-			BareHands = 1,
-			StonePickaxe = 2,
-			CopperPickaxe = 3,
-			IronPickaxe = 4,
-			ProspectorsPickaxe = 4,
-			SilverPickaxe = 5,
-			AncientPickaxe = 7,
-		}),
-		-- Outils spécialisés : puissance contre une seule ressource (la hache coupe mieux le bois).
-		SpecialistPower = table.freeze({
-			CopperAxe = table.freeze({ resource = "Wood", power = 4 }),
-		}),
+		BareHandsDamage = 1, -- sans pioche équipée
+		WrongToolMult = 0.5, -- bois coupé à la pioche, faute de hache équipée
 	}),
 
 	-- Sac : nombre total d'unités de ressources et d'intermédiaires (les objets finis n'y comptent pas).

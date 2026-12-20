@@ -1,65 +1,68 @@
 {
-	"name": "LuckyAnvil",
-	"tree": {
-		"$className": "DataModel",
-		"ServerScriptService": {
-			"$path": "src/server",
-			"Packages": {
-				"$className": "Folder",
-				"ProfileStore": {
-					"$path": "vendor/ProfileStore/ProfileStore.luau"
-				}
-			}
-		},
-		"ServerStorage": {
-			"$path": "src/serverstorage",
-			"$ignoreUnknownInstances": true,
-			"Tests": {
-				"$path": "src/tests"
-			}
-		},
-		"ReplicatedStorage": {
-			"$path": "src/shared",
-			"Remotes": {
-				"$className": "Folder",
-				"Craft": {
-					"$className": "RemoteFunction"
-				},
-				"Announce": {
-					"$className": "RemoteEvent"
-				},
-				"UseConsumable": {
-					"$className": "RemoteFunction"
-				},
-				"ClaimDaily": {
-					"$className": "RemoteFunction"
-				},
-				"StateUpdated": {
-					"$className": "RemoteEvent"
-				},
-				"HarvestHit": {
-					"$className": "RemoteEvent"
-				},
-				"HarvestFx": {
-					"$className": "RemoteEvent"
-				},
-				"Sell": {
-					"$className": "RemoteFunction"
-				},
-				"Buy": {
-					"$className": "RemoteFunction"
-				}
-			}
-		},
-		"StarterGui": {
-			"$properties": {
-				"ScreenOrientation": "LandscapeSensor"
-			}
-		},
-		"StarterPlayer": {
-			"StarterPlayerScripts": {
-				"$path": "src/client"
-			}
-		}
-	}
+  "name": "LuckyAnvil",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "$path": "src/server",
+      "Packages": {
+        "$className": "Folder",
+        "ProfileStore": {
+          "$path": "vendor/ProfileStore/ProfileStore.luau"
+        }
+      }
+    },
+    "ServerStorage": {
+      "$path": "src/serverstorage",
+      "$ignoreUnknownInstances": true,
+      "Tests": {
+        "$path": "src/tests"
+      }
+    },
+    "ReplicatedStorage": {
+      "$path": "src/shared",
+      "Remotes": {
+        "$className": "Folder",
+        "Craft": {
+          "$className": "RemoteFunction"
+        },
+        "Announce": {
+          "$className": "RemoteEvent"
+        },
+        "UseConsumable": {
+          "$className": "RemoteFunction"
+        },
+        "ClaimDaily": {
+          "$className": "RemoteFunction"
+        },
+        "StateUpdated": {
+          "$className": "RemoteEvent"
+        },
+        "HarvestHit": {
+          "$className": "RemoteEvent"
+        },
+        "HarvestFx": {
+          "$className": "RemoteEvent"
+        },
+        "Sell": {
+          "$className": "RemoteFunction"
+        },
+        "Buy": {
+          "$className": "RemoteFunction"
+        },
+        "Equip": {
+          "$className": "RemoteFunction"
+        }
+      }
+    },
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "$path": "src/client"
+      }
+    }
+  }
 }
