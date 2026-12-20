@@ -26,6 +26,7 @@ local Theme = require(UI:WaitForChild("Theme"))
 local C = require(UI:WaitForChild("Components"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
+local SwingAnimator = require(script.Parent.Parent:WaitForChild("SwingAnimator"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 
 local NODE_TAG = "HarvestNode"
@@ -45,6 +46,7 @@ local equipped: Tool? = nil -- un de nos Tools, en main
 local tools: { [string]: Tool } = {} -- emplacement -> Tool (sac à dos ou main)
 local watched: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local lastHarvest = 0
+local lastFire = 0 -- dernier coup envoyé au serveur
 local holding = false
 local swinging = false
 local pointer: Vector2? = nil -- dernière position de la souris ou du doigt (écran)
@@ -269,6 +271,93 @@ local function floatingText(position: Vector3, text: string, color: Color3, size
 	Debris:AddItem(holder, 1)
 end
 
+-- Flash blanc sur le nœud frappé (Highlight très court)
+local function flash(node: Instance)
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor = Color3.new(1, 1, 1)
+	highlight.FillTransparency = 0.45
+	highlight.OutlineTransparency = 1
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Adornee = node
+	highlight.Parent = node
+	TweenService:Create(highlight, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		FillTransparency = 1,
+	}):Play()
+	Debris:AddItem(highlight, 0.2)
+end
+
+-- Étincelles de métal sur la pierre et les minerais : traits lumineux rapides qui retombent
+local function sparks(position: Vector3, toward: Vector3, color: Color3)
+	local attachment = Instance.new("Attachment")
+	attachment.WorldCFrame = CFrame.lookAt(position, position + toward) * CFrame.Angles(-math.pi / 2, 0, 0)
+	attachment.Parent = workspace.Terrain
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Enabled = false
+	emitter.Color = ColorSequence.new(color, Color3.fromRGB(255, 140, 40))
+	emitter.LightEmission = 1
+	emitter.LightInfluence = 0
+	emitter.Lifetime = NumberRange.new(0.18, 0.35)
+	emitter.Speed = NumberRange.new(18, 34)
+	emitter.SpreadAngle = Vector2.new(55, 55)
+	emitter.Acceleration = Vector3.new(0, -60, 0)
+	emitter.Orientation = Enum.ParticleOrientation.VelocityParallel
+	emitter.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.18),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	emitter.Squash = NumberSequence.new(-2.5) -- étirées dans le sens de la vitesse
+	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	emitter.Parent = attachment
+	emitter:Emit(14)
+	Debris:AddItem(attachment, 0.8)
+end
+
+-- Copeaux de bois : petites lamelles physiques qui sautent du tronc
+local function woodChips(position: Vector3, toward: Vector3, color: Color3)
+	for _ = 1, 5 do
+		local chip = Instance.new("Part")
+		chip.Size = Vector3.new(0.5 + math.random() * 0.3, 0.12, 0.25 + math.random() * 0.2)
+		chip.Color = color:Lerp(Color3.fromRGB(235, 200, 140), 0.45) -- bois clair de l'intérieur
+		chip.Material = Enum.Material.Wood
+		chip.CanCollide = false
+		chip.CanQuery = false
+		chip.CanTouch = false
+		chip.CastShadow = false
+		chip.CFrame = CFrame.new(position) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+		local side = Vector3.new(-toward.Z, 0, toward.X) * (math.random() - 0.5) * 16
+		chip.AssemblyLinearVelocity = toward * (10 + math.random() * 8)
+			+ side
+			+ Vector3.new(0, 12 + math.random() * 8, 0)
+		chip.AssemblyAngularVelocity = Vector3.new(math.random() * 30, math.random() * 30, math.random() * 30)
+		chip.Parent = workspace
+		TweenService
+			:Create(chip, TweenInfo.new(0.35, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.45), {
+				Transparency = 1,
+			})
+			:Play()
+		Debris:AddItem(chip, 0.85)
+	end
+end
+
+local baseFov: number? = nil
+
+-- Petit « zoom » de la caméra à l'impact : le champ de vision se resserre puis revient
+local function fovPunch(amount: number)
+	local camera = workspace.CurrentCamera
+	baseFov = baseFov or camera.FieldOfView
+	local base = baseFov :: number
+	camera.FieldOfView = base - amount
+	local tween = TweenService:Create(camera, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		FieldOfView = base,
+	})
+	tween.Completed:Once(function(state)
+		if state == Enum.PlaybackState.Completed then
+			baseFov = nil
+		end
+	end)
+	tween:Play()
+end
+
 local function cameraKick(strength: number)
 	local camera = workspace.CurrentCamera
 	task.spawn(function()
@@ -312,15 +401,55 @@ local function mainColor(node: Instance): Color3
 	return best
 end
 
-local function onHit(node: Instance, hitter: Player, damage: number, lucky: boolean)
+-- Ressenti de l'impact : flash, étincelles ou copeaux, éclats, son. Pour nos propres coups, il est joué dès
+-- l'instant d'impact de l'animation, sans attendre la réponse du serveur (sinon le lag mobile se sent).
+local function impactFeel(node: Instance, hitter: Player)
 	local point = impactPoint(node, hitter)
 	if not point then
 		return
 	end
 	local resource = Resources[node:GetAttribute("Resource") :: string]
+	local kind = resource and resource.hitKind or "Stone"
+	local character = hitter.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local away = if root and root:IsA("BasePart") then point - root.Position else Vector3.yAxis
+	away = Vector3.new(away.X, 0, away.Z)
+	away = if away.Magnitude > 0.01 then -away.Unit else Vector3.zAxis -- vers celui qui frappe
+	local color = mainColor(node)
+	flash(node)
+	if kind == "Wood" then
+		woodChips(point, away, color)
+	else
+		sparks(point, away + Vector3.new(0, 0.6, 0), if kind == "Crystal" then color else Color3.fromRGB(255, 230, 150))
+	end
+	burst(point, color, 6, 22, 0.45)
+	SoundController.play(HIT_SOUNDS[kind] or "HitStone", point, 0.08)
+	if hitter == player then
+		cameraKick(0.014)
+		fovPunch(1.6)
+	end
+end
+
+local function styleOf(tool: Instance?): string
+	local slot = tool and tool:GetAttribute(TOOL_ATTRIBUTE)
+	return if typeof(slot) == "string" then slot else "Hands"
+end
+
+local function onHit(node: Instance, hitter: Player, damage: number, lucky: boolean)
+	local point = impactPoint(node, hitter)
+	if not point then
+		return
+	end
+	if hitter ~= player then
+		-- Coup d'un autre joueur : on joue son geste (à partir de l'impact) et le ressenti
+		local character = hitter.Character
+		if character then
+			local style = styleOf(character:FindFirstChildOfClass("Tool"))
+			SwingAnimator.play(character, style, SwingAnimator.impactTime(style))
+		end
+		impactFeel(node, hitter)
+	end
 	shake(node, if lucky then 0.6 else 0.3)
-	burst(point, mainColor(node), if lucky then 14 else 8, 22, 0.5)
-	SoundController.play(HIT_SOUNDS[resource and resource.hitKind or "Stone"] or "HitStone", point, 0.08)
 	if lucky then
 		sparkle(point, Theme.Colors.Gold)
 		SoundController.play("LuckyHit", point)
@@ -330,7 +459,10 @@ local function onHit(node: Instance, hitter: Player, damage: number, lucky: bool
 	end
 	if hitter == player then
 		hasHitOnce = true
-		cameraKick(if lucky then 0.025 else 0.012)
+		if lucky then
+			cameraKick(0.025)
+			fovPunch(3)
+		end
 	end
 end
 
@@ -480,13 +612,14 @@ local function hold(slot: string): boolean
 	return true
 end
 
-local function playSwing(tool: Tool)
-	-- Animation de coup du script Animate par défaut
-	local anim = Instance.new("StringValue")
-	anim.Name = "toolanim"
-	anim.Value = "Slash"
-	anim.Parent = tool
-	Debris:AddItem(anim, 1)
+-- Joue le geste de l'objet en main (SwingAnimator) ; renvoie l'instant de l'impact
+local function playSwing(tool: Tool): number
+	local style = styleOf(tool)
+	local character = player.Character
+	if character then
+		SwingAnimator.play(character, style)
+	end
+	return SwingAnimator.impactTime(style)
 end
 
 local function swing()
@@ -503,14 +636,20 @@ local function swing()
 	if not equipped then
 		return
 	end
-	faceTarget(node)
-	playSwing(equipped)
-	lastHarvest = os.clock()
 	local state = ClientState.current
 	if state and state.bag.used >= state.bag.size then
 		onBagFull()
 		return
 	end
+	faceTarget(node)
+	lastHarvest = os.clock()
+	-- Le coup part à l'instant où l'outil touche le nœud
+	task.wait(playSwing(equipped))
+	if not node.Parent or not equipped or equipped.Parent ~= player.Character then
+		return
+	end
+	impactFeel(node, player)
+	lastFire = os.clock()
 	hitRemote:FireServer(node)
 end
 
@@ -520,8 +659,12 @@ local function startSwinging()
 	end
 	swinging = true
 	while holding and equipped and equipped.Parent == player.Character do
+		local start = os.clock()
 		swing()
-		task.wait(SWING + 0.02)
+		-- Prochain impact au plus tôt SWING après le dernier coup envoyé (le serveur refuse les coups trop rapprochés)
+		local nextStart =
+			math.max(start + SWING + 0.02, lastFire + SWING + 0.02 - SwingAnimator.impactTime(styleOf(equipped)))
+		task.wait(math.max(0, nextStart - os.clock()))
 	end
 	swinging = false
 end
