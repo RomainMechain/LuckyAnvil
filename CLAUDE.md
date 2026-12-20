@@ -88,7 +88,7 @@ src/
 4. [x] Récolte (nœud, XP, réapparition, nœuds Purs/Anciens)
 5. [x] Établi serveur (recette, tirage, traits, échec, 1re découverte + annonce serveur)
 6. [x] Progression (niveaux, paliers, accès Mine profonde)
-7. [ ] UI minimale : inventaire, établi, livre de recettes, drop rare
+7. [x] UI minimale : inventaire, établi, livre de recettes, drop rare
 8. [ ] Récompense quotidienne, 1 gamepass (XP ×2), 1 dev product (potion de chance)
 9. [ ] Map V1 : Prairie + Mine profonde + hub
 
