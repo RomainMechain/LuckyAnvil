@@ -64,10 +64,10 @@ local function clear(frame: Instance)
 	end
 end
 
-local function recipeTile(entry: ClientState.BookEntry?, order: number)
+local function recipeTile(entry: ClientState.BookEntry?, order: number, hintIndex: number?)
 	local isUnknown = entry == nil
-	local id = if entry then entry.id else "???"
-	local selected = entry ~= nil and selectedId == id
+	local id = if entry then entry.id elseif hintIndex then `hint:{hintIndex}` else "???"
+	local selected = (entry ~= nil or hintIndex ~= nil) and selectedId == id
 	local borderColor = if selected
 		then (if entry and entry.hidden then Theme.Colors.Pink else Theme.Colors.Yellow)
 		else nil
@@ -94,11 +94,17 @@ local function recipeTile(entry: ClientState.BookEntry?, order: number)
 			chip.ZIndex = 4
 		end
 	else
-		C.title("?", 56, Theme.Colors.Tile, {
+		C.title("?", 56, if hintIndex then Theme.Colors.Yellow else Theme.Colors.Tile, {
 			Size = UDim2.fromScale(1, 1),
 			TextXAlignment = Enum.TextXAlignment.Center,
 			Parent = iconArea,
 		})
+		if hintIndex then
+			local chip = C.chip("HINT", Theme.Colors.Yellow, 14, tile)
+			chip.Position = UDim2.new(1, 4, 0, -10)
+			chip.AnchorPoint = Vector2.new(1, 0)
+			chip.ZIndex = 4
+		end
 	end
 	C.label({
 		Text = if entry then entry.name else "???",
@@ -123,6 +129,76 @@ local function refreshDetail(state: ClientState.State)
 		if candidate.id == selectedId then
 			entry = candidate
 		end
+	end
+
+	local hintIndex = if selectedId and string.sub(selectedId, 1, 5) == "hint:"
+		then tonumber(string.sub(selectedId, 6))
+		else nil
+	local hint = if hintIndex then state.hints[hintIndex] else nil
+	if not entry and hint then
+		-- Recette cachée dont un parchemin d'indice a révélé des ingrédients
+		local chip = C.chip("SECRET RECIPE", Theme.Colors.Pink, 20, detail)
+		chip.Position = UDim2.new(0.5, 0, 0, 20)
+		chip.AnchorPoint = Vector2.new(0.5, 0)
+		C.label({
+			Text = `"{hint.riddle}"`,
+			TextSize = 21,
+			TextColor3 = Theme.Colors.Yellow,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Size = UDim2.new(1, -40, 0, 90),
+			Position = UDim2.fromOffset(20, 70),
+			Parent = detail,
+		})
+		local list = C.new("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, -32, 0, 200),
+			Position = UDim2.fromOffset(16, 172),
+			Parent = detail,
+		}, { C.list(Enum.FillDirection.Vertical, 8) })
+		for i = 1, hint.slots do
+			local ingredient = hint.revealed[i]
+			local row = C.new("Frame", {
+				BackgroundColor3 = Theme.Colors.Tile,
+				BackgroundTransparency = if ingredient then 0.3 else 0.7,
+				Size = UDim2.new(1, 0, 0, 56),
+				LayoutOrder = i,
+				Parent = list,
+			}, { C.corner(14) })
+			if ingredient then
+				local icon =
+					C.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(56, 56), Parent = row })
+				C.icon(icon, ingredient.icon, ingredient.name, ingredient.id)
+				C.title(ingredient.name, 21, Theme.Colors.Text, {
+					Size = UDim2.new(1, -130, 1, 0),
+					Position = UDim2.fromOffset(64, 0),
+					Parent = row,
+				})
+				C.title(`×{ingredient.qty}`, 24, Theme.Colors.Yellow, {
+					Size = UDim2.new(0, 60, 1, 0),
+					Position = UDim2.new(1, -72, 0, 0),
+					TextXAlignment = Enum.TextXAlignment.Right,
+					Parent = row,
+				})
+			else
+				C.title("?", 28, Theme.Colors.TextDim, {
+					Size = UDim2.fromScale(1, 1),
+					TextXAlignment = Enum.TextXAlignment.Center,
+					Parent = row,
+				})
+			end
+		end
+		C.label({
+			Text = "Use another Hint Scroll to reveal more, or experiment at the anvil!",
+			TextSize = 18,
+			TextColor3 = Theme.Colors.TextDim,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Size = UDim2.new(1, -40, 0, 60),
+			Position = UDim2.new(0, 20, 1, -80),
+			Parent = detail,
+		})
+		return
 	end
 
 	if not entry then
@@ -269,7 +345,7 @@ refresh = function()
 		recipeTile(entry, i)
 	end
 	for i = 1, unknown do
-		recipeTile(nil, #entries + i)
+		recipeTile(nil, #entries + i, if state.hints[i] then i else nil)
 	end
 	refreshDetail(state)
 end

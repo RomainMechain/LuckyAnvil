@@ -42,9 +42,9 @@ local list: { Consumable } = {
 	{
 		id = "HintScroll",
 		name = "Hint Scroll",
-		description = "Reveals an ingredient of a hidden recipe. Coming soon!",
+		description = "Reveals one ingredient of a secret recipe. Check your Recipe Book!",
 		kind = "HintScroll",
-		usable = false,
+		usable = true,
 	},
 }
 

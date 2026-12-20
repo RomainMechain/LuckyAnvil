@@ -16,6 +16,8 @@ local ProgressionService = require(script.Parent:WaitForChild("ProgressionServic
 local CraftService = require(script.Parent:WaitForChild("CraftService"))
 local ConsumableService = require(script.Parent:WaitForChild("ConsumableService"))
 local DailyRewardService = require(script.Parent:WaitForChild("DailyRewardService"))
+local ShopService = require(script.Parent:WaitForChild("ShopService"))
+local HintService = require(script.Parent:WaitForChild("HintService"))
 local Consumables = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Consumables"))
 local Economy = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Economy"))
 
@@ -61,6 +63,24 @@ local function dailyView(profile: DataService.Profile)
 	}
 end
 
+-- Indices des parchemins : seulement l'énigme et les ingrédients révélés (nom et icône lisibles)
+local function hintsView(profile: DataService.Profile)
+	local hints = {}
+	for _, hint in HintService.view(profile) do
+		local revealed = {}
+		for _, ingredient in hint.revealed do
+			table.insert(revealed, {
+				id = ingredient.id,
+				name = displayName(ingredient.id),
+				qty = ingredient.qty,
+				icon = CraftService.iconOf(ingredient.id),
+			})
+		end
+		table.insert(hints, { riddle = hint.riddle, revealed = revealed, slots = hint.slots })
+	end
+	return hints
+end
+
 local function buildView(profile: DataService.Profile)
 	local professions = {}
 	for id, progress in profile.professions do
@@ -85,6 +105,7 @@ local function buildView(profile: DataService.Profile)
 				luckPerUnit = info.luckPerUnit,
 				category = if Resources[info.baseId] then "Resource" else "Intermediate",
 				icon = CraftService.iconOf(info.baseId),
+				price = ShopService.stackPrice(id), -- prix de vente d'une unité
 			})
 		end
 	end
@@ -100,6 +121,8 @@ local function buildView(profile: DataService.Profile)
 			rarity = item.rarity,
 			traits = item.traits,
 			icon = CraftService.iconOf(item.id),
+			price = ShopService.itemPrice(item),
+			locked = ShopService.isLocked(profile, item), -- pioche en main : invendable
 		})
 	end
 
@@ -177,6 +200,8 @@ local function buildView(profile: DataService.Profile)
 		luckBoost = luckBoost,
 		daily = dailyView(profile),
 		bag = { used = DataService.bagUsed(profile), size = DataService.bagSize(profile) },
+		shop = ShopService.offers(profile),
+		hints = hintsView(profile),
 		book = {
 			entries = entries,
 			total = #Recipes.List,

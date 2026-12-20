@@ -259,7 +259,7 @@ refresh = function()
 	for tab, container in tabButtons do
 		C.setButtonColor(container, if currentTab == tab then Theme.Colors.Blue else Theme.Colors.Tile)
 	end
-	tabFaces.Materials.Text = `MATERIALS ({#state.stacks})`
+	tabFaces.Materials.Text = `MATERIALS {state.bag.used}/{state.bag.size}`
 	tabFaces.Items.Text = `ITEMS ({#state.items})`
 	tabFaces.Boosts.Text = `BOOSTS ({#state.consumables})`
 

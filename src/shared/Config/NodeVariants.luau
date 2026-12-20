@@ -13,11 +13,21 @@ export type VariantDef = {
 	xpMult: number, -- multiplicateur d'XP de Mineur
 	luckBonus: number, -- ajouté au multiplicateur de chance, par unité posée à l'établi
 	shardDrop: number, -- Éclats anciens donnés en plus
+	sellMult: number, -- prix de vente d'une ressource de cette variante (PROVISOIRE : non défini dans les docs)
 	color: Color3?, -- couleur de l'effet visuel
 }
 
 local Variants: { [string]: VariantDef } = {
-	Normal = table.freeze({ id = "Normal", name = "", rank = 0, chance = 0, xpMult = 1, luckBonus = 0, shardDrop = 0 }),
+	Normal = table.freeze({
+		id = "Normal",
+		name = "",
+		rank = 0,
+		chance = 0,
+		xpMult = 1,
+		luckBonus = 0,
+		shardDrop = 0,
+		sellMult = 1,
+	}),
 	Pure = table.freeze({
 		id = "Pure",
 		name = "Pure",
@@ -26,6 +36,7 @@ local Variants: { [string]: VariantDef } = {
 		xpMult = 2,
 		luckBonus = 0.05, -- PROVISOIRE : non défini dans les docs
 		shardDrop = 0,
+		sellMult = 2,
 		color = Color3.fromRGB(179, 225, 255), -- « Lueur » (docs/05)
 	}),
 	Ancient = table.freeze({
@@ -36,6 +47,7 @@ local Variants: { [string]: VariantDef } = {
 		xpMult = 10,
 		luckBonus = 0.25, -- PROVISOIRE : non défini dans les docs
 		shardDrop = 1,
+		sellMult = 5,
 		color = Color3.fromRGB(89, 237, 225), -- « Turquoise », réservé à l'ancien (docs/05)
 	}),
 }

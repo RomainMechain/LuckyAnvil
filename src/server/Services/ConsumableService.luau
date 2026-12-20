@@ -10,13 +10,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Consumables = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Consumables"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
+local HintService = require(script.Parent:WaitForChild("HintService"))
 
 local COOLDOWN = 0.5 -- secondes entre deux utilisations
 local EXPIRY_CHECK = 1 -- secondes entre deux vérifications de fin de potion
 local POTION_COLOR = Color3.fromHex("#44d354")
 
 export type UseResult = {
-	status: string, -- Used, TooFast, Invalid, NotOwned, NotUsable, StrongerActive
+	status: string, -- Used, TooFast, Invalid, NotOwned, NotUsable, StrongerActive, NothingToReveal
 	message: string?,
 }
 
@@ -75,15 +76,21 @@ function ConsumableService.use(player: Player, id: unknown): UseResult
 		return { status = "NotUsable", message = `{consumable.name}: coming soon!` }
 	end
 
+	local message = `{consumable.name} activated!`
 	if consumable.kind == "LuckPotion" then
 		local refused = drinkLuckPotion(profile, consumable)
 		if refused then
 			return refused
 		end
+	elseif consumable.kind == "HintScroll" then
+		if not HintService.reveal(profile) then
+			return { status = "NothingToReveal", message = "You already know every secret!" }
+		end
+		message = "A secret ingredient is revealed! Open your Recipe Book."
 	end
 	DataService.addConsumable(profile, consumable.id, -1) -- marque aussi le profil à renvoyer au client
 	print(`[Consumable] {player.Name} utilise {consumable.id}`)
-	return { status = "Used", message = `{consumable.name} activated!` }
+	return { status = "Used", message = message }
 end
 
 -- Donne un consommable acheté : une potion est bue tout de suite ; si une potion plus forte est déjà active,

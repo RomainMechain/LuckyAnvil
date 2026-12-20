@@ -59,6 +59,8 @@ export type Profile = {
 	daily: DailyProgress, -- récompense quotidienne
 	receipts: { string }, -- derniers achats Robux traités (PurchaseId), contre le double traitement
 	bagLevel: number, -- agrandissements du sac achetés (Economy.Shop.BagUpgrades)
+	hintPurchases: number, -- parchemins d'indice achetés en pièces (le prix monte à chaque achat)
+	hints: { [string]: { string } }, -- recette cachée -> ingrédients révélés par des parchemins d'indice
 }
 
 local function makeTemplate(): Profile
@@ -78,6 +80,8 @@ local function makeTemplate(): Profile
 		daily = { lastDay = 0, streak = 0 },
 		receipts = {},
 		bagLevel = 0,
+		hintPurchases = 0,
+		hints = {},
 	}
 end
 

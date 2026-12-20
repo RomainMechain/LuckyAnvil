@@ -13,6 +13,7 @@ export type Stack = {
 	luckPerUnit: number,
 	category: string, -- Resource ou Intermediate
 	icon: string?,
+	price: number, -- prix de vente d'une unité chez le marchand
 }
 
 export type Item = {
@@ -23,6 +24,8 @@ export type Item = {
 	rarity: string,
 	traits: { string },
 	icon: string?,
+	price: number, -- prix de vente chez le marchand
+	locked: boolean, -- pioche en main : invendable
 }
 
 export type Consumable = {
@@ -83,6 +86,12 @@ export type BookEntry = {
 	icon: string?,
 }
 
+export type Hint = {
+	riddle: string,
+	revealed: { Ingredient },
+	slots: number, -- nombre de types d'ingrédients de la recette
+}
+
 export type State = {
 	coins: number,
 	professions: { [string]: Profession },
@@ -92,6 +101,8 @@ export type State = {
 	luckBoost: LuckBoost?,
 	daily: Daily,
 	bag: { used: number, size: number }, -- unités de ressources et d'intermédiaires / capacité
+	shop: { BagUpgrade: number?, MinorLuckPotion: number, HintScroll: number }, -- prix de la boutique
+	hints: { Hint }, -- indices des parchemins (recettes cachées pas encore découvertes)
 	book: {
 		entries: { BookEntry },
 		total: number,

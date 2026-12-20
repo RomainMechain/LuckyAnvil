@@ -42,6 +42,12 @@
 				},
 				"HarvestFx": {
 					"$className": "RemoteEvent"
+				},
+				"Sell": {
+					"$className": "RemoteFunction"
+				},
+				"Buy": {
+					"$className": "RemoteFunction"
 				}
 			}
 		},
