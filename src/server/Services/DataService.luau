@@ -28,6 +28,12 @@ export type Item = {
 	traits: { string }, -- ids de Config/Traits
 }
 
+export type LuckBoost = {
+	bonus: number,
+	expiresAt: number,
+	source: string, -- id du consommable
+}
+
 export type ProfessionProgress = {
 	level: number,
 	xp: number, -- XP accumulée dans le niveau en cours
@@ -40,6 +46,10 @@ export type Profile = {
 	professions: { [string]: ProfessionProgress },
 	discovered: { [string]: boolean }, -- recettes cachées découvertes
 	zones: { [string]: boolean }, -- zones débloquées (la Prairie est toujours accessible)
+	consumables: { [string]: number }, -- potions, parchemins (Config/Consumables)
+	-- Potion de chance active : bonus additif jusqu'à expiresAt (os.time). bonus = 0 : aucune potion.
+	-- Le temps court aussi hors ligne (heure réelle, comme la plupart des boosts Roblox).
+	luckBoost: LuckBoost,
 }
 
 local function makeTemplate(): Profile
@@ -54,6 +64,8 @@ local function makeTemplate(): Profile
 		professions = professions,
 		discovered = {},
 		zones = {},
+		consumables = {},
+		luckBoost = { bonus = 0, expiresAt = 0, source = "" },
 	}
 end
 
@@ -184,6 +196,16 @@ function DataService.addItem(profile: Profile, id: string, rarity: string, trait
 	table.insert(profile.items, item)
 	DataService.markDirty(profile)
 	return item
+end
+
+function DataService.getConsumable(profile: Profile, id: string): number
+	return profile.consumables[id] or 0
+end
+
+function DataService.addConsumable(profile: Profile, id: string, qty: number)
+	local newQty = DataService.getConsumable(profile, id) + qty
+	profile.consumables[id] = if newQty > 0 then newQty else nil
+	DataService.markDirty(profile)
 end
 
 -- Remet le profil à zéro (outils de développement).

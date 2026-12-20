@@ -27,6 +27,9 @@
 				"Announce": {
 					"$className": "RemoteEvent"
 				},
+				"UseConsumable": {
+					"$className": "RemoteFunction"
+				},
 				"StateUpdated": {
 					"$className": "RemoteEvent"
 				}

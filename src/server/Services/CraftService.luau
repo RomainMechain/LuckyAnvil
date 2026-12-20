@@ -22,6 +22,7 @@ local Icons = require(ServerStorage:WaitForChild("Icons"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
+local ConsumableService = require(script.Parent:WaitForChild("ConsumableService"))
 
 local DISCOVERY_COLOR = Color3.fromHex("#ffbf1f")
 local WORKBENCH_TAG = "Workbench"
@@ -328,8 +329,10 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 		result.itemName = CraftService.stackName(stackId)
 		xp = baseXp * Economy.Craft.IntermediateXpFactor
 	else
-		local rarity = RarityRoll.roll(level, ingredients.luckBonus, nextNumber)
-		result.luck = RarityRoll.luck(level, ingredients.luckBonus)
+		-- Bonus additifs : ressources Pures / Anciennes + potion de chance active (plafond appliqué par RarityRoll)
+		local bonus = ingredients.luckBonus + ConsumableService.luckBonus(profile)
+		local rarity = RarityRoll.roll(level, bonus, nextNumber)
+		result.luck = RarityRoll.luck(level, bonus)
 		local minRarityId = recipe.effects and recipe.effects.minRarity
 		local minRarity = minRarityId and Rarities.ById[minRarityId]
 		if minRarity and rarity.index < minRarity.index then

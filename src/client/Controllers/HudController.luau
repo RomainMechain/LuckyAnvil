@@ -19,6 +19,8 @@ type ProfessionRow = { level: TextLabel, fill: Frame }
 local rows: { [string]: ProfessionRow } = {}
 local coinsLabel: TextLabel
 local luckLabel: TextLabel
+local potionBadge: Frame
+local potionLabel: TextLabel
 
 local function formatNumber(n: number): string
 	local s = tostring(math.floor(n))
@@ -149,6 +151,22 @@ local function build()
 		Parent = luck,
 	})
 
+	-- Potion de chance active : badge sous la pastille de chance, avec le temps restant
+	potionBadge = C.new("Frame", {
+		Name = "Potion",
+		BackgroundColor3 = Theme.Colors.Section,
+		Size = UDim2.fromOffset(200, 38),
+		Position = UDim2.new(0.5, 125, 0, 80),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Visible = false,
+		Parent = hud,
+	}, { C.corner(19), C.stroke(3, Theme.Colors.Green) })
+	potionLabel = C.title("", 20, Theme.Colors.Green, {
+		Size = UDim2.fromScale(1, 1),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = potionBadge,
+	})
+
 	-- Boutons latéraux
 	local column = C.new("Frame", {
 		Name = "SideButtons",
@@ -163,6 +181,18 @@ local function build()
 	sideButton(column, 3, "BAG", "🎒", Theme.Colors.Blue, "Bag")
 end
 
+-- Chance de base du joueur (niveau de Forgeron + potion active), sans les bonus des ingrédients.
+-- Rappelée chaque seconde pour le décompte de la potion.
+local function refreshLuck()
+	local potionBonus, remaining = ClientState.luckBoost()
+	local luck = RarityRoll.luck(ClientState.level("Blacksmith"), potionBonus)
+	luckLabel.Text = string.format("LUCK ×%.2f", luck)
+	potionBadge.Visible = remaining > 0
+	if remaining > 0 then
+		potionLabel.Text = string.format("🧪 +%.2f · %s", potionBonus, ClientState.formatDuration(remaining))
+	end
+end
+
 local function refresh(state: ClientState.State)
 	for id, row in rows do
 		local profession = state.professions[id]
@@ -172,10 +202,7 @@ local function refresh(state: ClientState.State)
 		end
 	end
 	coinsLabel.Text = formatNumber(state.coins)
-	-- Chance de base du joueur (niveau de Forgeron), sans les bonus des ingrédients
-	local smith = state.professions.Blacksmith
-	local luck = RarityRoll.luck(if smith then smith.level else 1, 0)
-	luckLabel.Text = string.format("LUCK ×%.2f", luck)
+	refreshLuck()
 end
 
 function HudController:Init()
@@ -184,6 +211,10 @@ end
 
 function HudController:Start()
 	ClientState.onChanged(refresh)
+	while true do
+		task.wait(1)
+		refreshLuck()
+	end
 end
 
 return HudController

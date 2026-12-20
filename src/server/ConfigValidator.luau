@@ -12,6 +12,7 @@ local Rarities = require(Config:WaitForChild("Rarities"))
 local Zones = require(Config:WaitForChild("Zones"))
 local Economy = require(Config:WaitForChild("Economy"))
 local NodeVariants = require(Config:WaitForChild("NodeVariants"))
+local Consumables = require(Config:WaitForChild("Consumables"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 
 local MAX_SLOTS = 3
@@ -138,6 +139,22 @@ function ConfigValidator.run()
 	for toolId in Economy.Harvest.BreakTime do
 		if toolId ~= "BareHands" and not Recipes.ById[toolId] then
 			fail(`Economy.Harvest.BreakTime : pioche inconnue "{toolId}"`)
+		end
+	end
+
+	-- Consommables et récompenses quotidiennes
+	for _, consumable in Consumables.List do
+		if Resources[consumable.id] or Recipes.ById[consumable.id] then
+			fail(`Consommable {consumable.id} : même id qu'une ressource ou une recette`)
+		end
+		if consumable.kind == "LuckPotion" and not (consumable.luckBonus and consumable.durationSeconds) then
+			fail(`Consommable {consumable.id} : luckBonus et durationSeconds obligatoires pour une potion`)
+		end
+	end
+	for day, reward in Economy.DailyRewards do
+		local item = (reward :: any).item
+		if item and not Consumables.ById[item] and not Resources[item] then
+			fail(`Economy.DailyRewards jour {day} : objet inconnu "{item}"`)
 		end
 	end
 

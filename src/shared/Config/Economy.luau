@@ -41,13 +41,12 @@ return table.freeze({
 		BagSlotsPerUpgrade = 10,
 		HintScrollBasePrice = 300, -- puis +300 à chaque achat
 		HintScrollPriceStep = 300,
-		MinorLuckPotion = table.freeze({ price = 400, luckMult = 1.25, durationSeconds = 600 }),
+		MinorLuckPotion = 400, -- effet et durée : Config/Consumables
 		ImprovedWorkbench = 2500,
 		ExtraShowcaseSlot = 1500,
 	}),
 
-	-- Potion vendue en Robux (dev product), prix à définir.
-	LuckPotion = table.freeze({ luckMult = 2, durationSeconds = 900 }),
+	-- Potion vendue en Robux (dev product) : effet dans Config/Consumables, prix à définir.
 
 	-- Récompense quotidienne : série de 7 jours, repart au jour 1 si un jour est raté.
 	DailyRewards = table.freeze({

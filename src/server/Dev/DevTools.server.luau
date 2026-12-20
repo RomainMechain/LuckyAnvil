@@ -3,7 +3,7 @@
 --  1. Construit une scène de test (filon de cuivre, arbre, rocher, établi) si le Workspace n'a aucun nœud.
 --  2. Commandes de chat pour tester sans interface :
 --       !inv                         affiche l'inventaire et les niveaux dans l'Output
---       !give <Id> <quantité>        ex. !give Copper 10
+--       !give <Id> <quantité>        ex. !give Copper 10  (ou un consommable : !give MinorLuckPotion 2)
 --       !level <Métier> <niveau>     ex. !level Blacksmith 4
 --       !craft <Id:qte> [Id:qte] ... ex. !craft CopperIngot:2 WoodenHandle:1 (mêmes vérifications que l'établi)
 --       !node <Pure|Ancient|Normal>  change la variante du nœud le plus proche
@@ -26,6 +26,7 @@ local ProgressionService = require(Services:WaitForChild("ProgressionService"))
 local CraftService = require(Services:WaitForChild("CraftService"))
 local HarvestService = require(Services:WaitForChild("HarvestService"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
+local Consumables = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"):WaitForChild("Consumables"))
 
 -- ===== Scène de test =====
 
@@ -182,6 +183,11 @@ local function onChat(player: Player, message: string)
 	elseif command == "!give" then
 		local id, qty = args[2], tonumber(args[3]) or 1
 		local recipe = id and Recipes.ById[id]
+		if id and Consumables.ById[id] then
+			DataService.addConsumable(profile, id, qty)
+			print(`[DevTools] +{qty} {id}`)
+			return
+		end
 		if not id or (not CraftService.parseStack(id) and not recipe) then
 			warn(`[DevTools] Id inconnu : {id}`)
 			return

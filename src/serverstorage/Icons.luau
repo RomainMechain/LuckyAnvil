@@ -53,6 +53,11 @@ local Icons: { [string]: string } = {
 	BimetalSword = "rbxassetid://81868182470234", -- EpeeBimetal.png
 	QuartzSword = "rbxassetid://113784620169603", -- EpeeDeQuartz.png
 	AncientBlade = "rbxassetid://130229800785709", -- LameAncienne.png
+
+	-- Consommables (pas encore de PNG)
+	MinorLuckPotion = "",
+	LuckPotion = "",
+	HintScroll = "",
 }
 
 return table.freeze(Icons)

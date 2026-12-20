@@ -14,6 +14,8 @@ local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
 local CraftService = require(script.Parent:WaitForChild("CraftService"))
+local ConsumableService = require(script.Parent:WaitForChild("ConsumableService"))
+local Consumables = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Consumables"))
 
 local ClientStateService = {}
 
@@ -72,6 +74,32 @@ local function buildView(profile: DataService.Profile)
 		})
 	end
 
+	local consumables = {}
+	for _, consumable in Consumables.List do
+		local qty = DataService.getConsumable(profile, consumable.id)
+		if qty > 0 then
+			table.insert(consumables, {
+				id = consumable.id,
+				name = consumable.name,
+				description = consumable.description,
+				qty = qty,
+				usable = consumable.usable,
+				icon = CraftService.iconOf(consumable.id),
+			})
+		end
+	end
+
+	-- Potion active : le client décompte lui-même les secondes restantes (pas d'horloge serveur à comparer)
+	local remaining = ConsumableService.boostRemaining(profile)
+	local source = Consumables.ById[profile.luckBoost.source]
+	local luckBoost = if remaining > 0
+		then {
+			bonus = profile.luckBoost.bonus,
+			remaining = remaining,
+			name = if source then source.name else "Luck Potion",
+		}
+		else nil
+
 	local entries = {}
 	local hiddenTotal, hiddenDiscovered, discoveredCount = 0, 0, 0
 	for _, recipe in Recipes.List do
@@ -116,6 +144,8 @@ local function buildView(profile: DataService.Profile)
 		professions = professions,
 		stacks = stacks,
 		items = items,
+		consumables = consumables,
+		luckBoost = luckBoost,
 		book = {
 			entries = entries,
 			total = #Recipes.List,

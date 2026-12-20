@@ -234,6 +234,9 @@ local FALLBACK_COLORS: { [string]: Color3 } = {
 	Tool = Color3.fromRGB(225, 150, 70),
 	Weapon = Color3.fromRGB(150, 170, 205),
 	Trinket = Color3.fromRGB(215, 110, 220),
+	MinorLuckPotion = Color3.fromRGB(70, 200, 95),
+	LuckPotion = Color3.fromRGB(40, 170, 75),
+	HintScroll = Color3.fromRGB(215, 180, 120),
 }
 
 local function initials(name: string): string

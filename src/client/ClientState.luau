@@ -25,6 +25,21 @@ export type Item = {
 	icon: string?,
 }
 
+export type Consumable = {
+	id: string,
+	name: string,
+	description: string,
+	qty: number,
+	usable: boolean,
+	icon: string?,
+}
+
+export type LuckBoost = {
+	bonus: number,
+	remaining: number, -- secondes restantes à la réception de la vue
+	name: string,
+}
+
 export type Profession = {
 	level: number,
 	xp: number,
@@ -56,6 +71,8 @@ export type State = {
 	professions: { [string]: Profession },
 	stacks: { Stack },
 	items: { Item },
+	consumables: { Consumable },
+	luckBoost: LuckBoost?,
 	book: {
 		entries: { BookEntry },
 		total: number,
@@ -68,6 +85,8 @@ export type State = {
 local ClientState = {}
 
 ClientState.current = nil :: State?
+
+local receivedAt = os.clock() -- moment de réception de la dernière vue (décompte de la potion)
 
 local listeners: { (State) -> () } = {}
 
@@ -85,6 +104,26 @@ function ClientState.level(professionId: string): number
 	return if profession then profession.level else 1
 end
 
+-- Potion de chance active : bonus et secondes restantes (0, 0 sans potion), décomptés localement.
+function ClientState.luckBoost(): (number, number)
+	local state = ClientState.current
+	local boost = state and state.luckBoost
+	if not boost then
+		return 0, 0
+	end
+	local remaining = boost.remaining - (os.clock() - receivedAt)
+	if remaining <= 0 then
+		return 0, 0
+	end
+	return boost.bonus, remaining
+end
+
+-- « 9:05 »
+function ClientState.formatDuration(seconds: number): string
+	local s = math.max(0, math.ceil(seconds))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
 function ClientState.stack(id: string): Stack?
 	local state = ClientState.current
 	if not state then
@@ -100,6 +139,7 @@ end
 
 local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("StateUpdated") :: RemoteEvent
 remote.OnClientEvent:Connect(function(state: State)
+	receivedAt = os.clock()
 	ClientState.current = state
 	for _, listener in listeners do
 		task.spawn(listener, state)

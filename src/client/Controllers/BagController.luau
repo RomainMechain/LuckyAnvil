@@ -1,5 +1,6 @@
 --!strict
--- Sac (inventaire) : onglets MATERIALS (ressources et intermédiaires) et ITEMS (objets forgés),
+-- Sac (inventaire) : onglets MATERIALS (ressources et intermédiaires), ITEMS (objets forgés) et BOOSTS
+-- (consommables : potions, parchemins, avec un bouton USE),
 -- grille de cases et fiche détaillée (rareté, traits, bonus de chance des ressources Pures / Anciennes).
 -- Pas de maquette dédiée : même style que l'établi et le livre.
 
@@ -14,7 +15,9 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Traits = require(Config:WaitForChild("Traits"))
 
-type Tab = "Materials" | "Items"
+local useRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("UseConsumable") :: RemoteFunction
+
+type Tab = "Materials" | "Items" | "Boosts"
 
 local CATEGORY_LABEL: { [string]: string } = {
 	Resource = "RESOURCE",
@@ -22,6 +25,7 @@ local CATEGORY_LABEL: { [string]: string } = {
 	Weapon = "WEAPON",
 	Tool = "TOOL",
 	Trinket = "TRINKET",
+	Consumable = "BOOST",
 }
 
 local BagController = {}
@@ -184,6 +188,69 @@ local function showStack(stack: ClientState.Stack)
 	})
 end
 
+local using = false
+
+local function useConsumable(consumable: ClientState.Consumable)
+	if using then
+		return
+	end
+	using = true
+	local ok, result = pcall(function()
+		return useRemote:InvokeServer(consumable.id)
+	end)
+	using = false
+	if not ok or typeof(result) ~= "table" then
+		UIController.toast("Something went wrong, try again.", Theme.Colors.Red)
+		return
+	end
+	if result.status == "Used" then
+		UIController.toast(result.message or "Activated!", Theme.Colors.Green)
+	elseif result.message then
+		UIController.toast(result.message, Theme.Colors.Red)
+	end
+end
+
+local function showConsumable(consumable: ClientState.Consumable)
+	header(consumable.name, Theme.Colors.Text, "Consumable", consumable.icon, consumable.id)
+	local lines = { consumable.description, `You have <font color="#ffc21f">{consumable.qty}</font>` }
+	local potionBonus, remaining = ClientState.luckBoost()
+	if remaining > 0 then
+		table.insert(
+			lines,
+			string.format(
+				'<font color="#44d354">Active potion: +%.2f · %s left</font>',
+				potionBonus,
+				ClientState.formatDuration(remaining)
+			)
+		)
+	end
+	C.label({
+		Text = table.concat(lines, "\n"),
+		TextSize = 20,
+		TextWrapped = true,
+		LineHeight = 1.3,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Size = UDim2.new(1, -40, 0, 150),
+		Position = UDim2.fromOffset(20, 256),
+		Parent = detail,
+	})
+	C.button({
+		text = if consumable.usable then "USE" else "SOON",
+		color = if consumable.usable then Theme.Colors.Green else Theme.Colors.Tile,
+		size = UDim2.new(1, -60, 0, 70),
+		position = UDim2.new(0.5, 0, 1, -24),
+		anchor = Vector2.new(0.5, 1),
+		textSize = 32,
+		onClick = if consumable.usable
+			then function()
+				useConsumable(consumable)
+			end
+			else nil,
+		parent = detail,
+	})
+end
+
 refresh = function()
 	local state = ClientState.current
 	if not state then
@@ -194,12 +261,36 @@ refresh = function()
 	end
 	tabFaces.Materials.Text = `MATERIALS ({#state.stacks})`
 	tabFaces.Items.Text = `ITEMS ({#state.items})`
+	tabFaces.Boosts.Text = `BOOSTS ({#state.consumables})`
 
 	clear(grid)
 	clear(detail)
 	local count = 0
 	local selectedFound = false
-	if currentTab == "Items" then
+	if currentTab == "Boosts" then
+		for i, consumable in state.consumables do
+			count += 1
+			local selected = selectedKey == consumable.id
+			selectedFound = selectedFound or selected
+			C.tile({
+				size = UDim2.fromOffset(100, 100),
+				icon = consumable.icon,
+				name = consumable.name,
+				colorKey = consumable.id,
+				count = tostring(consumable.qty),
+				borderColor = if selected then Theme.Colors.Yellow else nil,
+				layoutOrder = i,
+				onClick = function()
+					selectedKey = consumable.id
+					refresh()
+				end,
+				parent = grid,
+			})
+			if selected then
+				showConsumable(consumable)
+			end
+		end
+	elseif currentTab == "Items" then
 		for i, item in sortedItems(state) do
 			count += 1
 			local selected = selectedKey == item.uid
@@ -251,7 +342,10 @@ refresh = function()
 	end
 	if not selectedFound then
 		C.label({
-			Text = if count == 0 then "Nothing here yet. Go mine some ore!" else "Tap an item to see its details",
+			Text = if count > 0
+				then "Tap an item to see its details"
+				elseif currentTab == "Boosts" then "No boosts yet. Potions and scrolls show up here!"
+				else "Nothing here yet. Go mine some ore!",
 			TextSize = 20,
 			TextColor3 = Theme.Colors.TextDim,
 			TextWrapped = true,
@@ -275,11 +369,11 @@ local function build()
 
 	local tabs = C.new("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(560, 62),
+		Size = UDim2.fromOffset(780, 62),
 		Position = UDim2.fromOffset(0, 4),
 		Parent = body,
 	}, { C.list(Enum.FillDirection.Horizontal, 12) })
-	for i, tab in { "Materials", "Items" } :: { Tab } do
+	for i, tab in { "Materials", "Items", "Boosts" } :: { Tab } do
 		local container, face = C.button({
 			text = string.upper(tab),
 			color = Theme.Colors.Tile,
