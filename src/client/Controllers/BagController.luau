@@ -18,6 +18,7 @@ local Traits = require(Config:WaitForChild("Traits"))
 
 local useRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("UseConsumable") :: RemoteFunction
 local equipRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Equip") :: RemoteFunction
+local salvageRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Salvage") :: RemoteFunction
 
 local SLOT_LABEL: { [string]: string } = {
 	Pickaxe = "PICKAXE · ore, stone, crystals",
@@ -141,6 +142,36 @@ local function equipItem(item: ClientState.Item)
 	end
 end
 
+-- Recyclage : un premier appui demande confirmation, le second détruit l'objet
+local confirming: string? = nil
+
+local function salvageItem(item: ClientState.Item)
+	if confirming ~= item.uid then
+		confirming = item.uid
+		refresh()
+		task.delay(3, function()
+			if confirming == item.uid then
+				confirming = nil
+				if UIController.isOpen("Bag") then
+					refresh()
+				end
+			end
+		end)
+		return
+	end
+	confirming = nil
+	local ok, result = pcall(function()
+		return salvageRemote:InvokeServer(item.uid)
+	end)
+	if ok and typeof(result) == "table" and result.message then
+		SoundController.play(if result.ok then "Break" else "Error")
+		UIController.toast(
+			if result.ok then `Salvaged: {result.message}` else result.message,
+			if result.ok then Theme.Colors.Green else Theme.Colors.Red
+		)
+	end
+end
+
 -- Dégâts de l'objet, comparés à celui déjà équipé au même emplacement
 local function damageLine(item: ClientState.Item): string
 	local slot = item.slot :: string
@@ -192,12 +223,28 @@ local function showItem(item: ClientState.Item)
 		})
 		top = 356
 		bottom = 100
+		local canSalvage = item.salvageable and not item.equipped
+		if canSalvage then
+			local sure = confirming == item.uid
+			C.button({
+				text = if sure then "SURE?" else "SALVAGE",
+				color = if sure then Theme.Colors.Red else Theme.Colors.Tile,
+				size = UDim2.fromOffset(130, 70),
+				position = UDim2.new(1, -16, 1, -18),
+				anchor = Vector2.new(1, 1),
+				textSize = 21,
+				onClick = function()
+					salvageItem(item)
+				end,
+				parent = detail,
+			})
+		end
 		C.button({
 			text = if item.equipped then "EQUIPPED" else "EQUIP",
 			color = if item.equipped then Theme.Colors.Tile else Theme.Colors.Green,
-			size = UDim2.new(1, -60, 0, 70),
-			position = UDim2.new(0.5, 0, 1, -18),
-			anchor = Vector2.new(0.5, 1),
+			size = if canSalvage then UDim2.new(1, -172, 0, 70) else UDim2.new(1, -32, 0, 70),
+			position = UDim2.new(0, 16, 1, -18),
+			anchor = Vector2.new(0, 1),
 			textSize = 32,
 			onClick = if item.equipped
 				then nil
@@ -220,6 +267,21 @@ local function showItem(item: ClientState.Item)
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Parent = detail,
 	}, { C.list(Enum.FillDirection.Vertical, 8) })
+	if item.power then
+		local power = C.label({
+			Text = `<font color="#ff5ec8">UNIQUE POWER</font>\n{item.power}`,
+			TextSize = 17,
+			TextWrapped = true,
+			BackgroundTransparency = 0.3,
+			BackgroundColor3 = Theme.Colors.Tile,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.fromScale(1, 0),
+			LayoutOrder = -1,
+			Parent = list,
+		})
+		C.corner(14).Parent = power
+		C.padding(8, 12).Parent = power
+	end
 	if #item.traits == 0 then
 		C.label({
 			Text = "No traits. Higher rarities roll more traits!",

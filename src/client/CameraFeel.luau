@@ -12,6 +12,8 @@ local SHAKE_DECAY = 11
 
 local CameraFeel = {}
 
+CameraFeel.enabled = true -- réglage du joueur : secousses et zooms d'impact
+
 local sprintTarget, sprintFov = 0, 0
 local punch = 0
 local shake = 0
@@ -23,11 +25,16 @@ end
 
 -- Zoom bref à l'impact (degrés)
 function CameraFeel.punch(amount: number)
-	punch = math.max(punch, amount)
+	if CameraFeel.enabled then
+		punch = math.max(punch, amount)
+	end
 end
 
 -- Secousse (radians). Réduite sur mobile, où l'écran est petit.
 function CameraFeel.shake(amount: number)
+	if not CameraFeel.enabled then
+		return
+	end
 	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
 		amount *= 0.6
 	end

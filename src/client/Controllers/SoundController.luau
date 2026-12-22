@@ -13,6 +13,17 @@ local SoundController = {}
 
 local templates: { [string]: Sound } = {}
 
+-- Deux groupes, réglables par le joueur (ToolsController) : bruitages et ambiances
+local function newGroup(name: string): SoundGroup
+	local group = Instance.new("SoundGroup")
+	group.Name = name
+	group.Volume = 1
+	group.Parent = SoundService
+	return group
+end
+SoundController.Sfx = newGroup("LuckySfx")
+SoundController.Ambience = newGroup("LuckyAmbience")
+
 local function template(name: string): Sound?
 	local existing = templates[name]
 	if existing then
@@ -28,19 +39,21 @@ local function template(name: string): Sound?
 	sound.SoundId = `rbxassetid://{def.id}`
 	sound.Volume = def.volume
 	sound.PlaybackSpeed = def.pitch or 1
+	sound.SoundGroup = SoundController.Sfx
 	sound.RollOffMinDistance = 10
 	sound.RollOffMaxDistance = 80
 	templates[name] = sound
 	return sound
 end
 
--- Joue un son ; `pitchJitter` varie légèrement la hauteur (des coups répétés sonnent moins mécaniques).
-function SoundController.play(name: string, position: Vector3?, pitchJitter: number?)
+-- Joue un son ; `pitch` change sa hauteur ; `pitchJitter` varie légèrement la hauteur (des coups répétés sonnent moins mécaniques).
+function SoundController.play(name: string, position: Vector3?, pitchJitter: number?, pitch: number?)
 	local base = template(name)
 	if not base then
 		return
 	end
 	if not position then
+		base.PlaybackSpeed = ((Sounds :: any)[name].pitch or 1) * (pitch or 1)
 		SoundService:PlayLocalSound(base)
 		return
 	end
@@ -48,6 +61,9 @@ function SoundController.play(name: string, position: Vector3?, pitchJitter: num
 	attachment.WorldPosition = position
 	attachment.Parent = workspace.Terrain
 	local sound = base:Clone()
+	if pitch then
+		sound.PlaybackSpeed *= pitch
+	end
 	if pitchJitter then
 		sound.PlaybackSpeed *= 1 + (math.random() * 2 - 1) * pitchJitter
 	end

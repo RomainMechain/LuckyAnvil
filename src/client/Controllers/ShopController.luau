@@ -16,10 +16,13 @@ local Consumables = require(ReplicatedStorage:WaitForChild("Config"):WaitForChil
 
 local buyRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Buy") :: RemoteFunction
 
+local UiIcons = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UiIcons"))
+
 type Offer = {
 	id: string, -- clé de ClientState.State.shop
 	name: string,
 	colorKey: string,
+	icon: string,
 	description: (state: ClientState.State) -> string,
 }
 
@@ -28,6 +31,7 @@ local OFFERS: { Offer } = {
 		id = "BagUpgrade",
 		name = "Bigger Bag",
 		colorKey = "Tool",
+		icon = UiIcons.Bag,
 		description = function(state)
 			return `+10 slots. Your bag: {state.bag.used}/{state.bag.size}`
 		end,
@@ -36,6 +40,7 @@ local OFFERS: { Offer } = {
 		id = "MinorLuckPotion",
 		name = Consumables.ById.MinorLuckPotion.name,
 		colorKey = "MinorLuckPotion",
+		icon = UiIcons.Potion,
 		description = function()
 			return Consumables.ById.MinorLuckPotion.description
 		end,
@@ -44,6 +49,7 @@ local OFFERS: { Offer } = {
 		id = "HintScroll",
 		name = Consumables.ById.HintScroll.name,
 		colorKey = "HintScroll",
+		icon = UiIcons.Scroll,
 		description = function()
 			return Consumables.ById.HintScroll.description .. " Price goes up each time."
 		end,
@@ -104,7 +110,7 @@ refresh = function()
 			AnchorPoint = Vector2.new(0.5, 0),
 			Parent = card,
 		})
-		C.icon(iconArea, nil, offer.name, offer.colorKey)
+		C.icon(iconArea, offer.icon, offer.name, offer.colorKey)
 		C.title(string.upper(offer.name), 30, Theme.Colors.Text, {
 			Size = UDim2.new(1, -20, 0, 36),
 			Position = UDim2.fromOffset(10, 186),

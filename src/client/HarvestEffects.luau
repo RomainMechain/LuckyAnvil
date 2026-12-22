@@ -494,7 +494,27 @@ function HarvestEffects.hit(node: Instance, hitter: Player, info: HitInfo)
 	end
 end
 
-export type BreakInfo = { name: string, qty: number, xp: number, icon: string?, color: Color3? }
+-- Onde de choc de la Pioche ancienne sur un nœud voisin
+function HarvestEffects.shock(node: Instance, damage: number)
+	local anchor = anchorOf(node)
+	if not anchor or (anchor.Position - workspace.CurrentCamera.CFrame.Position).Magnitude > FX_DISTANCE then
+		return
+	end
+	watch(node)
+	refreshCracks(node)
+	flash(node)
+	burst(anchor.Position, Theme.Colors.Ancient, 10, 20, 0.5)
+	floatingText(anchor.Position + Vector3.new(0, 2, 0), `-{damage}`, Theme.Colors.Ancient, 24)
+end
+
+export type BreakInfo = {
+	name: string,
+	qty: number,
+	xp: number,
+	icon: string?,
+	color: Color3?,
+	double: boolean?, -- récolte doublée (épée en bimétal)
+}
 
 -- La ressource vole du nœud jusqu'au joueur, puis « +1 Copper » s'affiche.
 local function collect(from: Vector3, info: BreakInfo)
@@ -560,9 +580,9 @@ local function collect(from: Vector3, info: BreakInfo)
 	if head then
 		floatingText(
 			head.Position + Vector3.new(0, 3, 0),
-			`+{info.qty} {info.name}`,
-			info.color or Theme.Colors.Green,
-			30
+			if info.double then `DOUBLE! +{info.qty} {info.name}` else `+{info.qty} {info.name}`,
+			if info.double then Theme.Colors.Gold else info.color or Theme.Colors.Green,
+			if info.double then 36 else 30
 		)
 		task.delay(0.25, function()
 			local again = rootPart()

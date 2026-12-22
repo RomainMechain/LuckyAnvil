@@ -8,6 +8,7 @@
 -- vérifie tout et calcule les dégâts. Les effets arrivent par HarvestFx, pour tous les joueurs :
 --   Hit   : le nœud tremble, des éclats volent, les dégâts s'affichent (« LUCKY HIT! » en or)
 --   Break : explosion de morceaux, et pour celui qui a cassé : la ressource vole vers lui (+1, +XP)
+--   Shock : onde de choc d'une pioche ancienne sur un nœud voisin
 --   BagFull : message « sac plein »
 
 local CollectionService = game:GetService("CollectionService")
@@ -36,6 +37,12 @@ local IDLE_RETURN = 2.5 -- secondes sans frapper avant de reprendre l'arme
 local EQUIP_DELAY = 0.12 -- le temps que le nouvel objet arrive en main
 local SWING = Economy.Harvest.SwingInterval
 local RANGE = Economy.Harvest.HitRange
+
+-- Un objet caché peut accélérer les coups (même calcul que HarvestService)
+local function swingInterval(): number
+	local state = ClientState.current
+	return SWING / (1 + (if state then state.effects.swingSpeed else 0))
+end
 local WEAK_RADIUS = { Mouse = 40, Touch = 62, Gamepad = 95 } -- tolérance de visée du point faible (pixels)
 local WEAK_DELAY = 0.16 -- le point faible suivant apparaît un instant après
 
@@ -351,7 +358,7 @@ local function swing()
 	if not tool then
 		return
 	end
-	local interval = Combo.interval(combo, now, SWING)
+	local interval = Combo.interval(combo, now, swingInterval())
 	local gesture = Combo.nextGesture(combo, now)
 	local speed = SWING / interval
 	if not node then
@@ -586,6 +593,8 @@ function HarvestController:Start()
 			onHit(node, who, info)
 		elseif kind == "Break" and node and who then
 			HarvestEffects.broke(node, who, info)
+		elseif kind == "Shock" and node then
+			HarvestEffects.shock(node, info.damage)
 		elseif kind == "BagFull" then
 			onBagFull()
 		end

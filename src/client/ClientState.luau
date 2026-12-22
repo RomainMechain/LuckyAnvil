@@ -3,6 +3,7 @@
 -- l'interface affiche ces données, et toute action passe par un remote vérifié par le serveur.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Settings = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Settings"))
 
 export type Stack = {
 	id: string, -- « Copper_Pure »
@@ -29,6 +30,33 @@ export type Item = {
 	slot: string?, -- Pickaxe, Axe, Weapon (nil : non équipable)
 	damage: number, -- dégâts par coup (base × rareté × traits)
 	equipped: boolean,
+	power: string?, -- pouvoir unique (objets cachés et exclusifs)
+	salvageable: boolean,
+}
+
+export type Quest = {
+	index: number,
+	total: number,
+	chapter: number,
+	chapterName: string,
+	id: string,
+	title: string,
+	detail: string,
+	have: number,
+	wanted: number,
+	goal: { kind: string, id: string? },
+	target: { kind: string, id: string? }?,
+	rewards: { coins: number, items: { { id: string, name: string, qty: number } } },
+}
+
+-- Une page du livre d'Aldric : tant qu'elle n'est pas trouvée, le client ne sait que qui l'a trouvée en premier
+export type Page = { found: boolean, name: string?, power: string?, first: string? }
+
+export type SecretsView = {
+	count: number,
+	total: number,
+	pages: { Page },
+	bonuses: { luck: number, harvest: number, bag: number, sell: number, title: string? },
 }
 
 export type Consumable = {
@@ -53,6 +81,8 @@ export type DailyReward = {
 	amount: number?,
 	name: string?,
 	icon: string?,
+	rarity: string?, -- objet exclusif
+	description: string?,
 }
 
 export type Daily = {
@@ -87,6 +117,8 @@ export type BookEntry = {
 	discovered: boolean,
 	ingredients: { Ingredient },
 	icon: string?,
+	power: string?,
+	best: number?, -- maîtrise : index de la meilleure rareté obtenue
 }
 
 export type Hint = {
@@ -117,6 +149,12 @@ export type State = {
 	consumables: { Consumable },
 	luckBoost: LuckBoost?,
 	gearLuck: number, -- bonus de chance de l'équipement (Talisman)
+	secretLuck: number, -- bonus permanent des pages retrouvées
+	heat: number, -- chance ajoutée par la chaleur de l'enclume
+	effects: { swingSpeed: number, oreSense: boolean },
+	quest: Quest?, -- nil : histoire finie
+	secrets: SecretsView,
+	settings: Settings.Settings,
 	daily: Daily,
 	bag: { used: number, size: number }, -- unités de ressources et d'intermédiaires / capacité
 	shop: { BagUpgrade: number?, MinorLuckPotion: number, HintScroll: number }, -- prix de la boutique
@@ -167,6 +205,25 @@ function ClientState.luckBoost(): (number, number)
 		return 0, 0
 	end
 	return boost.bonus, remaining
+end
+
+-- Bonus de chance hors ingrédients et potion : équipement, pages retrouvées, chaleur de l'enclume
+function ClientState.steadyLuck(): number
+	local state = ClientState.current
+	return if state then state.gearLuck + state.secretLuck + state.heat else 0
+end
+
+-- Recette suivie (bouton TRACK du livre) : devient l'objectif jusqu'à ce qu'elle soit forgée
+ClientState.tracked = nil :: string?
+
+function ClientState.track(recipeId: string?)
+	ClientState.tracked = recipeId
+	local state = ClientState.current
+	if state then
+		for _, listener in listeners do
+			task.spawn(listener, state)
+		end
+	end
 end
 
 -- Bonus de chance de l'équipement

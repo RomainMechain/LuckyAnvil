@@ -1,7 +1,7 @@
 --!strict
 -- HUD de jeu (maquette « HUD — écran de jeu ») : niveaux des métiers en haut à gauche, pièces et chance
--- en haut au centre, gros boutons RECIPES / ANVIL / BAG à gauche.
--- Le bouton de récompense quotidienne est géré par DailyRewardController ; boutique et quêtes viendront plus tard.
+-- en haut au centre, gros boutons RECIPES / BAG à gauche (la forge ne s'ouvre qu'à une enclume).
+-- À droite : objectif (ObjectiveController), cadeau quotidien, cloche de rappel et réglages (ToolsController).
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -15,9 +15,11 @@ local UIController = require(script.Parent:WaitForChild("UIController"))
 local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
 local Monetization = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Monetization"))
 
+local UiIcons = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UiIcons"))
+
 local HudController = {}
 
-type ProfessionRow = { level: TextLabel, fill: Frame }
+type ProfessionRow = { level: TextLabel, fill: Frame, icon: Frame }
 
 local rows: { [string]: ProfessionRow } = {}
 local coinsLabel: TextLabel
@@ -26,10 +28,11 @@ local luckLabel: TextLabel
 -- Barre d'équipement (en bas au centre) : un emplacement par objet équipé
 type EquipSlot = { icon: Frame, damage: TextLabel, rarity: Frame }
 local EQUIP_SLOTS = {
-	{ id = "Pickaxe", glyph = "⛏️" },
-	{ id = "Axe", glyph = "🪓" },
-	{ id = "Weapon", glyph = "⚔️" },
-	{ id = "Trinket", glyph = "📿" },
+	-- icône d'un objet du livre, en transparence tant que l'emplacement est vide
+	{ id = "Pickaxe", sample = "StonePickaxe" },
+	{ id = "Axe", sample = "CopperAxe" },
+	{ id = "Weapon", sample = "CopperSword" },
+	{ id = "Trinket", sample = "CutQuartz" },
 }
 local equipSlots: { [string]: EquipSlot } = {}
 local potionBadge: Frame
@@ -57,7 +60,7 @@ local function formatNumber(n: number): string
 	return (formatted:gsub("^,", ""))
 end
 
-local function professionRow(parent: Instance, order: number, id: string, label: string, glyph: string, color: Color3)
+local function professionRow(parent: Instance, order: number, id: string, label: string, color: Color3)
 	local row = C.new("Frame", {
 		Name = id,
 		BackgroundTransparency = 1,
@@ -65,11 +68,10 @@ local function professionRow(parent: Instance, order: number, id: string, label:
 		LayoutOrder = order,
 		Parent = parent,
 	})
-	C.label({
-		Text = glyph,
-		TextSize = 30,
-		Size = UDim2.fromOffset(44, 50),
-		TextXAlignment = Enum.TextXAlignment.Center,
+	local icon = C.new("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(50, 50),
+		Position = UDim2.fromOffset(-4, 0),
 		Parent = row,
 	})
 	C.title(label, 24, Theme.Colors.Text, {
@@ -88,7 +90,7 @@ local function professionRow(parent: Instance, order: number, id: string, label:
 		Position = UDim2.fromOffset(52, 30),
 		Parent = row,
 	})
-	rows[id] = { level = level, fill = fill }
+	rows[id] = { level = level, fill = fill, icon = icon }
 end
 
 local function pill(parent: Instance, position: UDim2, width: number): Frame
@@ -101,7 +103,7 @@ local function pill(parent: Instance, position: UDim2, width: number): Frame
 	}, { C.corner(31), C.stroke(4) })
 end
 
-local function sideButton(parent: Instance, order: number, text: string, glyph: string, color: Color3, window: string)
+local function sideButton(parent: Instance, order: number, text: string, icon: string, color: Color3, window: string)
 	local container, face = C.button({
 		color = color,
 		size = UDim2.fromOffset(104, 104),
@@ -113,16 +115,17 @@ local function sideButton(parent: Instance, order: number, text: string, glyph: 
 		parent = parent,
 	})
 	container.LayoutOrder = order
-	C.label({
-		Text = glyph,
-		TextSize = 40,
-		Size = UDim2.fromScale(1, 0.62),
-		TextXAlignment = Enum.TextXAlignment.Center,
+	local holder = C.new("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(80, 80),
+		Position = UDim2.new(0.5, 0, 0, -6),
+		AnchorPoint = Vector2.new(0.5, 0),
 		Parent = face,
 	})
+	C.icon(holder, icon, text)
 	C.title(text, 21, Theme.Colors.Text, {
 		Size = UDim2.fromScale(1, 0.34),
-		Position = UDim2.fromScale(0, 0.6),
+		Position = UDim2.fromScale(0, 0.64),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = face,
 	})
@@ -145,8 +148,8 @@ local function build()
 		C.padding(10, 18, 10, 12),
 		C.list(Enum.FillDirection.Vertical, 6),
 	})
-	professionRow(card, 1, "Miner", "MINER", "⛏️", Theme.Colors.Green)
-	professionRow(card, 2, "Blacksmith", "SMITH", "⚔️", Theme.Colors.Orange)
+	professionRow(card, 1, "Miner", "MINER", Theme.Colors.Green)
+	professionRow(card, 2, "Blacksmith", "SMITH", Theme.Colors.Orange)
 
 	-- Gamepass 2× XP, sous la carte des métiers : bouton d'achat, puis badge doré une fois possédé
 	local passContainer, passFace = C.button({
@@ -172,14 +175,13 @@ local function build()
 
 	-- Pièces et chance (en haut au centre)
 	local coins = pill(hud, UDim2.new(0.5, -115, 0, 12), 220)
-	C.new("Frame", {
-		Name = "Coin",
-		BackgroundColor3 = Theme.Colors.Gold,
-		Size = UDim2.fromOffset(38, 38),
-		Position = UDim2.new(0, 14, 0.5, 0),
-		AnchorPoint = Vector2.new(0, 0.5),
+	local coin = C.new("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(62, 62),
+		Position = UDim2.fromOffset(4, 0),
 		Parent = coins,
-	}, { C.corner(999), C.stroke(4, Theme.darken(Theme.Colors.Gold, 0.4)) })
+	})
+	C.icon(coin, UiIcons.Coin, "Coins")
 	coinsLabel = C.title("0", 34, Theme.Colors.Text, {
 		Size = UDim2.new(1, -70, 1, 0),
 		Position = UDim2.fromOffset(62, 0),
@@ -187,14 +189,13 @@ local function build()
 	})
 
 	local luck = pill(hud, UDim2.new(0.5, 150, 0, 12), 270)
-	C.label({
-		Text = "🍀",
-		TextSize = 32,
-		Size = UDim2.fromOffset(50, 62),
-		Position = UDim2.fromOffset(12, 0),
-		TextXAlignment = Enum.TextXAlignment.Center,
+	local clover = C.new("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(62, 62),
+		Position = UDim2.fromOffset(4, 0),
 		Parent = luck,
 	})
+	C.icon(clover, UiIcons.Clover, "Luck")
 	luckLabel = C.title("LUCK ×1.00", 30, Theme.Colors.Green, {
 		Size = UDim2.new(1, -124, 1, 0),
 		Position = UDim2.fromOffset(62, 0),
@@ -227,23 +228,30 @@ local function build()
 		Parent = hud,
 	}, { C.corner(19), C.stroke(3, Theme.Colors.Green) })
 	potionLabel = C.title("", 20, Theme.Colors.Green, {
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.new(1, -34, 1, 0),
+		Position = UDim2.fromOffset(34, 0),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = potionBadge,
 	})
+	local flask = C.new("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(44, 44),
+		Position = UDim2.fromOffset(0, -3),
+		Parent = potionBadge,
+	})
+	C.icon(flask, UiIcons.Potion, "Potion")
 
 	-- Boutons latéraux
 	local column = C.new("Frame", {
 		Name = "SideButtons",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(110, 360),
+		Size = UDim2.fromOffset(110, 222),
 		Position = UDim2.new(0, 16, 0.5, 40),
 		AnchorPoint = Vector2.new(0, 0.5),
 		Parent = hud,
 	}, { C.list(Enum.FillDirection.Vertical, 14) })
-	sideButton(column, 1, "RECIPES", "📖", Theme.Colors.Purple, "Recipes")
-	sideButton(column, 2, "ANVIL", "🔨", Theme.Colors.Orange, "Anvil")
-	sideButton(column, 3, "BAG", "🎒", Theme.Colors.Blue, "Bag")
+	sideButton(column, 1, "RECIPES", UiIcons.Book, Theme.Colors.Purple, "Recipes")
+	sideButton(column, 2, "BAG", UiIcons.Bag, Theme.Colors.Blue, "Bag")
 
 	-- Équipement (en bas au centre) : icône, dégâts, rareté ; un tap ouvre le sac
 	local bar = C.new("Frame", {
@@ -291,6 +299,15 @@ local function build()
 	end
 end
 
+local function sampleIcon(state: ClientState.State, id: string): string?
+	for _, entry in state.book.entries do
+		if entry.id == id then
+			return entry.icon
+		end
+	end
+	return nil
+end
+
 local function refreshEquipment(state: ClientState.State)
 	for _, def in EQUIP_SLOTS do
 		local slot = equipSlots[def.id]
@@ -307,35 +324,39 @@ local function refreshEquipment(state: ClientState.State)
 		if item then
 			C.icon(slot.icon, item.icon, item.name, item.category)
 			slot.damage.Text = if def.id == "Trinket"
-				then string.format("🍀+%.2f", state.gearLuck)
-				elseif item.damage == math.floor(item.damage) then `⚡{item.damage}`
-				else string.format("⚡%.1f", item.damage)
+				then (if state.gearLuck > 0 then string.format("+%.2f", state.gearLuck) else "")
+				elseif item.damage == math.floor(item.damage) then tostring(item.damage)
+				else string.format("%.1f", item.damage)
 			slot.rarity.BackgroundColor3 = Theme.rarityColor(item.rarity)
 			slot.rarity.Visible = true
 		else
-			C.label({
-				Text = def.glyph,
-				TextSize = 34,
-				TextTransparency = 0.55,
-				Size = UDim2.fromScale(1, 1),
-				TextXAlignment = Enum.TextXAlignment.Center,
-				Parent = slot.icon,
-			})
-			slot.damage.Text = if def.id == "Pickaxe" then "⚡1" else ""
+			local image = sampleIcon(state, def.sample)
+			if image then
+				C.new("ImageLabel", {
+					BackgroundTransparency = 1,
+					Image = image,
+					ImageColor3 = Color3.new(0, 0, 0),
+					ImageTransparency = 0.55,
+					ScaleType = Enum.ScaleType.Fit,
+					Size = UDim2.fromScale(1, 1),
+					Parent = slot.icon,
+				})
+			end
+			slot.damage.Text = if def.id == "Pickaxe" then "1" else ""
 			slot.rarity.Visible = false
 		end
 	end
 end
 
--- Chance de base du joueur (niveau de Forgeron + potion active), sans les bonus des ingrédients.
+-- Chance de base du joueur (niveau de Forgeron, potion, équipement, pages, chaleur), sans les bonus des ingrédients.
 -- Rappelée chaque seconde pour le décompte de la potion.
 local function refreshLuck()
 	local potionBonus, remaining = ClientState.luckBoost()
-	local luck = RarityRoll.luck(ClientState.level("Blacksmith"), potionBonus + ClientState.gearLuck())
+	local luck = RarityRoll.luck(ClientState.level("Blacksmith"), potionBonus + ClientState.steadyLuck())
 	luckLabel.Text = string.format("LUCK ×%.2f", luck)
 	potionBadge.Visible = remaining > 0
 	if remaining > 0 then
-		potionLabel.Text = string.format("🧪 +%.2f · %s", potionBonus, ClientState.formatDuration(remaining))
+		potionLabel.Text = string.format("+%.2f · %s", potionBonus, ClientState.formatDuration(remaining))
 	end
 end
 
@@ -343,6 +364,9 @@ local function refresh(state: ClientState.State)
 	for id, row in rows do
 		local profession = state.professions[id]
 		if profession then
+			if not row.icon:FindFirstChild("Icon") then
+				C.icon(row.icon, if id == "Miner" then sampleIcon(state, "IronPickaxe") else UiIcons.Anvil, id)
+			end
 			row.level.Text = `LV {profession.level}`
 			C.setProgress(row.fill, profession.xp / math.max(profession.xpToNext, 1))
 		end

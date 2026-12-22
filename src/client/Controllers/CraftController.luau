@@ -1,52 +1,78 @@
 --!strict
--- Fenêtre de l'établi (maquette « Établi ») :
---   gauche : le sac (ressources et intermédiaires), on touche une case pour l'ajouter ;
---   centre : 3 emplacements (toucher un emplacement retire une unité), le résultat attendu et FORGE! ;
---   droite : les chances de chaque rareté avec la chance actuelle (niveau + ingrédients Purs / Anciens).
+-- Fenêtre de la forge, ouverte seulement depuis une enclume (prompt « Use Anvil »). Deux onglets :
+--   FORGE      : on choisit une recette connue, les ingrédients se posent tout seuls, on frappe.
+--   EXPERIMENT : trois emplacements libres pour deviner les recettes cachées, avec les énigmes déjà entendues.
+-- À droite, toujours : les chances de chaque rareté et le détail de la chance.
 --
--- Le client ne connaît que les recettes de son livre (connues + cachées découvertes) : une combinaison
--- inconnue affiche « ? ». Le serveur décide de tout au moment de forger.
+-- Le client ne connaît que les recettes de son livre ; le serveur décide de tout au moment de forger.
 
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
+local Config = ReplicatedStorage:WaitForChild("Config")
+local Economy = require(Config:WaitForChild("Economy"))
+local Rarities = require(Config:WaitForChild("Rarities"))
+local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
 local C = require(UI:WaitForChild("Components"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
-local UIController = require(script.Parent:WaitForChild("UIController"))
+local ForgeScene = require(script.Parent.Parent:WaitForChild("ForgeScene"))
 local DropController = require(script.Parent:WaitForChild("DropController"))
-local Rarities = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Rarities"))
-local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
+local SoundController = require(script.Parent:WaitForChild("SoundController"))
+local UIController = require(script.Parent:WaitForChild("UIController"))
 
+local WINDOW = "Anvil"
 local MAX_SLOTS = 3
+local BENCH_DISTANCE = 13
 local VARIANT_ORDER: { [string]: number } = { Normal = 1, Pure = 2, Ancient = 3 }
-local CATEGORY_ORDER: { [string]: number } = { Resource = 1, Intermediate = 2 }
 
+type Tab = "Forge" | "Experiment"
 type Slot = { id: string, qty: number }
+type Payload = { [string]: number }
+type Status = "Ready" | "Missing" | "Locked"
 
 local CraftController = {}
 
+local tab: Tab = "Forge"
+local selectedId: string? = nil
+local batch = 1
+local useSpecial = false -- poser les ressources Pures / Anciennes en premier
 local slots: { Slot } = {}
 local closeHint = false
 local forging = false
-local lastTapped: ClientState.Stack? = nil
+local lastQuest: string? = nil -- quête affichée : quand elle change, on présente sa recette
 
 -- Éléments de la fenêtre
-local bagGrid: ScrollingFrame
-local bagInfo: TextLabel
-local slotFrames: { Frame } = {}
-local hintLabel: TextLabel
-local resultBox: Frame
-local resultName: TextLabel
-local forgeButton: Frame
-local forgeFace: TextButton
-local footerLabel: TextLabel
+local tabButtons: { [Tab]: Frame } = {}
+local leftTitle: TextLabel
+local leftList: ScrollingFrame
+local leftLayout: UIListLayout
+local leftGrid: UIGridLayout
+local center: Frame
+local oddsTitle: TextLabel
+local oddsBox: Frame
 local oddsRows: { { percent: TextLabel, fill: Frame } } = {}
 local breakdownLabel: TextLabel
 local totalLabel: TextLabel
+local riddleBox: ScrollingFrame
+local scrollButton: Frame
+local scrollFace: TextButton
 
-local function variantColor(variant: string): Color3?
+local refresh: () -> ()
+
+local function clear(parent: Instance)
+	for _, child in parent:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+local function variantColor(variant: string?): Color3?
 	if variant == "Pure" then
 		return Theme.Colors.Pure
 	elseif variant == "Ancient" then
@@ -54,6 +80,368 @@ local function variantColor(variant: string): Color3?
 	end
 	return nil
 end
+
+-- ===== Recettes =====
+
+local function entryOf(state: ClientState.State, id: string?): ClientState.BookEntry?
+	for _, entry in state.book.entries do
+		if entry.id == id then
+			return entry
+		end
+	end
+	return nil
+end
+
+-- Piles possédées d'un type de base ; les Pures et Anciennes d'abord si le joueur le demande
+local function stacksOf(state: ClientState.State, baseId: string): { ClientState.Stack }
+	local list = {}
+	for _, stack in state.stacks do
+		if stack.baseId == baseId then
+			table.insert(list, stack)
+		end
+	end
+	table.sort(list, function(a, b)
+		local ra, rb = VARIANT_ORDER[a.variant] or 0, VARIANT_ORDER[b.variant] or 0
+		return if useSpecial then ra > rb else ra < rb
+	end)
+	return list
+end
+
+local function owned(state: ClientState.State, baseId: string): number
+	local total = 0
+	for _, stack in stacksOf(state, baseId) do
+		total += stack.qty
+	end
+	return total
+end
+
+-- Ce qui sera posé pour UN exemplaire (nil s'il manque quelque chose), et combien on peut en forger ainsi
+local function allocate(state: ClientState.State, entry: ClientState.BookEntry): (Payload?, number)
+	local payload: Payload = {}
+	local most = Economy.Craft.MaxBatch
+	for _, ingredient in entry.ingredients do
+		local needed = ingredient.qty
+		for _, stack in stacksOf(state, ingredient.id) do
+			local take = math.min(needed, stack.qty)
+			if take > 0 then
+				payload[stack.id] = take
+				needed -= take
+				most = math.min(most, stack.qty // take)
+			end
+		end
+		if needed > 0 then
+			return nil, 0
+		end
+	end
+	return payload, if entry.category == "Intermediate" then math.max(1, most) else 1
+end
+
+local function statusOf(state: ClientState.State, entry: ClientState.BookEntry): Status
+	if ClientState.level("Blacksmith") < entry.minLevel then
+		return "Locked"
+	end
+	return if allocate(state, entry) then "Ready" else "Missing"
+end
+
+local STATUS_ORDER: { [Status]: number } = { Ready = 1, Missing = 2, Locked = 3 }
+
+-- ===== Chances =====
+
+local function luckOf(payload: Payload): number
+	local bonus = 0
+	for id, qty in payload do
+		local stack = ClientState.stack(id)
+		if stack then
+			bonus += qty * stack.luckPerUnit
+		end
+	end
+	return bonus
+end
+
+local function refreshOdds(state: ClientState.State, ingredientBonus: number, noRarity: boolean)
+	local level = ClientState.level("Blacksmith")
+	local potionBonus, potionRemaining = ClientState.luckBoost()
+	local bonus = ingredientBonus + potionBonus + ClientState.steadyLuck()
+	local probabilities = RarityRoll.probabilities(level, bonus)
+	for i, row in oddsRows do
+		local p = probabilities[i]
+		row.percent.Text = if noRarity
+			then "-"
+			elseif p < 0.01 then string.format("%.2f%%", p * 100)
+			else string.format("%.1f%%", p * 100)
+		C.setProgress(row.fill, if noRarity then 0 else p)
+	end
+	local lines: { string } = {}
+	local function line(name: string, value: number)
+		if value > 0.0001 then
+			table.insert(lines, string.format('%s<font color="#ffffff">  +%.2f</font>', name, value))
+		end
+	end
+	line(`Smith level {level}`, RarityRoll.luck(level, 0) - 1)
+	line("Ingredients", ingredientBonus)
+	line("Lost pages", state.secretLuck)
+	line("🔥 Anvil heat", state.heat)
+	line("Talisman", state.gearLuck)
+	line(`Potion ({ClientState.formatDuration(potionRemaining)})`, potionBonus)
+	breakdownLabel.Text = if noRarity then "Materials have no rarity" else table.concat(lines, "\n")
+	local luck = RarityRoll.luck(level, bonus)
+	totalLabel.Text = string.format("TOTAL LUCK ×%.2f%s", luck, if luck >= Rarities.Luck.Max then " (MAX)" else "")
+	totalLabel.Visible = not noRarity
+end
+
+-- ===== Onglet FORGE =====
+
+local forge: (payload: Payload, count: number) -> ()
+
+local function recipeRow(state: ClientState.State, entry: ClientState.BookEntry, order: number)
+	local status = statusOf(state, entry)
+	local selected = selectedId == entry.id
+	local row: TextButton = C.new("TextButton", {
+		Name = entry.id,
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = if selected then Theme.Colors.Tile else Theme.Colors.TileEmpty,
+		BackgroundTransparency = if status == "Locked" and not selected then 0.5 else 0,
+		Size = UDim2.new(1, -8, 0, 66),
+		LayoutOrder = order,
+		Parent = leftList,
+	}, {
+		C.corner(16),
+		C.stroke(if selected then 4 else 2, if selected then Theme.Colors.Yellow else Theme.Colors.Outline),
+	})
+	local icon = C.new("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(62, 62),
+		Position = UDim2.fromOffset(4, 2),
+		Parent = row,
+	})
+	C.icon(icon, entry.icon, entry.name, entry.category)
+	C.title(entry.name, 20, if entry.hidden then Theme.Colors.Pink else Theme.Colors.Text, {
+		Size = UDim2.new(1, -166, 1, 0),
+		Position = UDim2.fromOffset(70, 0),
+		TextWrapped = true,
+		Parent = row,
+	})
+	local text, color = "READY", Theme.Colors.Green
+	if status == "Locked" then
+		text, color = `LV {entry.minLevel}`, Theme.Colors.TileLocked
+	elseif status == "Missing" then
+		local have, total = 0, 0
+		for _, ingredient in entry.ingredients do
+			total += ingredient.qty
+			have += math.min(ingredient.qty, owned(state, ingredient.id))
+		end
+		text, color = `{have}/{total}`, Theme.Colors.Tile
+	end
+	local chip = C.chip(text, color, 16, row)
+	chip.AnchorPoint = Vector2.new(1, 0.5)
+	chip.Position = UDim2.new(1, -10, 0.5, 0)
+	row.Activated:Connect(function()
+		selectedId = entry.id
+		batch = 1
+		SoundController.play("Collect")
+		refresh()
+	end)
+end
+
+local function refreshRecipeList(state: ClientState.State)
+	local entries = table.clone(state.book.entries)
+	local positions: { [string]: number } = {}
+	for i, entry in entries do
+		positions[entry.id] = i
+	end
+	local ranks: { [string]: number } = {}
+	for _, entry in entries do
+		ranks[entry.id] = STATUS_ORDER[statusOf(state, entry)]
+	end
+	table.sort(entries, function(a, b)
+		if ranks[a.id] ~= ranks[b.id] then
+			return ranks[a.id] < ranks[b.id]
+		end
+		return positions[a.id] < positions[b.id]
+	end)
+	for i, entry in entries do
+		recipeRow(state, entry, i)
+	end
+end
+
+local function ingredientRow(state: ClientState.State, parent: Instance, order: number, need: ClientState.Ingredient)
+	local have = owned(state, need.id)
+	local wanted = need.qty * batch
+	local enough = have >= wanted
+	local sub = entryOf(state, need.id)
+	local row: TextButton = C.new("TextButton", {
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = Theme.Colors.Tile,
+		BackgroundTransparency = 0.25,
+		Size = UDim2.new(1, 0, 0, 50),
+		LayoutOrder = order,
+		Parent = parent,
+	}, { C.corner(14), C.stroke(2, if enough then Theme.Colors.Green else Theme.Colors.Outline) })
+	local icon = C.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(50, 50), Parent = row })
+	C.icon(icon, need.icon, need.name, need.id)
+	C.title(need.name, 20, Theme.Colors.Text, {
+		Size = UDim2.new(1, -230, 1, 0),
+		Position = UDim2.fromOffset(56, 0),
+		Parent = row,
+	})
+	C.title(`{have}/{wanted}`, 22, if enough then Theme.Colors.Green else Theme.Colors.Red, {
+		Size = UDim2.fromOffset(80, 50),
+		Position = UDim2.new(1, -92, 0, 0),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = row,
+	})
+	-- il manque un intermédiaire : un tap ouvre sa recette
+	if sub and not enough then
+		local chip = C.chip("MAKE IT ›", Theme.Colors.Orange, 15, row)
+		chip.AnchorPoint = Vector2.new(1, 0.5)
+		chip.Position = UDim2.new(1, -98, 0.5, 0)
+		row.Activated:Connect(function()
+			selectedId = sub.id
+			batch = 1
+			refresh()
+		end)
+	end
+end
+
+local function refreshForge(state: ClientState.State): (number, boolean)
+	refreshRecipeList(state)
+	local entry = entryOf(state, selectedId)
+	if not entry then
+		return 0, false
+	end
+	local payload, most = allocate(state, entry)
+	batch = math.clamp(batch, 1, math.max(1, most))
+	local status = statusOf(state, entry)
+	local isMaterial = entry.category == "Intermediate"
+
+	-- L'objet, sur son halo
+	local halo = C.new("Frame", {
+		Name = "Result",
+		BackgroundColor3 = Theme.darken(if entry.hidden then Theme.Colors.Pink else Theme.Colors.Orange, 0.6),
+		Size = UDim2.fromOffset(136, 136),
+		Position = UDim2.new(0.5, 0, 0, 16),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Parent = center,
+	}, { C.corner(28), C.stroke(5, if entry.hidden then Theme.Colors.Pink else Theme.Colors.Orange) })
+	C.icon(halo, entry.icon, entry.name, entry.category)
+	C.title(string.upper(entry.name), 30, if entry.hidden then Theme.Colors.Pink else Theme.Colors.Text, {
+		Size = UDim2.new(1, -20, 0, 34),
+		Position = UDim2.fromOffset(10, 160),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = center,
+	})
+	C.label({
+		Text = entry.power or entry.description,
+		TextSize = 17,
+		TextColor3 = if entry.power then Theme.Colors.Yellow else Theme.Colors.TextDim,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.new(1, -40, 0, 38),
+		Position = UDim2.fromOffset(20, 194),
+		Parent = center,
+	})
+	local list = C.new("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -32, 0, 170),
+		Position = UDim2.fromOffset(16, 238),
+		Parent = center,
+	}, { C.list(Enum.FillDirection.Vertical, 7) })
+	local hasSpecial = false
+	for i, ingredient in entry.ingredients do
+		ingredientRow(state, list, i, ingredient)
+		for _, stack in stacksOf(state, ingredient.id) do
+			hasSpecial = hasSpecial or stack.variant ~= "Normal"
+		end
+	end
+
+	-- Réglages au-dessus du bouton : quantité (intermédiaires), ressources spéciales
+	local options = C.new("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -32, 0, 44),
+		Position = UDim2.new(0, 16, 1, -132),
+		Parent = center,
+	}, {
+		C.list(Enum.FillDirection.Horizontal, 8, {
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		}),
+	})
+	local function small(text: string, width: number, order: number, color: Color3, onClick: () -> ())
+		local button = C.button({
+			text = text,
+			color = color,
+			size = UDim2.fromOffset(width, 44),
+			textSize = 20,
+			radius = 12,
+			depth = 4,
+			onClick = onClick,
+			parent = options,
+		})
+		button.LayoutOrder = order
+	end
+	if isMaterial and most > 1 then
+		small("-", 44, 1, Theme.Colors.Tile, function()
+			batch = math.max(1, batch - 1)
+			refresh()
+		end)
+		C.title(`×{batch}`, 26, Theme.Colors.Yellow, {
+			Size = UDim2.fromOffset(56, 44),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			LayoutOrder = 2,
+			Parent = options,
+		})
+		small("+", 44, 3, Theme.Colors.Tile, function()
+			batch = math.min(most, batch + 1)
+			refresh()
+		end)
+		small("MAX", 70, 4, Theme.Colors.Blue, function()
+			batch = most
+			refresh()
+		end)
+	end
+	if hasSpecial then
+		small(
+			if useSpecial then "PURE FIRST ✓" else "PURE FIRST",
+			150,
+			5,
+			if useSpecial then Theme.Colors.Green else Theme.Colors.Tile,
+			function()
+				useSpecial = not useSpecial
+				batch = 1
+				refresh()
+			end
+		)
+	end
+
+	local text = if forging
+		then "..."
+		elseif status == "Locked" then `SMITH LEVEL {entry.minLevel}`
+		elseif status == "Missing" then "MISSING ITEMS"
+		else "FORGE!"
+	C.button({
+		text = text,
+		color = if status == "Ready" and not forging then Theme.Colors.Green else Theme.Colors.Tile,
+		size = UDim2.new(1, -48, 0, 74),
+		position = UDim2.new(0, 24, 1, -84),
+		textSize = if status == "Ready" then 44 else 28,
+		depth = 8,
+		onClick = function()
+			if status == "Ready" and payload then
+				forge(payload, batch)
+			elseif status == "Locked" then
+				UIController.toast(`Forge other things to reach Smith level {entry.minLevel}`, Theme.Colors.Orange)
+			else
+				UIController.toast("Gather what is missing, then come back!", Theme.Colors.Orange)
+			end
+		end,
+		parent = center,
+	})
+	return if payload then luckOf(payload) else 0, isMaterial
+end
+
+-- ===== Onglet EXPERIMENT =====
 
 local function placed(id: string): number
 	for _, slot in slots do
@@ -64,269 +452,7 @@ local function placed(id: string): number
 	return 0
 end
 
--- Ingrédients posés, ramenés à leur type de base (« Copper_Pure » compte comme « Copper »)
-local function baseIngredients(): { [string]: number }
-	local base: { [string]: number } = {}
-	for _, slot in slots do
-		local stack = ClientState.stack(slot.id)
-		local baseId = if stack then stack.baseId else slot.id
-		base[baseId] = (base[baseId] or 0) + slot.qty
-	end
-	return base
-end
-
--- Recette du livre qui correspond exactement aux ingrédients posés (types et quantités)
-local function matchRecipe(): ClientState.BookEntry?
-	local state = ClientState.current
-	if not state or #slots == 0 then
-		return nil
-	end
-	local base = baseIngredients()
-	local count = 0
-	for _ in base do
-		count += 1
-	end
-	for _, entry in state.book.entries do
-		if #entry.ingredients == count then
-			local ok = true
-			for _, ingredient in entry.ingredients do
-				if base[ingredient.id] ~= ingredient.qty then
-					ok = false
-					break
-				end
-			end
-			if ok then
-				return entry
-			end
-		end
-	end
-	return nil
-end
-
-local function luckBonus(): number
-	local bonus = 0
-	for _, slot in slots do
-		local stack = ClientState.stack(slot.id)
-		if stack then
-			bonus += slot.qty * stack.luckPerUnit
-		end
-	end
-	return bonus
-end
-
--- ===== Rafraîchissement =====
-
-local refresh: () -> ()
-
-local function addToSlots(stack: ClientState.Stack)
-	lastTapped = stack
-	if stack.qty - placed(stack.id) <= 0 then
-		return
-	end
-	for _, slot in slots do
-		if slot.id == stack.id then
-			slot.qty += 1
-			closeHint = false
-			refresh()
-			return
-		end
-	end
-	if #slots >= MAX_SLOTS then
-		UIController.toast("Only 3 ingredients fit on the anvil!", Theme.Colors.Orange)
-		return
-	end
-	table.insert(slots, { id = stack.id, qty = 1 })
-	closeHint = false
-	refresh()
-end
-
-local function removeFromSlot(index: number)
-	local slot = slots[index]
-	if not slot then
-		return
-	end
-	slot.qty -= 1
-	if slot.qty <= 0 then
-		table.remove(slots, index)
-	end
-	closeHint = false
-	refresh()
-end
-
-local function refreshBag(state: ClientState.State)
-	for _, child in bagGrid:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
-	end
-	local stacks = table.clone(state.stacks)
-	table.sort(stacks, function(a, b)
-		local ca, cb = CATEGORY_ORDER[a.category] or 9, CATEGORY_ORDER[b.category] or 9
-		if ca ~= cb then
-			return ca < cb
-		end
-		if a.baseId ~= b.baseId then
-			return a.name < b.name
-		end
-		return (VARIANT_ORDER[a.variant] or 0) < (VARIANT_ORDER[b.variant] or 0)
-	end)
-	for i, stack in stacks do
-		local remaining = stack.qty - placed(stack.id)
-		local tile = C.tile({
-			size = UDim2.fromOffset(72, 72),
-			icon = stack.icon,
-			name = stack.name,
-			colorKey = if stack.category == "Resource" then stack.baseId else "Intermediate",
-			count = tostring(remaining),
-			borderColor = if placed(stack.id) > 0 then Theme.Colors.Teal else variantColor(stack.variant),
-			layoutOrder = i,
-			onClick = function()
-				addToSlots(stack)
-			end,
-			parent = bagGrid,
-		})
-		if remaining <= 0 then
-			tile.BackgroundTransparency = 0.5
-		end
-	end
-	-- Cases vides pour compléter la grille (comme la maquette)
-	for i = #stacks + 1, math.max(12, #stacks + (4 - #stacks % 4) % 4) do
-		C.tile({ size = UDim2.fromOffset(72, 72), name = "Empty", empty = true, layoutOrder = i, parent = bagGrid })
-	end
-
-	if lastTapped then
-		local bonus = if lastTapped.luckPerUnit > 0
-			then string.format(" · +%.2f luck each", lastTapped.luckPerUnit)
-			else ""
-		bagInfo.Text = `{lastTapped.name}{bonus}`
-	else
-		bagInfo.Text = "Tap an item to put it on the anvil"
-	end
-end
-
-local function refreshSlots()
-	for i, frame in slotFrames do
-		for _, child in frame:GetChildren() do
-			if child:IsA("GuiObject") then
-				child:Destroy()
-			end
-		end
-		local slot = slots[i]
-		local stroke = frame:FindFirstChildOfClass("UIStroke")
-		local glow = slot ~= nil and closeHint
-		if stroke then
-			stroke.Color = if glow then Theme.Colors.Teal elseif slot then Theme.Colors.Outline else Theme.Colors.Outline
-			stroke.Thickness = if glow then 6 else 4
-		end
-		frame.BackgroundColor3 = if slot then Theme.Colors.Tile else Theme.Colors.TileEmpty
-		if slot then
-			local stack = ClientState.stack(slot.id)
-			local tile = C.tile({
-				size = UDim2.fromScale(1, 1),
-				icon = stack and stack.icon,
-				name = if stack then stack.name else slot.id,
-				colorKey = if stack and stack.category == "Resource" then stack.baseId else "Intermediate",
-				count = `×{slot.qty}`,
-				borderColor = stack and variantColor(stack.variant),
-				onClick = function()
-					removeFromSlot(i)
-				end,
-				parent = frame,
-			})
-			tile.BackgroundTransparency = 1
-			local tileStroke = tile:FindFirstChildOfClass("UIStroke")
-			if tileStroke and not (stack and variantColor(stack.variant)) then
-				tileStroke.Enabled = false
-			end
-		end
-	end
-	if closeHint then
-		hintLabel.Text = "The anvil glows... you are close to a secret recipe!"
-		hintLabel.TextColor3 = Theme.Colors.Teal
-	elseif #slots == 0 then
-		hintLabel.Text = "Tap items in your bag to add them"
-		hintLabel.TextColor3 = Theme.Colors.TextDim
-	else
-		hintLabel.Text = "Tap a slot to take one back"
-		hintLabel.TextColor3 = Theme.Colors.TextDim
-	end
-end
-
-local function refreshResult(entry: ClientState.BookEntry?)
-	for _, child in resultBox:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
-	end
-	local smithLevel = ClientState.level("Blacksmith")
-	if entry then
-		local holder = C.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = resultBox })
-		C.icon(holder, entry.icon, entry.name, entry.category)
-		resultName.Text = entry.name
-		resultName.TextColor3 = if entry.hidden then Theme.Colors.Pink else Theme.Colors.Text
-		if smithLevel < entry.minLevel then
-			footerLabel.Text = `<font color="#ff4d5e">Requires Smith level {entry.minLevel}</font>`
-		elseif entry.category == "Intermediate" then
-			footerLabel.Text = `Smith level {smithLevel} · materials have no rarity`
-		else
-			footerLabel.Text = `Smith level {smithLevel} · known recipe`
-		end
-	else
-		C.title("?", 96, Theme.Colors.Pink, {
-			Size = UDim2.fromScale(1, 1),
-			TextXAlignment = Enum.TextXAlignment.Center,
-			Parent = resultBox,
-		})
-		resultName.Text = if #slots > 0 then "Unknown combination" else ""
-		resultName.TextColor3 = Theme.Colors.TextDim
-		footerLabel.Text = `Smith level {smithLevel} · unknown recipe: you keep half if it fails`
-	end
-	local canForge = #slots > 0 and not forging
-	C.setButtonColor(forgeButton, if canForge then Theme.Colors.Green else Theme.Colors.Tile)
-	forgeFace.Text = if forging then "..." else "FORGE!"
-end
-
-local function refreshOdds(entry: ClientState.BookEntry?)
-	local level = ClientState.level("Blacksmith")
-	local ingredientBonus = luckBonus()
-	local potionBonus, potionRemaining = ClientState.luckBoost()
-	local gearBonus = ClientState.gearLuck()
-	local bonus = ingredientBonus + potionBonus + gearBonus
-	local probabilities = RarityRoll.probabilities(level, bonus)
-	local noRarity = entry ~= nil and entry.category == "Intermediate"
-	for i, row in oddsRows do
-		local p = probabilities[i]
-		row.percent.Text = if p < 0.01 then string.format("%.2f%%", p * 100) else string.format("%.1f%%", p * 100)
-		C.setProgress(row.fill, if noRarity then 0 else p)
-	end
-	local levelBonus = RarityRoll.luck(level, 0) - 1
-	local lines = { string.format('Smith level %d<font color="#ffffff">  +%.2f</font>', level, levelBonus) }
-	if ingredientBonus > 0 then
-		table.insert(lines, string.format('Pure / Ancient<font color="#ffffff">  +%.2f</font>', ingredientBonus))
-	end
-	if gearBonus > 0 then
-		table.insert(lines, string.format('Talisman<font color="#ffffff">  +%.2f</font>', gearBonus))
-	end
-	if potionBonus > 0 then
-		table.insert(
-			lines,
-			string.format(
-				'Potion (%s)<font color="#ffffff">  +%.2f</font>',
-				ClientState.formatDuration(potionRemaining),
-				potionBonus
-			)
-		)
-	end
-	if noRarity then
-		table.insert(lines, "Materials have no rarity")
-	end
-	breakdownLabel.Text = table.concat(lines, "\n")
-	local luck = RarityRoll.luck(level, bonus)
-	local capped = luck >= Rarities.Luck.Max
-	totalLabel.Text = string.format("TOTAL LUCK ×%.2f%s", luck, if capped then " (MAX)" else "")
-end
-
--- Retire des emplacements ce que le joueur ne possède plus (après un craft ou une mise à jour)
+-- Retire des emplacements ce que le joueur ne possède plus
 local function clampSlots()
 	for i = #slots, 1, -1 do
 		local stack = ClientState.stack(slots[i].id)
@@ -339,34 +465,324 @@ local function clampSlots()
 	end
 end
 
-refresh = function()
-	local state = ClientState.current
-	if not state or not bagGrid then
+local function addToSlots(stack: ClientState.Stack, amount: number)
+	local free = stack.qty - placed(stack.id)
+	if free <= 0 then
 		return
 	end
+	closeHint = false
+	for _, slot in slots do
+		if slot.id == stack.id then
+			slot.qty += math.min(amount, free)
+			refresh()
+			return
+		end
+	end
+	if #slots >= MAX_SLOTS then
+		UIController.toast("Only 3 ingredients fit on the anvil!", Theme.Colors.Orange)
+		return
+	end
+	table.insert(slots, { id = stack.id, qty = 1 })
+	refresh()
+end
+
+-- La combinaison posée est-elle une recette du livre ?
+local function matchRecipe(state: ClientState.State): ClientState.BookEntry?
+	local base: { [string]: number } = {}
+	local count = 0
+	for _, slot in slots do
+		local stack = ClientState.stack(slot.id)
+		local id = if stack then stack.baseId else slot.id
+		if not base[id] then
+			count += 1
+		end
+		base[id] = (base[id] or 0) + slot.qty
+	end
+	for _, entry in state.book.entries do
+		if #entry.ingredients == count then
+			local ok = true
+			for _, ingredient in entry.ingredients do
+				ok = ok and base[ingredient.id] == ingredient.qty
+			end
+			if ok then
+				return entry
+			end
+		end
+	end
+	return nil
+end
+
+local function refreshExperiment(state: ClientState.State): (number, boolean)
 	clampSlots()
-	local entry = matchRecipe()
-	refreshBag(state)
-	refreshSlots()
-	refreshResult(entry)
-	refreshOdds(entry)
+	local stacks = table.clone(state.stacks)
+	table.sort(stacks, function(a, b)
+		if a.category ~= b.category then
+			return a.category == "Resource"
+		end
+		if a.baseId ~= b.baseId then
+			return a.baseId < b.baseId
+		end
+		return (VARIANT_ORDER[a.variant] or 0) < (VARIANT_ORDER[b.variant] or 0)
+	end)
+	for i, stack in stacks do
+		local remaining = stack.qty - placed(stack.id)
+		local tile = C.tile({
+			size = UDim2.fromOffset(74, 74),
+			icon = stack.icon,
+			name = stack.name,
+			colorKey = if stack.category == "Resource" then stack.baseId else "Intermediate",
+			count = tostring(remaining),
+			borderColor = if placed(stack.id) > 0 then Theme.Colors.Yellow else variantColor(stack.variant),
+			layoutOrder = i,
+			onClick = function()
+				addToSlots(stack, 1)
+			end,
+			parent = leftList,
+		})
+		if remaining <= 0 then
+			tile.BackgroundTransparency = 0.6
+		end
+	end
+	if #stacks == 0 then
+		C.label({
+			Text = "Your bag is empty",
+			TextSize = 18,
+			TextColor3 = Theme.Colors.TextDim,
+			Size = UDim2.new(1, 0, 0, 40),
+			Parent = leftList,
+		})
+	end
+
+	C.title("GUESS A SECRET RECIPE", 28, Theme.Colors.Pink, {
+		Size = UDim2.new(1, 0, 0, 36),
+		Position = UDim2.fromOffset(0, 16),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = center,
+	})
+	C.label({
+		Text = "Up to 3 items. The type AND the amount both matter.",
+		TextSize = 17,
+		TextColor3 = Theme.Colors.TextDim,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.new(1, 0, 0, 24),
+		Position = UDim2.fromOffset(0, 52),
+		Parent = center,
+	})
+	local row = C.new("Frame", {
+		Name = "Slots",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 176),
+		Position = UDim2.fromOffset(0, 88),
+		Parent = center,
+	}, { C.list(Enum.FillDirection.Horizontal, 16, { HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+	for i = 1, MAX_SLOTS do
+		local slot = slots[i]
+		local column = C.new("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(116, 176),
+			LayoutOrder = i,
+			Parent = row,
+		})
+		local stack = if slot then ClientState.stack(slot.id) else nil
+		if slot and stack then
+			C.tile({
+				size = UDim2.fromOffset(116, 116),
+				icon = stack.icon,
+				name = stack.name,
+				colorKey = if stack.category == "Resource" then stack.baseId else "Intermediate",
+				count = `×{slot.qty}`,
+				borderColor = if closeHint
+					then Theme.Colors.Teal
+					else (variantColor(stack.variant) or Theme.Colors.Pink),
+				onClick = function()
+					table.remove(slots, i)
+					closeHint = false
+					refresh()
+				end,
+				parent = column,
+			})
+			for k, change in { -1, 1 } do
+				C.button({
+					text = if change < 0 then "-" else "+",
+					color = Theme.Colors.Tile,
+					size = UDim2.fromOffset(54, 46),
+					position = UDim2.fromOffset((k - 1) * 62, 126),
+					textSize = 28,
+					radius = 12,
+					depth = 4,
+					onClick = function()
+						closeHint = false
+						slot.qty = math.clamp(slot.qty + change, 0, stack.qty)
+						if slot.qty == 0 then
+							table.remove(slots, i)
+						end
+						refresh()
+					end,
+					parent = column,
+				})
+			end
+		else
+			C.tile({ size = UDim2.fromOffset(116, 116), name = "Empty", empty = true, parent = column })
+			C.title("?", 54, Theme.Colors.Tile, {
+				Size = UDim2.fromOffset(116, 116),
+				TextXAlignment = Enum.TextXAlignment.Center,
+				Parent = column,
+			})
+		end
+	end
+
+	local known = if #slots > 0 then matchRecipe(state) else nil
+	local message, color
+	if closeHint then
+		message, color = "The anvil glows... you are CLOSE to a secret recipe!", Theme.Colors.Teal
+	elseif known then
+		message, color = `You already know this one: {known.name}`, Theme.Colors.Text
+	elseif #slots == 0 then
+		message, color = "Tap items in your bag to put them on the anvil", Theme.Colors.TextDim
+	else
+		message, color = "Never tried before... what could it be?", Theme.Colors.Yellow
+	end
+	C.title(message, 23, color, {
+		Size = UDim2.new(1, -50, 0, 64),
+		Position = UDim2.fromOffset(25, 278),
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = center,
+	})
+	C.label({
+		Text = "If it fails, you get half of it back, plus some Debris. When you are close, the anvil glows.",
+		TextSize = 16,
+		TextColor3 = Theme.Colors.TextDim,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.new(1, -60, 0, 44),
+		Position = UDim2.fromOffset(30, 352),
+		Parent = center,
+	})
+	local payload: Payload = {}
+	for _, slot in slots do
+		payload[slot.id] = slot.qty
+	end
+	C.button({
+		text = if forging then "..." else "TRY IT!",
+		color = if #slots > 0 and not forging then Theme.Colors.Pink else Theme.Colors.Tile,
+		size = UDim2.new(1, -48, 0, 74),
+		position = UDim2.new(0, 24, 1, -84),
+		textSize = 44,
+		depth = 8,
+		onClick = function()
+			if #slots > 0 then
+				forge(payload, 1)
+			end
+		end,
+		parent = center,
+	})
+
+	-- Énigmes connues : quête en cours, rumeurs et parchemins
+	clear(riddleBox)
+	local function riddle(text: string, revealed: { ClientState.Ingredient }, total: number, order: number)
+		local parts: { string } = {}
+		for _, ingredient in revealed do
+			table.insert(parts, `{ingredient.qty}× {ingredient.name}`)
+		end
+		for _ = #revealed + 1, if #revealed > 0 then total else 0 do
+			table.insert(parts, "?")
+		end
+		local label = C.label({
+			Text = `"{text}"{if #parts > 0 then `\n<font color="#ffc21f">{table.concat(parts, "  +  ")}</font>` else ""}`,
+			TextSize = 18,
+			TextWrapped = true,
+			LineHeight = 1.1,
+			BackgroundColor3 = Theme.Colors.Tile,
+			BackgroundTransparency = 0.3,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, -10, 0, 0),
+			LayoutOrder = order,
+			Parent = riddleBox,
+		})
+		C.corner(12).Parent = label
+		C.padding(10, 12).Parent = label
+	end
+	local quest = state.quest
+	if quest and quest.id == "FirstSecret" then
+		riddle((string.gsub(quest.detail, '"', "")), {}, 0, 0)
+	end
+	for i, hint in state.hints do
+		riddle(hint.riddle, hint.revealed, hint.slots, i)
+	end
+	if #state.hints == 0 and not (quest and quest.id == "FirstSecret") then
+		C.label({
+			Text = "No riddles yet. Ask Olga at the tavern for rumors, or use a Hint Scroll.",
+			TextSize = 18,
+			TextColor3 = Theme.Colors.TextDim,
+			TextWrapped = true,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, -10, 0, 0),
+			Parent = riddleBox,
+		})
+	end
+	local scrolls = 0
+	for _, consumable in state.consumables do
+		if consumable.id == "HintScroll" then
+			scrolls = consumable.qty
+		end
+	end
+	scrollFace.Text = `USE HINT SCROLL ({scrolls})`
+	C.setButtonColor(scrollButton, if scrolls > 0 then Theme.Colors.Purple else Theme.Colors.Tile)
+	return luckOf(payload), false
+end
+
+-- ===== Rafraîchissement =====
+
+refresh = function()
+	local state = ClientState.current
+	if not state or not leftList then
+		return
+	end
+	local scroll = leftList.CanvasPosition
+	clear(leftList)
+	clear(center)
+	local experiment = tab == "Experiment"
+	C.setButtonColor(tabButtons.Forge, if experiment then Theme.Colors.Tile else Theme.Colors.Orange)
+	C.setButtonColor(tabButtons.Experiment, if experiment then Theme.Colors.Pink else Theme.Colors.Tile)
+	leftTitle.Text = if experiment then "YOUR BAG" else "RECIPES"
+	-- la même liste sert aux recettes (lignes) et au sac (grille)
+	leftLayout.Parent = if experiment then nil else leftList
+	leftGrid.Parent = if experiment then leftList else nil
+	oddsBox.Visible = not experiment
+	oddsTitle.Text = if experiment then "RIDDLES" else "YOUR ODDS"
+	riddleBox.Visible = experiment
+	scrollButton.Visible = experiment
+	local bonus, noRarity
+	if experiment then
+		bonus, noRarity = refreshExperiment(state)
+	else
+		bonus, noRarity = refreshForge(state)
+	end
+	refreshOdds(state, bonus, noRarity)
+	leftList.CanvasPosition = scroll
 end
 
 -- ===== Forger =====
 
-local function forge()
-	if forging or #slots == 0 then
+-- Petit coup de marteau dans la fenêtre : intermédiaires et essais ratés
+local function quickStrike(good: boolean)
+	SoundController.play(if good then "Anvil" else "Break", nil, nil, if good then 1.1 else 0.8)
+	local target = center:FindFirstChild("Result") or center:FindFirstChild("Slots")
+	if target and target:IsA("GuiObject") then
+		local scale: UIScale = C.new("UIScale", { Scale = if good then 1.25 else 0.85, Parent = target })
+		TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	end
+end
+
+forge = function(payload: Payload, count: number)
+	if forging then
 		return
 	end
-	local payload: { [string]: number } = {}
-	for _, slot in slots do
-		payload[slot.id] = slot.qty
-	end
 	forging = true
-	refresh()
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Craft") :: RemoteFunction
 	local ok, result = pcall(function()
-		return remote:InvokeServer(payload)
+		return remote:InvokeServer(payload, count)
 	end)
 	forging = false
 	if not ok or typeof(result) ~= "table" then
@@ -377,18 +793,44 @@ local function forge()
 
 	local status = result.status
 	if status == "Crafted" then
+		if ClientState.tracked and ClientState.tracked == result.itemId then
+			ClientState.track(nil)
+		end
+		if result.saved then
+			UIController.toast("Smith's Hammer: ingredients saved!", Theme.Colors.Gold)
+		end
 		if result.category == "Intermediate" then
-			UIController.toast(`+1 {result.itemName}`, Theme.Colors.Green)
+			slots = {}
+			refresh()
+			quickStrike(true)
+			UIController.toast(`+{result.qty or 1} {result.itemName}`, Theme.Colors.Green)
 		else
 			slots = {}
+			closeHint = false
 			UIController.close()
+			local state = ClientState.current
+			if not state or state.settings.forgeScene then
+				ForgeScene.play(result)
+			end
 			DropController.show(result)
 		end
+		return
 	elseif status == "Failed" then
 		closeHint = result.close == true
-		UIController.toast(`Unknown combination... +{result.debris or 0} Debris, half returned`, Theme.Colors.Orange)
+		refresh()
+		quickStrike(false)
+		if closeHint then
+			SoundController.play("Reveal", nil, nil, 0.7)
+		end
+		UIController.toast(
+			if result.fullRefund
+				then "Not this one... but nothing is lost, try again!"
+				else `Unknown combination... +{result.debris or 0} Debris, half returned`,
+			Theme.Colors.Orange
+		)
+		return
 	elseif status == "LevelTooLow" then
-		UIController.toast(`Requires Smith level {result.requiredLevel}`, Theme.Colors.Red)
+		UIController.toast(`Something stirs... but it requires Smith level {result.requiredLevel}`, Theme.Colors.Red)
 	elseif status == "TooFar" then
 		UIController.toast("Get closer to the anvil!", Theme.Colors.Red)
 	elseif status == "MissingIngredients" then
@@ -399,224 +841,224 @@ local function forge()
 	refresh()
 end
 
--- Ouvre l'établi avec les ingrédients d'une recette (bouton « FORGE AGAIN » du livre).
--- Utilise d'abord les piles normales, pour garder les Pures / Anciennes si possible.
-function CraftController.openWith(ingredients: { ClientState.Ingredient })
-	local state = ClientState.current
-	slots = {}
-	closeHint = false
-	local missing = false
-	if state then
-		for _, ingredient in ingredients do
-			local needed = ingredient.qty
-			local candidates: { ClientState.Stack } = {}
-			for _, stack in state.stacks do
-				if stack.baseId == ingredient.id then
-					table.insert(candidates, stack)
-				end
-			end
-			table.sort(candidates, function(a, b)
-				return (VARIANT_ORDER[a.variant] or 0) < (VARIANT_ORDER[b.variant] or 0)
-			end)
-			for _, stack in candidates do
-				if needed > 0 and #slots < MAX_SLOTS then
-					local take = math.min(needed, stack.qty)
-					table.insert(slots, { id = stack.id, qty = take })
-					needed -= take
-				end
-			end
-			if needed > 0 then
-				missing = true
+-- ===== Ouverture =====
+
+function CraftController.nearAnvil(): boolean
+	local character = Players.LocalPlayer.Character
+	local position = character and character:GetPivot().Position
+	if position then
+		for _, bench in CollectionService:GetTagged("Workbench") do
+			if bench:IsA("PVInstance") and (bench:GetPivot().Position - position).Magnitude <= BENCH_DISTANCE then
+				return true
 			end
 		end
 	end
-	UIController.open("Anvil")
-	if missing then
-		UIController.toast("You are missing some ingredients", Theme.Colors.Orange)
+	return false
+end
+
+-- Recette à montrer à l'ouverture : celle de la quête ou suivie (ou l'intermédiaire prêt qu'il lui faut), sinon
+-- la première que le joueur peut forger
+local function defaultSelection(state: ClientState.State): string?
+	local quest = state.quest
+	local wanted = ClientState.tracked or (if quest and quest.goal.kind == "Forge" then quest.goal.id else nil)
+	local entry = entryOf(state, wanted)
+	if entry then
+		if statusOf(state, entry) ~= "Ready" then
+			for _, ingredient in entry.ingredients do
+				local sub = entryOf(state, ingredient.id)
+				if sub and owned(state, ingredient.id) < ingredient.qty and statusOf(state, sub) == "Ready" then
+					return sub.id
+				end
+			end
+		end
+		return entry.id
 	end
+	for _, candidate in state.book.entries do
+		if statusOf(state, candidate) == "Ready" then
+			return candidate.id
+		end
+	end
+	return if state.book.entries[1] then state.book.entries[1].id else nil
+end
+
+-- Quantité proposée : ce qu'il reste à forger pour la quête
+local function defaultBatch(state: ClientState.State): number
+	local quest = state.quest
+	return if quest and quest.goal.kind == "Forge" and quest.goal.id == selectedId then quest.wanted - quest.have else 1
+end
+
+-- Ouvre la forge sur une recette précise (bouton FORGE du livre)
+function CraftController.openWith(recipeId: string)
+	tab = "Forge"
+	selectedId = recipeId
+	batch = 1
+	UIController.open(WINDOW)
+end
+
+local function openFromAnvil()
+	local state = ClientState.current
+	if not state then
+		return
+	end
+	local quest = state.quest
+	tab = if quest and quest.id == "FirstSecret" then "Experiment" else "Forge"
+	selectedId = defaultSelection(state)
+	batch = defaultBatch(state)
+	lastQuest = if quest then quest.id else nil
+	leftList.CanvasPosition = Vector2.zero
+	UIController.open(WINDOW)
 end
 
 -- ===== Construction de la fenêtre =====
 
-local function sectionTitle(parent: Instance, text: string, color: Color3, alignment: Enum.TextXAlignment?)
-	C.title(text, 32, color, {
-		Size = UDim2.new(1, -32, 0, 40),
-		Position = UDim2.fromOffset(16, 14),
-		TextXAlignment = alignment or Enum.TextXAlignment.Left,
-		Parent = parent,
-	})
+local function useScroll()
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("UseConsumable") :: RemoteFunction
+	local ok, result = pcall(function()
+		return remote:InvokeServer("HintScroll")
+	end)
+	if ok and typeof(result) == "table" then
+		if result.status == "Used" then
+			SoundController.play("Reveal")
+			UIController.toast("A secret ingredient is revealed!", Theme.Colors.Purple)
+		elseif result.status == "NotOwned" then
+			UIController.toast("Hint Scrolls are sold at the General Store", Theme.Colors.Orange)
+		elseif result.message then
+			UIController.toast(result.message, Theme.Colors.Orange)
+		end
+	end
 end
 
 local function build()
 	local window = C.window({
 		title = "THE LUCKY ANVIL",
 		color = Theme.Colors.Orange,
-		size = Vector2.new(1220, 640),
+		size = Vector2.new(1220, 660),
 		onClose = UIController.close,
 		parent = UIController.layers().windows,
 	})
 	local body = window.body
 
-	-- Colonne gauche : le sac
-	local left = C.section({ Size = UDim2.new(0, 360, 1, 0), Parent = body })
-	sectionTitle(left, "YOUR BAG", Theme.Colors.Blue)
-	C.label({
-		Text = "tap to add",
-		TextSize = 18,
-		TextColor3 = Theme.Colors.TextDim,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Size = UDim2.new(1, -32, 0, 40),
-		Position = UDim2.fromOffset(16, 16),
+	-- Colonne gauche : onglets, puis recettes ou sac
+	for i, id in { "Forge", "Experiment" } :: { Tab } do
+		tabButtons[id] = C.button({
+			text = string.upper(id),
+			color = Theme.Colors.Tile,
+			size = UDim2.fromOffset(if i == 1 then 150 else 214, 58),
+			position = UDim2.fromOffset(if i == 1 then 0 else 160, -6),
+			textSize = 24,
+			onClick = function()
+				tab = id
+				SoundController.play("Collect")
+				leftList.CanvasPosition = Vector2.zero
+				refresh()
+			end,
+			parent = body,
+		})
+	end
+	local left = C.section({ Size = UDim2.new(0, 374, 1, -62), Position = UDim2.fromOffset(0, 62), Parent = body })
+	leftTitle = C.title("", 24, Theme.Colors.Yellow, {
+		Size = UDim2.new(1, -32, 0, 30),
+		Position = UDim2.fromOffset(18, 10),
 		Parent = left,
 	})
-	bagGrid = C.new("ScrollingFrame", {
+	leftList = C.new("ScrollingFrame", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, -24, 1, -170),
-		Position = UDim2.fromOffset(16, 64),
+		Size = UDim2.new(1, -20, 1, -54),
+		Position = UDim2.fromOffset(12, 46),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 6,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		Parent = left,
-	}, {
-		C.new("UIGridLayout", {
-			CellSize = UDim2.fromOffset(72, 72),
-			CellPadding = UDim2.fromOffset(10, 10),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-		C.padding(4),
-	})
-	local infoBox = C.new("Frame", {
-		BackgroundColor3 = Theme.Colors.Tile,
-		BackgroundTransparency = 0.4,
-		Size = UDim2.new(1, -32, 0, 80),
-		Position = UDim2.new(0, 16, 1, -96),
-		Parent = left,
-	}, { C.corner(16), C.padding(10, 14, 10, 14) })
-	bagInfo = C.label({
-		Text = "",
-		TextSize = 18,
-		TextWrapped = true,
-		Size = UDim2.fromScale(1, 1),
-		Parent = infoBox,
+	}, { C.padding(4, 6, 4, 4) })
+	leftLayout = C.list(Enum.FillDirection.Vertical, 8)
+	leftGrid = C.new("UIGridLayout", {
+		CellSize = UDim2.fromOffset(74, 74),
+		CellPadding = UDim2.fromOffset(9, 9),
+		SortOrder = Enum.SortOrder.LayoutOrder,
 	})
 
-	-- Colonne centrale : emplacements, résultat, FORGE!
-	local center = C.section({ Size = UDim2.new(0, 420, 1, 0), Position = UDim2.fromOffset(382, 0), Parent = body })
-	sectionTitle(center, "COMBINE UP TO 3 ITEMS", Theme.Colors.Yellow, Enum.TextXAlignment.Center)
-	local slotRow = C.new("Frame", {
+	center = C.section({ Size = UDim2.new(0, 420, 1, 0), Position = UDim2.fromOffset(392, 0), Parent = body })
+
+	-- Colonne droite : chances (FORGE) ou énigmes (EXPERIMENT)
+	local right = C.section({ Size = UDim2.new(0, 334, 1, 0), Position = UDim2.fromOffset(830, 0), Parent = body })
+	oddsTitle = C.title("YOUR ODDS", 28, Theme.Colors.Green, {
+		Size = UDim2.new(1, -32, 0, 36),
+		Position = UDim2.fromOffset(18, 14),
+		Parent = right,
+	})
+	oddsBox = C.new("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 112),
-		Position = UDim2.fromOffset(0, 66),
-		Parent = center,
-	}, {
-		C.list(Enum.FillDirection.Horizontal, 18, { HorizontalAlignment = Enum.HorizontalAlignment.Center }),
+		Size = UDim2.new(1, 0, 1, -54),
+		Position = UDim2.fromOffset(0, 54),
+		Parent = right,
 	})
-	for i = 1, MAX_SLOTS do
-		local frame = C.new("Frame", {
-			Name = `Slot{i}`,
-			BackgroundColor3 = Theme.Colors.TileEmpty,
-			Size = UDim2.fromOffset(112, 112),
-			LayoutOrder = i,
-			Parent = slotRow,
-		}, { C.corner(18), C.stroke(4) })
-		table.insert(slotFrames, frame)
-	end
-	hintLabel = C.label({
-		Text = "",
-		TextSize = 19,
-		TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Size = UDim2.new(1, -40, 0, 44),
-		Position = UDim2.fromOffset(20, 184),
-		Parent = center,
-	})
-	C.title("▼", 30, Theme.Colors.Yellow, {
-		Size = UDim2.new(1, 0, 0, 30),
-		Position = UDim2.fromOffset(0, 226),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = center,
-	})
-	resultBox = C.new("Frame", {
-		BackgroundColor3 = Theme.darken(Theme.Colors.Pink, 0.8),
-		Size = UDim2.fromOffset(126, 126),
-		Position = UDim2.new(0.5, 0, 0, 260),
-		AnchorPoint = Vector2.new(0.5, 0),
-		Parent = center,
-	}, { C.corner(24), C.stroke(5, Theme.Colors.Pink) })
-	resultName = C.title("", 22, Theme.Colors.Text, {
-		Size = UDim2.new(1, 0, 0, 26),
-		Position = UDim2.fromOffset(0, 392),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = center,
-	})
-	forgeButton, forgeFace = C.button({
-		text = "FORGE!",
-		color = Theme.Colors.Green,
-		size = UDim2.new(1, -60, 0, 78),
-		position = UDim2.fromOffset(30, 424),
-		textSize = 46,
-		depth = 8,
-		onClick = forge,
-		parent = center,
-	})
-	footerLabel = C.label({
-		Text = "",
-		TextSize = 16,
-		TextColor3 = Theme.Colors.TextDim,
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Size = UDim2.new(1, -20, 0, 30),
-		Position = UDim2.new(0, 10, 1, -36),
-		Parent = center,
-	})
-
-	-- Colonne droite : les chances
-	local right = C.section({ Size = UDim2.new(0, 340, 1, 0), Position = UDim2.fromOffset(824, 0), Parent = body })
-	sectionTitle(right, "YOUR ODDS", Theme.Colors.Green)
 	for i, rarity in Rarities.List do
 		local row = C.new("Frame", {
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, -40, 0, 46),
-			Position = UDim2.fromOffset(20, 60 + (i - 1) * 49),
-			Parent = right,
+			Size = UDim2.new(1, -40, 0, 42),
+			Position = UDim2.fromOffset(20, (i - 1) * 46),
+			Parent = oddsBox,
 		})
-		C.title(string.upper(rarity.name), 20, rarity.color, { Size = UDim2.new(0.6, 0, 0, 24), Parent = row })
-		local percent = C.title("", 20, Theme.Colors.Text, {
-			Size = UDim2.new(0.4, 0, 0, 24),
+		C.title(string.upper(rarity.name), 19, rarity.color, { Size = UDim2.new(0.6, 0, 0, 22), Parent = row })
+		local percent = C.title("", 19, Theme.Colors.Text, {
+			Size = UDim2.new(0.4, 0, 0, 22),
 			Position = UDim2.fromScale(0.6, 0),
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Parent = row,
 		})
 		local _, fill = C.progress(
 			rarity.color,
-			{ Size = UDim2.new(1, 0, 0, 12), Position = UDim2.fromOffset(0, 28), Parent = row }
+			{ Size = UDim2.new(1, 0, 0, 11), Position = UDim2.fromOffset(0, 26), Parent = row }
 		)
 		table.insert(oddsRows, { percent = percent, fill = fill })
 	end
 	local breakdown = C.new("Frame", {
 		BackgroundColor3 = Theme.Colors.Tile,
 		BackgroundTransparency = 0.4,
-		Size = UDim2.new(1, -32, 0, 156),
-		Position = UDim2.new(0, 16, 1, -172),
-		Parent = right,
+		Size = UDim2.new(1, -32, 0, 206),
+		Position = UDim2.new(0, 16, 1, -222),
+		Parent = oddsBox,
 	}, { C.corner(16), C.padding(12, 16, 12, 16) })
 	breakdownLabel = C.label({
 		Text = "",
-		TextSize = 19,
+		TextSize = 18,
 		TextColor3 = Theme.Colors.TextDim,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		Size = UDim2.new(1, 0, 1, -40),
-		LineHeight = 1.2,
+		LineHeight = 1.18,
+		Size = UDim2.new(1, 0, 1, -36),
 		Parent = breakdown,
 	})
-	totalLabel = C.title("TOTAL LUCK ×1.00", 24, Theme.Colors.Green, {
+	totalLabel = C.title("", 23, Theme.Colors.Green, {
 		Size = UDim2.new(1, 0, 0, 30),
 		Position = UDim2.new(0, 0, 1, -30),
 		Parent = breakdown,
 	})
+	riddleBox = C.new("ScrollingFrame", {
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, -32, 1, -150),
+		Position = UDim2.fromOffset(18, 58),
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 6,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Visible = false,
+		Parent = right,
+	}, { C.list(Enum.FillDirection.Vertical, 12) })
+	scrollButton, scrollFace = C.button({
+		text = "USE HINT SCROLL",
+		color = Theme.Colors.Purple,
+		size = UDim2.new(1, -36, 0, 62),
+		position = UDim2.new(0, 18, 1, -76),
+		textSize = 22,
+		onClick = useScroll,
+		parent = right,
+	})
+	scrollButton.Visible = false
 
-	UIController.registerWindow("Anvil", window.frame, function()
+	UIController.registerWindow(WINDOW, window.frame, function()
 		refresh()
 	end)
 end
@@ -626,15 +1068,21 @@ function CraftController:Init()
 end
 
 function CraftController:Start()
-	ClientState.onChanged(function()
-		if UIController.isOpen("Anvil") then
+	ClientState.onChanged(function(state)
+		if UIController.isOpen(WINDOW) and not forging then
+			local questId = if state.quest then state.quest.id else nil
+			if questId ~= lastQuest then
+				lastQuest = questId
+				selectedId = defaultSelection(state)
+				batch = defaultBatch(state)
+			end
 			refresh()
 		end
 	end)
-	-- Prompt « Use Anvil » posé par le serveur sur chaque établi
+	-- Prompt « Use Anvil » posé par le serveur sur chaque établi : la seule entrée de la forge
 	ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		if prompt.Name == "AnvilPrompt" then
-			UIController.open("Anvil")
+			openFromAnvil()
 		end
 	end)
 end

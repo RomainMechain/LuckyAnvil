@@ -13,6 +13,7 @@ local TweenService = game:GetService("TweenService")
 local Config = ReplicatedStorage:WaitForChild("Config")
 local World = require(Config:WaitForChild("World"))
 local Sounds = require(Config:WaitForChild("Sounds"))
+local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local DayCycle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DayCycle"))
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
@@ -355,6 +356,7 @@ local function loop(name: string): Sound
 	sound.PlaybackSpeed = def.pitch or 1
 	sound.Looped = true
 	sound.Volume = 0
+	sound.SoundGroup = SoundController.Ambience
 	sound.Parent = SoundService
 	loops[name] = sound
 	return sound

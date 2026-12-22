@@ -1,6 +1,6 @@
 --!strict
 -- Livre de recettes (maquette « Livre de recettes ») : onglets ALL / WEAPONS / TOOLS / SECRET, compteur
--- « Discovered x / 30 », grille des recettes et fiche détaillée avec le bouton FORGE AGAIN.
+-- « Discovered x / 30 », grille des recettes et fiche détaillée avec le bouton FORGE (près d'une enclume) ou TRACK.
 -- Les recettes cachées non découvertes sont des cases « ??? » : le client n'en connaît que le nombre.
 
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -26,6 +26,8 @@ local CATEGORY_LABEL: { [string]: string } = {
 }
 
 local RecipeBookController = {}
+
+local Rarities = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"):WaitForChild("Rarities"))
 
 local currentTab: Tab = "All"
 local selectedId: string? = nil -- id de recette, ou "???" pour une case cachée
@@ -87,6 +89,18 @@ local function recipeTile(entry: ClientState.BookEntry?, order: number, hintInde
 	})
 	if entry then
 		C.icon(iconArea, entry.icon, entry.name, entry.category)
+		-- maîtrise : barre à la couleur de la meilleure rareté obtenue
+		local best = entry.best and Rarities.List[entry.best + 1]
+		if best then
+			C.new("Frame", {
+				BackgroundColor3 = best.color,
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(0.5, 0, 0, 7),
+				Size = UDim2.new(0.55, 0, 0, 6),
+				ZIndex = 3,
+				Parent = tile,
+			}, { C.corner(999) })
+		end
 		if entry.hidden then
 			local chip = C.chip("SECRET", Theme.Colors.Pink, 14, tile)
 			chip.Position = UDim2.new(1, 4, 0, -10)
@@ -231,7 +245,7 @@ local function refreshDetail(state: ClientState.State)
 		return
 	end
 
-	local ingredients = entry.ingredients
+	local recipeId = entry.id
 	local accent = if entry.hidden then Theme.Colors.Pink else Theme.Colors.Yellow
 	local chip =
 		C.chip(if entry.hidden then "SECRET RECIPE" else CATEGORY_LABEL[entry.category] or "", accent, 20, detail)
@@ -240,37 +254,47 @@ local function refreshDetail(state: ClientState.State)
 
 	local iconArea = C.new("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(150, 150),
-		Position = UDim2.new(0.5, 0, 0, 66),
+		Size = UDim2.fromOffset(118, 118),
+		Position = UDim2.new(0.5, 0, 0, 54),
 		AnchorPoint = Vector2.new(0.5, 0),
 		Parent = detail,
 	})
 	C.icon(iconArea, entry.icon, entry.name, entry.category)
 	C.title(string.upper(entry.name), 34, if entry.hidden then Theme.Colors.Pink else Theme.Colors.Text, {
-		Size = UDim2.new(1, -20, 0, 40),
-		Position = UDim2.fromOffset(10, 222),
+		Size = UDim2.new(1, -20, 0, 34),
+		Position = UDim2.fromOffset(10, 172),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextScaled = true,
 		Parent = detail,
 	})
 
+	C.label({
+		Text = entry.power or entry.description,
+		TextSize = 17,
+		TextColor3 = if entry.power then Theme.Colors.Yellow else Theme.Colors.TextDim,
+		TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.new(1, -32, 0, 40),
+		Position = UDim2.fromOffset(16, 208),
+		Parent = detail,
+	})
 	local list = C.new("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -32, 0, 190),
-		Position = UDim2.fromOffset(16, 270),
+		Size = UDim2.new(1, -32, 0, 160),
+		Position = UDim2.fromOffset(16, 254),
 		Parent = detail,
-	}, { C.list(Enum.FillDirection.Vertical, 8) })
+	}, { C.list(Enum.FillDirection.Vertical, 6) })
 	for i, ingredient in entry.ingredients do
 		local row = C.new("Frame", {
 			BackgroundColor3 = Theme.Colors.Tile,
 			BackgroundTransparency = 0.3,
-			Size = UDim2.new(1, 0, 0, 56),
+			Size = UDim2.new(1, 0, 0, 48),
 			LayoutOrder = i,
 			Parent = list,
 		}, { C.corner(14) })
 		local icon = C.new("Frame", {
 			BackgroundTransparency = 1,
-			Size = UDim2.fromOffset(56, 56),
+			Size = UDim2.fromOffset(48, 48),
 			Parent = row,
 		})
 		C.icon(icon, ingredient.icon, ingredient.name, ingredient.id)
@@ -291,8 +315,13 @@ local function refreshDetail(state: ClientState.State)
 	local levelText = if level >= entry.minLevel
 		then `Smith level {entry.minLevel}`
 		else `<font color="#ff4d5e">Requires Smith level {entry.minLevel}</font>`
+	local best = entry.best and Rarities.List[entry.best + 1]
+	local mastery = if best
+		then `best: <font color="#{best.color:ToHex()}">{best.name}</font>`
+		elseif entry.discovered then "forged before"
+		else "never forged"
 	C.label({
-		Text = `{levelText} · {if entry.discovered then "forged before" else "never forged"}`,
+		Text = `{levelText} · {mastery}`,
 		TextSize = 18,
 		TextColor3 = Theme.Colors.TextDim,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -300,15 +329,26 @@ local function refreshDetail(state: ClientState.State)
 		Position = UDim2.new(0, 10, 1, -122),
 		Parent = detail,
 	})
+	-- Près d'une enclume : ouvrir la forge. Sinon : suivre la recette (elle devient l'objectif à l'écran)
+	local nearAnvil = CraftController.nearAnvil()
+	local tracked = ClientState.tracked == entry.id
 	C.button({
-		text = if entry.discovered then "FORGE AGAIN" else "FORGE",
-		color = Theme.Colors.Green,
+		text = if nearAnvil then "FORGE" elseif tracked then "STOP TRACKING" else "TRACK",
+		color = if nearAnvil then Theme.Colors.Green elseif tracked then Theme.Colors.Tile else Theme.Colors.Yellow,
 		size = UDim2.new(1, -40, 0, 74),
 		position = UDim2.new(0, 20, 1, -90),
 		textSize = 34,
 		depth = 8,
 		onClick = function()
-			CraftController.openWith(ingredients)
+			if nearAnvil then
+				CraftController.openWith(recipeId)
+			elseif tracked then
+				ClientState.track(nil)
+			else
+				ClientState.track(recipeId)
+				UIController.toast("Tracked! Follow the yellow marker.", Theme.Colors.Yellow)
+				UIController.close()
+			end
 		end,
 		parent = detail,
 	})

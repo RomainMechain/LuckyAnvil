@@ -1,7 +1,7 @@
 --!strict
 -- Popup de drop (maquette « Drop Mythique ») : rayons tournants dans la couleur de la rareté, grand titre
 -- « MYTHIC! », l'objet, sa rareté « 1 IN N », ses traits et l'XP gagnée.
--- Les boutons Equip / Showcase / Sell des maquettes viendront avec l'équipement, la vitrine et la vente.
+-- Le bouton EQUIP apparaît si l'objet s'équipe et ne l'est pas déjà. Les cartes du jeu attendent sa fermeture.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,6 +14,7 @@ local UIController = require(script.Parent:WaitForChild("UIController"))
 local Config = ReplicatedStorage:WaitForChild("Config")
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Traits = require(Config:WaitForChild("Traits"))
+local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 
@@ -29,6 +30,9 @@ export type DropInfo = {
 	xp: number?,
 	luck: number?,
 	firstDiscovery: boolean?,
+	uid: string?,
+	mastery: number?, -- pièces d'une nouvelle meilleure rareté
+	rerolled: boolean?, -- Luck Talisman
 }
 
 local DropController = {}
@@ -55,6 +59,7 @@ function DropController.hide()
 		current:Destroy()
 		current = nil
 	end
+	UIController.setBusy("Drop", false)
 end
 
 local function infoCard(parent: Instance, position: UDim2, anchor: Vector2, title: string, text: string, color: Color3)
@@ -80,6 +85,7 @@ end
 
 function DropController.show(info: DropInfo)
 	DropController.hide()
+	UIController.setBusy("Drop", true)
 	local rarity = Rarities.ById[info.rarity or "Common"] or Rarities.List[1]
 	local color = rarity.color
 
@@ -87,7 +93,8 @@ function DropController.show(info: DropInfo)
 		Name = "Drop",
 		BackgroundColor3 = Theme.darken(color, 0.85),
 		BackgroundTransparency = 0.08,
-		Size = UDim2.fromScale(1, 1),
+		Position = UDim2.fromOffset(0, -100), -- déborde en haut sous la barre de Roblox
+		Size = UDim2.new(1, 0, 1, 100),
 		Active = true, -- bloque les clics vers le jeu
 		ClipsDescendants = true,
 		Parent = UIController.layers().popups,
@@ -118,7 +125,7 @@ function DropController.show(info: DropInfo)
 	local content: Frame = C.new("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(900, 680),
-		Position = UDim2.fromScale(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 50),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Parent = popup,
 	})
@@ -205,6 +212,12 @@ function DropController.show(info: DropInfo)
 		local xpChip = C.chip(`+{math.floor(info.xp)} SMITH XP`, Theme.Colors.Section, 18, traitRow)
 		xpChip.LayoutOrder = 99
 	end
+	if info.mastery and info.mastery > 0 then
+		C.chip(`NEW BEST! +{info.mastery} COINS`, Theme.Colors.Gold, 18, traitRow).LayoutOrder = 100
+	end
+	if info.rerolled then
+		C.chip("TALISMAN REROLL", Theme.Colors.Green, 18, traitRow).LayoutOrder = 101
+	end
 
 	-- Boutons
 	local buttons = C.new("Frame", {
@@ -226,6 +239,31 @@ function DropController.show(info: DropInfo)
 		parent = buttons,
 	})
 	awesome.LayoutOrder = 1
+	local item: ClientState.Item? = nil
+	local state = ClientState.current
+	for _, candidate in if state then state.items else {} do
+		if candidate.uid == info.uid then
+			item = candidate
+		end
+	end
+	if item and item.slot and not item.equipped then
+		C.button({
+			text = "EQUIP",
+			color = Theme.Colors.Orange,
+			size = UDim2.fromOffset(200, 80),
+			textSize = 32,
+			onClick = function()
+				DropController.hide()
+				SoundController.play("Buy")
+				local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Equip") :: RemoteFunction
+				pcall(function()
+					remote:InvokeServer(info.uid)
+				end)
+			end,
+			parent = buttons,
+		}).LayoutOrder =
+			2
+	end
 	local bag = C.button({
 		text = "BAG",
 		color = Theme.Colors.Blue,
@@ -237,7 +275,7 @@ function DropController.show(info: DropInfo)
 		end,
 		parent = buttons,
 	})
-	bag.LayoutOrder = 2
+	bag.LayoutOrder = 3
 
 	-- Cartes d'information sur les côtés (maquette)
 	if rarity.announce then
@@ -251,7 +289,6 @@ function DropController.show(info: DropInfo)
 		)
 	end
 	if info.firstDiscovery then
-		local state = ClientState.current
 		local count = if state then `{state.book.discoveredCount} / {state.book.total}` else ""
 		infoCard(
 			popup,

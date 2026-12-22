@@ -70,12 +70,18 @@ local function sell(payload: { stacks: { [string]: number }?, items: { string }?
 	end
 end
 
+-- Total payé par le marchand, bonus des pages retrouvées compris (même calcul que ShopService)
+local function withBonus(total: number): number
+	local state = ClientState.current
+	return math.floor(total * (1 + (if state then state.secrets.bonuses.sell else 0)))
+end
+
 local function materialsTotal(state: ClientState.State): number
 	local total = 0
 	for _, stack in state.stacks do
 		total += stack.price * stack.qty
 	end
-	return total
+	return withBonus(total)
 end
 
 local function sellAllMaterials()
@@ -180,7 +186,9 @@ local function showDetail(
 	end
 
 	C.label({
-		Text = `Total: {coins(unitPrice * quantity)}`,
+		Text = `Total: {coins(withBonus(unitPrice * quantity))}{if withBonus(1000) > 1000
+			then ` <font color="#ff5ec8">(+{math.floor((withBonus(1000) - 1000) / 10 + 0.5)}% lost pages)</font>`
+			else ""}`,
 		RichText = true,
 		TextSize = 24,
 		TextXAlignment = Enum.TextXAlignment.Center,

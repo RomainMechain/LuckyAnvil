@@ -108,6 +108,30 @@ function UIController.layers(): Layers
 	return layers :: Layers
 end
 
+-- ===== Scènes =====
+-- Une scène (forge, objet obtenu, dialogue, introduction) réserve l'écran : cartes et annonces attendent sa fin.
+
+local busy: { [string]: boolean } = {}
+
+function UIController.setBusy(key: string, value: boolean)
+	busy[key] = if value then true else nil
+end
+
+function UIController.isBusy(): boolean
+	return next(busy) ~= nil
+end
+
+function UIController.waitIdle()
+	while UIController.isBusy() do
+		task.wait(0.1)
+	end
+end
+
+-- Cache tout le HUD pendant une scène filmée
+function UIController.setHudVisible(visible: boolean)
+	UIController.layers().hud.Visible = visible
+end
+
 -- ===== Fenêtres =====
 
 function UIController.registerWindow(name: string, frame: Frame, onOpen: (() -> ())?)
@@ -250,6 +274,7 @@ local function showNextBanner()
 		return
 	end
 	bannerBusy = true
+	UIController.waitIdle() -- ne pas annoncer un Mythique avant que la scène de forge l'ait révélé
 	local banner: Frame = C.new("Frame", {
 		Name = "Banner",
 		BackgroundColor3 = Theme.Colors.Section,
@@ -306,9 +331,12 @@ function UIController:Start()
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Announce") :: RemoteEvent
 	remote.OnClientEvent:Connect(function(text: string, hexColor: string, kind: string?)
 		local color = Color3.fromHex(hexColor)
-		if kind == "private" then
+		if kind == "chat" then
+			displayInChat(text, hexColor)
+		elseif kind == "private" then
 			UIController.toast(text, color)
 		else
+			UIController.waitIdle()
 			displayInChat(text, hexColor)
 			UIController.banner(text, color)
 		end
