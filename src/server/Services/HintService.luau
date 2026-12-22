@@ -79,6 +79,28 @@ function HintService.reveal(profile: DataService.Profile): boolean
 	return true
 end
 
+-- Rumeur d'un habitant : l'énigme d'une recette cachée pas encore découverte, parmi les `pool` plus accessibles.
+-- Elle est notée dans le livre (indice sans ingrédient révélé). Renvoie l'énigme et si elle est nouvelle.
+-- `pick` : nombre dans [0, 1[ choisi par l'appelant.
+function HintService.rumor(profile: DataService.Profile, pick: number, pool: number): (string?, boolean)
+	local list = {}
+	for _, recipe in candidates(profile) do
+		if recipe.hint and #list < pool then
+			table.insert(list, recipe)
+		end
+	end
+	if #list == 0 then
+		return nil, false
+	end
+	local recipe = list[math.min(#list, 1 + math.floor(pick * #list))]
+	local isNew = profile.hints[recipe.id] == nil
+	if isNew then
+		profile.hints[recipe.id] = {}
+		DataService.markDirty(profile)
+	end
+	return recipe.hint, isNew
+end
+
 -- Indices visibles par le client (recettes cachées pas encore découvertes seulement).
 function HintService.view(profile: DataService.Profile): { HintView }
 	local views = {}

@@ -13,6 +13,7 @@
 --       !pass DoubleXp on|off        simule la possession d'un gamepass
 --       !buy LuckPotion              simule l'achat d'un dev product
 --       !tp hub|mine|cave            téléporte au hub, devant la mine ou dans la caverne
+--       !time <0..24>                règle l'heure du jeu (ex. !time 21)
 --       !bag <niveau>                niveau d'agrandissement du sac (ex. !bag 3)
 --       !reset                       remet le profil à zéro (sauvegardé)
 --  Aussi sans chat : game.ServerStorage.DevCommand:Invoke("!give CopperPickaxe")
@@ -34,6 +35,8 @@ local DailyRewardService = require(Services:WaitForChild("DailyRewardService"))
 local MonetizationService = require(Services:WaitForChild("MonetizationService"))
 local Monetization = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"):WaitForChild("Monetization"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
+local World = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"):WaitForChild("World"))
+local DayCycle = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DayCycle"))
 local MapLayout = require(ServerStorage:WaitForChild("MapLayout"))
 local Consumables = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"):WaitForChild("Consumables"))
 
@@ -174,6 +177,22 @@ local function onChat(player: Player, message: string)
 			return
 		end
 		character:PivotTo(CFrame.new(target + Vector3.new(0, 5, 0)))
+	elseif command == "!time" then
+		-- Règle l'heure du jeu : !time 12
+		local wanted = tonumber(args[2])
+		if not wanted then
+			warn("[DevTools] Usage : !time 0..24")
+			return
+		end
+		workspace:SetAttribute("DayOffset", 0)
+		local base = workspace:GetServerTimeNow()
+		for offset = 0, World.DaySeconds do
+			local gap = (DayCycle.clock(base + offset) - wanted) % 24
+			if gap < 0.1 then
+				workspace:SetAttribute("DayOffset", offset)
+				break
+			end
+		end
 	elseif command == "!bag" then
 		-- Niveau d'agrandissement du sac : !bag 3
 		profile.bagLevel = math.max(0, tonumber(args[2]) or 0)

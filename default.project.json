@@ -51,6 +51,9 @@
         },
         "Equip": {
           "$className": "RemoteFunction"
+        },
+        "Talk": {
+          "$className": "RemoteFunction"
         }
       }
     },

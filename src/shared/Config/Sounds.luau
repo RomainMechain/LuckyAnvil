@@ -23,5 +23,15 @@ return table.freeze({
 	Collect = sound(106984966606682, 0.7), -- Cartoon Pop - Daily Sounds
 	Error = sound(91501650514390, 0.5), -- Error Buzz - Daily Sounds
 	Sell = sound(1319346243, 0.7), -- Money, Coins, Drop In Cash Register
+	-- Récolte : gestes et chutes
+	Swing = sound(9120972321, 0.35), -- Wood Whoosh Slicing Air Quick Swings 4 (SFX)
+	TreeCrack = sound(9120963933, 0.6), -- Wood Splinter 2 (SFX)
+	TreeFall = sound(9113805612, 0.9, 0.85), -- Cinder Block Impact Falling To Dirt 6 (SFX)
+	-- Ambiances en boucle (AmbienceController)
+	AmbientDay = sound(9116971178, 0.22), -- Morning Forest Birds 3 (SFX)
+	AmbientNight = sound(9117114084, 0.25), -- Night Jungle 6 (SFX)
+	AmbientCave = sound(9120526794, 0.12, 0.6), -- Water Drip Single Drops Into Tin Bucket 5 (SFX)
+	River = sound(9120552671, 0.35), -- Waterfall Steady Stream 2 (SFX)
+	Waterfall = sound(9120551511, 0.6), -- Waterfall Heavy Water Flow 1 (SFX)
 	Buy = sound(130378474223829, 0.7), -- Coin Pickup - Daily Sounds
 })

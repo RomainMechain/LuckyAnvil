@@ -146,6 +146,7 @@ local function applyVariant(node: Node, variant: NodeVariants.VariantDef)
 		highlight.Adornee = node.instance
 		highlight.FillTransparency = 1
 		highlight.OutlineColor = color
+		highlight.DepthMode = Enum.HighlightDepthMode.Occluded -- pas à travers les murs
 		addFx(node, highlight)
 	end
 end

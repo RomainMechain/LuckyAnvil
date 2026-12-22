@@ -12,7 +12,7 @@
 -- Les services du jeu ne connaissent pas la map : ils trouvent tout par tags :
 --   HarvestNode (attribut Resource), Workbench, ZoneGate / ZoneSpawn (attribut Zone), Merchant, Shop, Orders,
 --   RecordsBoard, HubBuilding (attribut Role), NightLight (lumières allumées la nuit), NightGlow (vitres),
---   MillBlades (ailes du moulin), Smoke (cheminées). Un nœud copié-collé à la main garde ses tags : il fonctionne.
+--   NpcSpot (attribut NpcId : place d'un habitant), MillBlades (ailes du moulin), Smoke (cheminées). Un nœud copié-collé à la main garde ses tags : il fonctionne.
 
 local CollectionService = game:GetService("CollectionService")
 local InsertService = game:GetService("InsertService")
@@ -24,6 +24,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local MapLayout = require(ServerStorage:WaitForChild("MapLayout"))
 local TerrainShape = require(script.Parent:WaitForChild("TerrainShape"))
 local ModelAssets = require(ServerStorage:WaitForChild("ModelAssets"))
+local Villagers = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Villagers"))
 local PartMaterials = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("PartMaterials"))
 
 local MapBuilder = {}
@@ -1139,6 +1140,119 @@ local function placeCaveDecor()
 	end
 end
 
+-- ===== Habitants =====
+
+-- Place de chaque habitant fixe : petite pièce invisible tagguée NpcSpot, à déplacer ou tourner dans Studio.
+local function placeNpcSpots()
+	local spots = folder("NpcSpots")
+	for _, villager in Villagers.List do
+		if not villager.position or not villager.facing then
+			continue
+		end
+		local ground = groundAt(villager.position)
+		-- plancher d'un bâtiment (forge, étal...) s'il y en a un
+		local hit = workspace:Raycast(ground + Vector3.new(0, 5, 0), Vector3.new(0, -8, 0))
+		local base = if hit then hit.Position else ground
+		local lift = villager.lift
+		if lift then
+			part({
+				Name = "Estrade",
+				Size = Vector3.new(4, lift, 3.4),
+				CFrame = CFrame.lookAt(base, Vector3.new(villager.facing.X, base.Y, villager.facing.Z))
+					* CFrame.new(0, lift / 2, 0),
+				Color = Color3.fromRGB(122, 84, 56),
+				Material = Enum.Material.WoodPlanks,
+				Parent = spots,
+			})
+			base += Vector3.new(0, lift, 0)
+		end
+		local target = Vector3.new(villager.facing.X, base.Y, villager.facing.Z)
+		local spot = part({
+			Name = villager.id,
+			Size = Vector3.new(2, 1, 1),
+			CFrame = CFrame.lookAt(base, target) * CFrame.new(0, 0.5, 0),
+			Transparency = 1,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			Parent = spots,
+		})
+		spot:SetAttribute("NpcId", villager.id)
+		CollectionService:AddTag(spot, "NpcSpot")
+		occupy(villager.position, 3)
+	end
+end
+
+-- Modèles animés par les clients (habitants, animaux) : dossier ReplicatedStorage.WorldModels
+local ANIMALS = { "Poule1", "Poule2", "Mouton", "Chat", "Papillon", "Oiseau" }
+
+local function prepareWorldModels()
+	local previous = ReplicatedStorage:FindFirstChild("WorldModels")
+	if previous then
+		previous:Destroy()
+	end
+	local models = Instance.new("Folder")
+	models.Name = "WorldModels"
+	local function add(name: string)
+		if models:FindFirstChild(name) then
+			return
+		end
+		local tools = ServerStorage:FindFirstChild("ToolModels")
+		local source = template(name) or (tools and tools:FindFirstChild(name) :: Model?)
+		if source then
+			local model = source:Clone()
+			for _, piece in model:GetDescendants() do
+				if piece:IsA("BasePart") then
+					piece.CanCollide = false
+					piece.CanTouch = false
+					piece.CanQuery = false
+					piece.Massless = true
+				end
+			end
+			model.Parent = models
+		end
+	end
+	for _, name in ANIMALS do
+		add(name)
+	end
+	for _, villager in Villagers.List do
+		for _, name in villager.look.head do
+			add(name)
+		end
+		for _, name in villager.look.torso or {} do
+			add(name)
+		end
+		if villager.look.hand then
+			add(villager.look.hand)
+		end
+	end
+	-- Corps commun : avatar R15 neutre, sans Humanoid (AnimationController : bien moins coûteux)
+	local rig = game:GetService("Players")
+		:CreateHumanoidModelFromDescription(Instance.new("HumanoidDescription"), Enum.HumanoidRigType.R15)
+	rig.Name = "VillagerRig"
+	for _, child in rig:GetChildren() do
+		if child:IsA("Humanoid") or child:IsA("LuaSourceContainer") or child:IsA("BodyColors") then
+			child:Destroy()
+		elseif child:IsA("BasePart") then
+			child.CanCollide = false
+			child.CanTouch = false
+			child.CanQuery = false
+			child.Material = Enum.Material.SmoothPlastic
+			child.Anchored = child.Name == "HumanoidRootPart"
+			if child:IsA("MeshPart") then
+				child.TextureID = ""
+			end
+		end
+	end
+	Instance.new("Animator").Parent = (function()
+		local controller = Instance.new("AnimationController")
+		controller.Parent = rig
+		return controller
+	end)()
+	rig.Parent = models
+	models.Parent = ReplicatedStorage
+end
+
 -- ===== Lumière =====
 
 local function setupLighting()
@@ -1229,6 +1343,8 @@ function MapBuilder.populate()
 		{ "lampadaires", placeLamps },
 		{ "panneaux", placeSignpost },
 		{ "mine", placeMine },
+		{ "habitants", placeNpcSpots },
+		{ "modèles animés", prepareWorldModels },
 		{ "nœuds", placeNodes },
 		{ "végétation", placeDecor },
 		{ "caverne", placeCaveDecor },
