@@ -14,20 +14,20 @@ export type ResourceDef = {
 }
 
 local Resources: { [string]: ResourceDef } = {
-	Wood = { id = "Wood", name = "Wood", value = 1, harvestXp = 5, hp = 4, hitKind = "Wood", zone = "Meadow" },
-	Stone = { id = "Stone", name = "Stone", value = 1, harvestXp = 5, hp = 4, hitKind = "Stone", zone = "Meadow" },
-	Copper = { id = "Copper", name = "Copper", value = 3, harvestXp = 8, hp = 6, hitKind = "Ore", zone = "Meadow" },
-	Iron = { id = "Iron", name = "Iron", value = 8, harvestXp = 15, hp = 10, hitKind = "Ore", zone = "DeepMine" },
+	Wood = { id = "Wood", name = "Wood", value = 1, harvestXp = 5, hp = 7, hitKind = "Wood", zone = "Meadow" },
+	Stone = { id = "Stone", name = "Stone", value = 1, harvestXp = 5, hp = 7, hitKind = "Stone", zone = "Meadow" },
+	Copper = { id = "Copper", name = "Copper", value = 3, harvestXp = 8, hp = 11, hitKind = "Ore", zone = "Meadow" },
+	Iron = { id = "Iron", name = "Iron", value = 8, harvestXp = 15, hp = 18, hitKind = "Ore", zone = "DeepMine" },
 	Quartz = {
 		id = "Quartz",
 		name = "Quartz",
 		value = 12,
 		harvestXp = 20,
-		hp = 12,
+		hp = 21,
 		hitKind = "Crystal",
 		zone = "DeepMine",
 	},
-	Silver = { id = "Silver", name = "Silver", value = 20, harvestXp = 25, hp = 14, hitKind = "Ore", zone = "DeepMine" },
+	Silver = { id = "Silver", name = "Silver", value = 20, harvestXp = 25, hp = 25, hitKind = "Ore", zone = "DeepMine" },
 	-- Spéciales : pas de nœud dédié.
 	-- XP à 0 faute de valeur dans les docs (voir questions ouvertes).
 	AncientShard = { id = "AncientShard", name = "Ancient Shard", value = 500, harvestXp = 0 }, -- bonus d'un nœud Ancien

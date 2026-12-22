@@ -1,7 +1,7 @@
 --!strict
 -- Récolte par coups : tout objet du Workspace avec le tag "HarvestNode" et l'attribut Resource (ex. "Copper")
 -- devient un nœud récoltable, avec des PV (Config/Resources). Le joueur frappe avec son outil équipé (EquipmentService) :
--- le client envoie seulement « je frappe ce nœud » (remote HarvestHit) ; le serveur vérifie la cadence,
+-- le client envoie seulement « je frappe ce nœud », et s'il vise le point faible (remote HarvestHit) ; le serveur vérifie la cadence,
 -- la distance, l'outil en main, l'accès à la zone et la place dans le sac, puis calcule les dégâts
 -- (et le « LUCKY HIT »). Quand les PV tombent à 0, le joueur qui a donné le dernier coup récupère la ressource.
 -- Les effets (éclats, chiffres, sons) sont joués par les clients à partir du remote HarvestFx.
@@ -20,6 +20,7 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Resources = require(Config:WaitForChild("Resources"))
 local Economy = require(Config:WaitForChild("Economy"))
 local NodeVariants = require(Config:WaitForChild("NodeVariants"))
+local Combo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combo"))
 local StackId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StackId"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
@@ -48,7 +49,8 @@ type Node = {
 local HarvestService = {}
 
 local nodes: { [Instance]: Node } = {}
-local lastSwing: { [Player]: number } = {}
+local combos: { [Player]: Combo.State } = {}
+local lastWeakSpot: { [Player]: number } = {}
 local rng = Random.new()
 local fxRemote: RemoteEvent
 
@@ -207,7 +209,7 @@ local function breakNode(player: Player, profile: DataService.Profile, node: Nod
 	end)
 end
 
-local function hit(player: Player, target: unknown)
+local function hit(player: Player, target: unknown, aimed: unknown)
 	-- 0. Requête valide : un nœud connu et vivant, un profil chargé
 	if typeof(target) ~= "Instance" then
 		return
@@ -220,10 +222,10 @@ local function hit(player: Player, target: unknown)
 
 	-- 1. Cadence
 	local now = os.clock()
-	if now - (lastSwing[player] or 0) < Economy.Harvest.SwingInterval * SWING_TOLERANCE then
+	local combo = combos[player] or Combo.new()
+	if now - combo.last < Combo.interval(combo, now, Economy.Harvest.SwingInterval) * SWING_TOLERANCE then
 		return
 	end
-	lastSwing[player] = now
 
 	-- 2. Outil en main, distance, accès à la zone (un joueur qui passe à travers un mur ne peut pas miner)
 	if not EquipmentService.isHolding(player) then
@@ -254,13 +256,34 @@ local function hit(player: Player, target: unknown)
 		setHp(node, node.maxHp) -- nœud entamé puis abandonné : il a récupéré
 	end
 	node.lastHit = now
+	local weak = aimed == true
+		and now - (lastWeakSpot[player] or 0) >= Economy.Harvest.WeakSpotInterval * SWING_TOLERANCE
+	if weak then
+		lastWeakSpot[player] = now
+	end
+	local gesture = Combo.nextGesture(combo, now)
+	combo = Combo.hit(combo, now, weak)
+	combos[player] = combo
 	local damage = EquipmentService.harvestDamage(profile, node.resource.hitKind)
 	local lucky = rng:NextNumber() < Economy.Harvest.LuckyHitChance
 	if lucky then
 		damage *= Economy.Harvest.LuckyHitMult
 	end
+	if weak then
+		damage *= Economy.Harvest.WeakSpotMult
+	end
+	if Combo.isHeavy(gesture) then
+		damage *= Economy.Harvest.Combo.HeavyMult
+	end
+	damage = math.floor(damage * 10 + 0.5) / 10
 	setHp(node, math.max(0, node.hp - damage))
-	fxRemote:FireAllClients("Hit", node.instance, player, damage, lucky)
+	fxRemote:FireAllClients("Hit", node.instance, player, {
+		damage = damage,
+		lucky = lucky,
+		weak = weak,
+		gesture = gesture,
+		combo = combo.count,
+	})
 
 	if node.hp <= 0 then
 		breakNode(player, profile, node)
@@ -346,7 +369,8 @@ function HarvestService:Start()
 		nodes[instance] = nil
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		lastSwing[player] = nil
+		combos[player] = nil
+		lastWeakSpot[player] = nil
 	end)
 end
 

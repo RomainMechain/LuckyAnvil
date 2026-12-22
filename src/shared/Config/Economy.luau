@@ -10,7 +10,19 @@ return table.freeze({
 		-- Récolte par coups : chaque nœud a des PV (Config/Resources, champ hp) ; chaque coup retire les
 		-- dégâts de l'outil équipé (ServerStorage/Equipment). Temps de casse = ceil(hp / dégâts) × SwingInterval.
 		-- PROVISOIRE : réglé pour retrouver à peu près les anciens temps de casse (4 s à mains nues).
-		SwingInterval = 0.5, -- secondes entre deux coups
+		SwingInterval = 0.5, -- secondes entre deux coups, sans combo
+		-- Combo (Shared/Combo) : enchaîner les coups, même d'un nœud à l'autre, accélère la cadence
+		Combo = table.freeze({
+			Window = 2.5, -- secondes sans coup avant de perdre le combo
+			Max = 12,
+			Speedup = 0.36, -- cadence au combo maximal : intervalle réduit de 36 %
+			HeavyEvery = 3, -- un coup sur trois est un coup lourd
+			HeavyMult = 1.5,
+		}),
+		-- Point faible : marque lumineuse sur le nœud, à viser. Le serveur ne peut pas vérifier la visée du
+		-- joueur : il limite donc le bonus et l'intervalle entre deux points faibles.
+		WeakSpotMult = 1.5,
+		WeakSpotInterval = 0.45,
 		HitRange = 11, -- distance max (studs) entre le joueur et le bord du nœud
 		LuckyHitChance = 0.1, -- « LUCKY HIT » : dégâts multipliés
 		LuckyHitMult = 2,

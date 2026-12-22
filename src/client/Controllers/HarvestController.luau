@@ -2,7 +2,7 @@
 -- Récolte côté client : viser un nœud, frapper, et jouer les effets.
 --
 -- Entrée : les Tools des objets équipés (EquipmentService). Tool.Activated marche pareil au clic, au tap et
--- à la gâchette de manette ; garder appuyé enchaîne les coups. L'objet en main change tout seul : hache sur un
+-- à la gâchette de manette ; garder appuyé enchaîne les coups (combo : Shared/Combo). Viser la marque lumineuse (point faible) fait plus de dégâts. L'objet en main change tout seul : hache sur un
 -- arbre, pioche sur un minerai (ou mains nues), puis retour à l'arme après quelques secondes sans frapper. Le client choisit la cible (nœud sous le
 -- doigt ou la souris, sinon le plus proche) et envoie seulement « je frappe ce nœud » au serveur, qui
 -- vérifie tout et calcule les dégâts. Les effets arrivent par HarvestFx, pour tous les joueurs :
@@ -11,7 +11,6 @@
 --   BagFull : message « sac plein »
 
 local CollectionService = game:GetService("CollectionService")
-local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -27,6 +26,8 @@ local C = require(UI:WaitForChild("Components"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local SwingAnimator = require(script.Parent.Parent:WaitForChild("SwingAnimator"))
+local HarvestEffects = require(script.Parent.Parent:WaitForChild("HarvestEffects"))
+local Combo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combo"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 
 local NODE_TAG = "HarvestNode"
@@ -35,8 +36,8 @@ local IDLE_RETURN = 2.5 -- secondes sans frapper avant de reprendre l'arme
 local EQUIP_DELAY = 0.12 -- le temps que le nouvel objet arrive en main
 local SWING = Economy.Harvest.SwingInterval
 local RANGE = Economy.Harvest.HitRange
-local HIT_SOUNDS: { [string]: string } =
-	{ Wood = "HitWood", Stone = "HitStone", Ore = "HitOre", Crystal = "HitCrystal" }
+local WEAK_RADIUS = { Mouse = 40, Touch = 62, Gamepad = 95 } -- tolérance de visée du point faible (pixels)
+local WEAK_DELAY = 0.16 -- le point faible suivant apparaît un instant après
 
 local player = Players.LocalPlayer
 local HarvestController = {}
@@ -46,7 +47,8 @@ local equipped: Tool? = nil -- un de nos Tools, en main
 local tools: { [string]: Tool } = {} -- emplacement -> Tool (sac à dos ou main)
 local watched: { [Tool]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local lastHarvest = 0
-local lastFire = 0 -- dernier coup envoyé au serveur
+local combo = Combo.new() -- même calcul que le serveur
+local queued = false -- appui reçu pendant un coup : enchaîne sur le suivant (taps rapides sur mobile)
 local holding = false
 local swinging = false
 local pointer: Vector2? = nil -- dernière position de la souris ou du doigt (écran)
@@ -125,443 +127,25 @@ local function pickTarget(): Instance?
 	return best
 end
 
--- ===== Effets =====
-
-local basePivots: { [Instance]: CFrame } = {}
-
--- Le nœud tremble quelques images (côté client seulement, puis il revient exactement à sa place).
-local function shake(node: Instance, strength: number)
-	if not node:IsA("Model") then
-		return
-	end
-	local base = basePivots[node] or node:GetPivot()
-	basePivots[node] = base
-	task.spawn(function()
-		for i = 4, 1, -1 do
-			local amount = strength * i / 4
-			node:PivotTo(
-				base
-					* CFrame.new((math.random() - 0.5) * amount, 0, (math.random() - 0.5) * amount)
-					* CFrame.Angles(0, 0, (math.random() - 0.5) * amount * 0.1)
-			)
-			task.wait(0.03)
-		end
-		node:PivotTo(base)
-	end)
-end
-
--- Couleurs et matériaux visibles du nœud (pour les éclats).
-local function nodeLooks(node: Instance): { BasePart }
-	local looks = {}
-	for _, part in node:GetDescendants() do
-		if part:IsA("BasePart") and part.Name ~= "Hitbox" then
-			local transparency = (part:GetAttribute("OriginalTransparency") or part.Transparency) :: number
-			if transparency < 1 then
-				table.insert(looks, part)
-			end
-		end
-	end
-	return looks
-end
-
-local function burst(position: Vector3, color: Color3, count: number, speed: number, size: number)
-	local attachment = Instance.new("Attachment")
-	attachment.WorldPosition = position
-	attachment.Parent = workspace.Terrain
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Enabled = false
-	emitter.Color = ColorSequence.new(color)
-	emitter.Lifetime = NumberRange.new(0.4, 0.8)
-	emitter.Speed = NumberRange.new(speed * 0.5, speed)
-	emitter.SpreadAngle = Vector2.new(70, 70)
-	emitter.Acceleration = Vector3.new(0, -40, 0)
-	emitter.Rotation = NumberRange.new(0, 360)
-	emitter.RotSpeed = NumberRange.new(-300, 300)
-	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, size),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	emitter.Parent = attachment
-	emitter:Emit(count)
-	Debris:AddItem(attachment, 1.5)
-end
-
-local function sparkle(position: Vector3, color: Color3)
-	local attachment = Instance.new("Attachment")
-	attachment.WorldPosition = position
-	attachment.Parent = workspace.Terrain
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Enabled = false
-	emitter.Color = ColorSequence.new(color)
-	emitter.LightEmission = 1
-	emitter.Lifetime = NumberRange.new(0.5, 0.9)
-	emitter.Speed = NumberRange.new(6, 14)
-	emitter.SpreadAngle = Vector2.new(180, 180)
-	emitter.Drag = 4
-	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.6),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	emitter.Parent = attachment
-	emitter:Emit(24)
-	Debris:AddItem(attachment, 1.5)
-end
-
--- Morceaux qui volent quand le nœud casse (pièces physiques locales, qui s'estompent).
-local function chunks(node: Instance, center: Vector3)
-	local looks = nodeLooks(node)
-	if #looks == 0 then
-		return
-	end
-	for _ = 1, 10 do
-		local look = looks[math.random(1, #looks)]
-		local chunk = Instance.new("Part")
-		local s = 0.5 + math.random() * 0.7
-		chunk.Size = Vector3.new(s, s * (0.6 + math.random() * 0.6), s)
-		chunk.Color = look.Color
-		chunk.Material = look.Material
-		chunk.CanQuery = false
-		chunk.CanTouch = false
-		chunk.CFrame = CFrame.new(center + Vector3.new(math.random() - 0.5, math.random(), math.random() - 0.5) * 2)
-			* CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
-		chunk.AssemblyLinearVelocity =
-			Vector3.new((math.random() - 0.5) * 30, 18 + math.random() * 14, (math.random() - 0.5) * 30)
-		chunk.AssemblyAngularVelocity = Vector3.new(math.random() * 20, math.random() * 20, math.random() * 20)
-		chunk.Parent = workspace
-		task.delay(1, function()
-			TweenService:Create(chunk, TweenInfo.new(0.5), { Transparency = 1, Size = chunk.Size * 0.3 }):Play()
-		end)
-		Debris:AddItem(chunk, 1.6)
-	end
-end
-
--- Texte qui monte et s'efface au-dessus d'un point du monde (dégâts, « +1 Copper »).
-local function floatingText(position: Vector3, text: string, color: Color3, size: number, rise: number?)
-	local holder = Instance.new("Attachment")
-	holder.WorldPosition = position
-	holder.Parent = workspace.Terrain
-	local billboard: BillboardGui = C.new("BillboardGui", {
-		Size = UDim2.fromOffset(260, 70),
-		AlwaysOnTop = true,
-		LightInfluence = 0,
-		Adornee = holder,
-		Parent = holder,
-	})
-	local label = C.title(text, size, color, {
-		Size = UDim2.fromScale(1, 1),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = billboard,
-	})
-	local scale: UIScale = C.new("UIScale", { Scale = 0.4, Parent = label })
-	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
-		:Play()
-	TweenService:Create(billboard, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		StudsOffsetWorldSpace = Vector3.new((math.random() - 0.5) * 1.5, rise or 3, 0),
-	}):Play()
-	task.delay(0.55, function()
-		TweenService:Create(label, TweenInfo.new(0.35), { TextTransparency = 1 }):Play()
-		for _, stroke in label:GetChildren() do
-			if stroke:IsA("UIStroke") then
-				TweenService:Create(stroke, TweenInfo.new(0.35), { Transparency = 1 }):Play()
-			end
-		end
-	end)
-	Debris:AddItem(holder, 1)
-end
-
--- Flash blanc sur le nœud frappé (Highlight très court)
-local function flash(node: Instance)
-	local highlight = Instance.new("Highlight")
-	highlight.FillColor = Color3.new(1, 1, 1)
-	highlight.FillTransparency = 0.45
-	highlight.OutlineTransparency = 1
-	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-	highlight.Adornee = node
-	highlight.Parent = node
-	TweenService:Create(highlight, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		FillTransparency = 1,
-	}):Play()
-	Debris:AddItem(highlight, 0.2)
-end
-
--- Étincelles de métal sur la pierre et les minerais : traits lumineux rapides qui retombent
-local function sparks(position: Vector3, toward: Vector3, color: Color3)
-	local attachment = Instance.new("Attachment")
-	attachment.WorldCFrame = CFrame.lookAt(position, position + toward) * CFrame.Angles(-math.pi / 2, 0, 0)
-	attachment.Parent = workspace.Terrain
-	local emitter = Instance.new("ParticleEmitter")
-	emitter.Enabled = false
-	emitter.Color = ColorSequence.new(color, Color3.fromRGB(255, 140, 40))
-	emitter.LightEmission = 1
-	emitter.LightInfluence = 0
-	emitter.Lifetime = NumberRange.new(0.18, 0.35)
-	emitter.Speed = NumberRange.new(18, 34)
-	emitter.SpreadAngle = Vector2.new(55, 55)
-	emitter.Acceleration = Vector3.new(0, -60, 0)
-	emitter.Orientation = Enum.ParticleOrientation.VelocityParallel
-	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.18),
-		NumberSequenceKeypoint.new(1, 0),
-	})
-	emitter.Squash = NumberSequence.new(-2.5) -- étirées dans le sens de la vitesse
-	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	emitter.Parent = attachment
-	emitter:Emit(14)
-	Debris:AddItem(attachment, 0.8)
-end
-
--- Copeaux de bois : petites lamelles physiques qui sautent du tronc
-local function woodChips(position: Vector3, toward: Vector3, color: Color3)
-	for _ = 1, 5 do
-		local chip = Instance.new("Part")
-		chip.Size = Vector3.new(0.5 + math.random() * 0.3, 0.12, 0.25 + math.random() * 0.2)
-		chip.Color = color:Lerp(Color3.fromRGB(235, 200, 140), 0.45) -- bois clair de l'intérieur
-		chip.Material = Enum.Material.Wood
-		chip.CanCollide = false
-		chip.CanQuery = false
-		chip.CanTouch = false
-		chip.CastShadow = false
-		chip.CFrame = CFrame.new(position) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
-		local side = Vector3.new(-toward.Z, 0, toward.X) * (math.random() - 0.5) * 16
-		chip.AssemblyLinearVelocity = toward * (10 + math.random() * 8)
-			+ side
-			+ Vector3.new(0, 12 + math.random() * 8, 0)
-		chip.AssemblyAngularVelocity = Vector3.new(math.random() * 30, math.random() * 30, math.random() * 30)
-		chip.Parent = workspace
-		TweenService
-			:Create(chip, TweenInfo.new(0.35, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.45), {
-				Transparency = 1,
-			})
-			:Play()
-		Debris:AddItem(chip, 0.85)
-	end
-end
-
-local baseFov: number? = nil
-
--- Petit « zoom » de la caméra à l'impact : le champ de vision se resserre puis revient
-local function fovPunch(amount: number)
-	local camera = workspace.CurrentCamera
-	baseFov = baseFov or camera.FieldOfView
-	local base = baseFov :: number
-	camera.FieldOfView = base - amount
-	local tween = TweenService:Create(camera, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		FieldOfView = base,
-	})
-	tween.Completed:Once(function(state)
-		if state == Enum.PlaybackState.Completed then
-			baseFov = nil
-		end
-	end)
-	tween:Play()
-end
-
-local function cameraKick(strength: number)
-	local camera = workspace.CurrentCamera
-	task.spawn(function()
-		for i = 3, 1, -1 do
-			local amount = strength * i / 3
-			camera.CFrame *= CFrame.Angles((math.random() - 0.5) * amount, (math.random() - 0.5) * amount, 0)
-			RunService.RenderStepped:Wait()
-		end
-	end)
-end
-
--- Point d'impact : sur le bord du nœud, du côté du joueur qui frappe, à mi-hauteur de la hitbox.
-local function impactPoint(node: Instance, hitter: Player?): Vector3?
-	local anchor = anchorOf(node)
-	if not anchor then
-		return nil
-	end
-	local center = anchor.Position
-	local character = hitter and hitter.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") then
-		local offset = root.Position - center
-		local flat = Vector3.new(offset.X, 0, offset.Z)
-		if flat.Magnitude > 0.1 then
-			local radius = math.max(anchor.Size.X, anchor.Size.Z) / 2
-			return center + flat.Unit * radius * 0.7 + Vector3.new(0, math.min(anchor.Size.Y / 2, 2) - 1, 0)
-		end
-	end
-	return center
-end
-
-local function mainColor(node: Instance): Color3
-	local looks = nodeLooks(node)
-	local best, bestVolume = Color3.new(0.6, 0.6, 0.6), 0
-	for _, part in looks do
-		local volume = part.Size.X * part.Size.Y * part.Size.Z
-		if volume > bestVolume then
-			best, bestVolume = part.Color, volume
-		end
-	end
-	return best
-end
-
--- Ressenti de l'impact : flash, étincelles ou copeaux, éclats, son. Pour nos propres coups, il est joué dès
--- l'instant d'impact de l'animation, sans attendre la réponse du serveur (sinon le lag mobile se sent).
-local function impactFeel(node: Instance, hitter: Player)
-	local point = impactPoint(node, hitter)
-	if not point then
-		return
-	end
-	local resource = Resources[node:GetAttribute("Resource") :: string]
-	local kind = resource and resource.hitKind or "Stone"
-	local character = hitter.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local away = if root and root:IsA("BasePart") then point - root.Position else Vector3.yAxis
-	away = Vector3.new(away.X, 0, away.Z)
-	away = if away.Magnitude > 0.01 then -away.Unit else Vector3.zAxis -- vers celui qui frappe
-	local color = mainColor(node)
-	flash(node)
-	if kind == "Wood" then
-		woodChips(point, away, color)
-	else
-		sparks(point, away + Vector3.new(0, 0.6, 0), if kind == "Crystal" then color else Color3.fromRGB(255, 230, 150))
-	end
-	burst(point, color, 6, 22, 0.45)
-	SoundController.play(HIT_SOUNDS[kind] or "HitStone", point, 0.08)
-	if hitter == player then
-		cameraKick(0.014)
-		fovPunch(1.6)
-	end
-end
-
 local function styleOf(tool: Instance?): string
 	local slot = tool and tool:GetAttribute(TOOL_ATTRIBUTE)
 	return if typeof(slot) == "string" then slot else "Hands"
 end
 
-local function onHit(node: Instance, hitter: Player, damage: number, lucky: boolean)
-	local point = impactPoint(node, hitter)
-	if not point then
-		return
-	end
+-- Coup annoncé par le serveur
+local function onHit(node: Instance, hitter: Player, info: HarvestEffects.HitInfo)
 	if hitter ~= player then
 		-- Coup d'un autre joueur : on joue son geste (à partir de l'impact) et le ressenti
 		local character = hitter.Character
 		if character then
 			local style = styleOf(character:FindFirstChildOfClass("Tool"))
-			SwingAnimator.play(character, style, SwingAnimator.impactTime(style))
+			SwingAnimator.play(character, style, info.gesture, 1, SwingAnimator.impactTime(style, info.gesture))
 		end
-		impactFeel(node, hitter)
-	end
-	shake(node, if lucky then 0.6 else 0.3)
-	if lucky then
-		sparkle(point, Theme.Colors.Gold)
-		SoundController.play("LuckyHit", point)
-		floatingText(point + Vector3.new(0, 1.5, 0), `LUCKY HIT! -{damage}`, Theme.Colors.Gold, 34, 4)
+		HarvestEffects.impact(node, hitter, Combo.isHeavy(info.gesture))
 	else
-		floatingText(point + Vector3.new(0, 1, 0), `-{damage}`, Theme.Colors.Text, 30)
-	end
-	if hitter == player then
 		hasHitOnce = true
-		if lucky then
-			cameraKick(0.025)
-			fovPunch(3)
-		end
 	end
-end
-
-type BreakInfo = { name: string, qty: number, xp: number, icon: string?, color: Color3? }
-
--- La ressource vole du nœud jusqu'au joueur, puis « +1 Copper » s'affiche.
-local function collect(from: Vector3, info: BreakInfo)
-	local root = rootPart()
-	if not root then
-		return
-	end
-	local carrier = Instance.new("Part")
-	carrier.Anchored = true
-	carrier.CanCollide = false
-	carrier.CanQuery = false
-	carrier.CanTouch = false
-	carrier.Transparency = 1
-	carrier.Size = Vector3.one * 0.2
-	carrier.Position = from
-	carrier.Parent = workspace
-	local billboard: BillboardGui = C.new("BillboardGui", {
-		Size = UDim2.fromOffset(64, 64),
-		AlwaysOnTop = true,
-		Adornee = carrier,
-		Parent = carrier,
-	})
-	if info.icon then
-		C.new("ImageLabel", {
-			Image = info.icon,
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			Parent = billboard,
-		})
-	else
-		C.new("Frame", {
-			BackgroundColor3 = info.color or Theme.Colors.Yellow,
-			Size = UDim2.fromScale(0.6, 0.6),
-			Position = UDim2.fromScale(0.2, 0.2),
-			Parent = billboard,
-		}, { C.corner(10), C.stroke(3, Theme.Colors.Outline) })
-	end
-	-- Petit saut vers le haut, puis aspiration vers le joueur
-	local up = from + Vector3.new(0, 3, 0)
-	local rise = TweenService:Create(carrier, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Position = up,
-	})
-	rise:Play()
-	rise.Completed:Wait()
-	local start = os.clock()
-	local duration = 0.35
-	while true do
-		local t = math.min((os.clock() - start) / duration, 1)
-		local currentRoot = rootPart()
-		if not currentRoot then
-			break
-		end
-		carrier.Position = up:Lerp(currentRoot.Position + Vector3.new(0, 1, 0), t * t)
-		billboard.Size = UDim2.fromOffset(64 - 28 * t, 64 - 28 * t)
-		if t >= 1 then
-			break
-		end
-		RunService.RenderStepped:Wait()
-	end
-	carrier:Destroy()
-	SoundController.play("Collect")
-	local head = rootPart()
-	if head then
-		floatingText(
-			head.Position + Vector3.new(0, 3, 0),
-			`+{info.qty} {info.name}`,
-			info.color or Theme.Colors.Green,
-			30
-		)
-		task.delay(0.25, function()
-			local again = rootPart()
-			if again and info.xp > 0 then
-				floatingText(again.Position + Vector3.new(0, 2, 0), `+{info.xp} XP`, Theme.Colors.Purple, 24)
-			end
-		end)
-	end
-end
-
-local function onBreak(node: Instance, breaker: Player, info: BreakInfo)
-	local anchor = anchorOf(node)
-	if not anchor then
-		return
-	end
-	local center = anchor.Position
-	basePivots[node] = nil
-	chunks(node, center)
-	burst(center, mainColor(node), 20, 30, 0.8)
-	if info.color then
-		sparkle(center, info.color)
-	end
-	SoundController.play("Break", center, 0.05)
-	if breaker == player then
-		cameraKick(0.03)
-		task.spawn(collect, center, info)
-	end
+	HarvestEffects.hit(node, hitter, info)
 end
 
 local function onBagFull()
@@ -612,60 +196,210 @@ local function hold(slot: string): boolean
 	return true
 end
 
+-- ===== Point faible =====
+
+type WeakSpot = { node: Instance, position: Vector3, readyAt: number }
+
+local weakSpot: WeakSpot? = nil
+local weakGui: BillboardGui
+local weakHolder: Attachment
+local weakScale: UIScale
+
+-- Place un point faible sur la face du nœud tournée vers le joueur
+local function placeWeakSpot(node: Instance)
+	local root = rootPart()
+	local anchor = anchorOf(node)
+	if not root or not anchor then
+		return
+	end
+	local offset = root.Position - anchor.Position
+	local side = math.atan2(offset.X, offset.Z) + math.rad(math.random(-50, 50))
+	local direction = Vector3.new(math.sin(side), 0, math.cos(side))
+	local bottom = anchor.Position.Y - anchor.Size.Y / 2
+	local height = bottom + math.min(anchor.Size.Y, 5.5) * (0.35 + math.random() * 0.45)
+	local center = Vector3.new(anchor.Position.X, height, anchor.Position.Z)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { node }
+	local hit = workspace:Raycast(center + direction * 14, direction * -14, params)
+	weakSpot = {
+		node = node,
+		position = if hit then hit.Position + direction * 0.15 else center + direction * anchor.Size.X * 0.4,
+		readyAt = os.clock() + WEAK_DELAY,
+	}
+end
+
+local function buildWeakSpot()
+	weakHolder = Instance.new("Attachment")
+	weakHolder.Name = "WeakSpot"
+	weakHolder.Parent = workspace.Terrain
+	weakGui = C.new("BillboardGui", {
+		Name = "WeakSpot",
+		Size = UDim2.fromOffset(64, 64),
+		AlwaysOnTop = true,
+		LightInfluence = 0,
+		Active = false,
+		Enabled = false,
+		Adornee = weakHolder,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+	local ring = C.new("Frame", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(44, 44),
+		Parent = weakGui,
+	}, { C.corner(999), C.stroke(5, Theme.Colors.Orange) })
+	weakScale = C.new("UIScale", { Scale = 1, Parent = ring })
+	C.new("Frame", {
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(16, 16),
+		Parent = weakGui,
+	}, { C.corner(999), C.stroke(4, Theme.Colors.Orange) })
+end
+
+-- Le joueur vise-t-il le point faible ? (souris ou doigt ; à la manette, le centre de l'écran)
+local function aimsWeakSpot(node: Instance): boolean
+	local spot = weakSpot
+	if not spot or spot.node ~= node or os.clock() < spot.readyAt then
+		return false
+	end
+	local camera = workspace.CurrentCamera
+	local screen, visible = camera:WorldToScreenPoint(spot.position)
+	if not visible then
+		return false
+	end
+	local input = UserInputService.PreferredInput
+	local aim, radius = pointer, WEAK_RADIUS.Mouse
+	if input == Enum.PreferredInput.Gamepad then
+		aim, radius = camera.ViewportSize / 2, WEAK_RADIUS.Gamepad
+	elseif input == Enum.PreferredInput.Touch then
+		radius = WEAK_RADIUS.Touch
+	end
+	return aim ~= nil and (aim - Vector2.new(screen.X, screen.Y)).Magnitude <= radius
+end
+
+-- ===== Affichage du combo =====
+
+local comboHolder: Frame
+local comboLabel: TextLabel
+local comboBar: Frame
+local comboScale: UIScale
+
+local function buildCombo()
+	comboHolder = C.new("Frame", {
+		Name = "Combo",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0.5, 170, 0.42, 0),
+		Size = UDim2.fromOffset(220, 90),
+		Rotation = -5,
+		Visible = false,
+		Parent = UIController.layers().hud,
+	})
+	comboScale = C.new("UIScale", { Scale = 1, Parent = comboHolder })
+	comboLabel = C.title("", 46, Theme.Colors.Yellow, {
+		Size = UDim2.new(1, 0, 0, 52),
+		Parent = comboHolder,
+	})
+	local _, fill = C.progress(Theme.Colors.Orange, {
+		Size = UDim2.fromOffset(150, 12),
+		Position = UDim2.fromOffset(2, 58),
+		Parent = comboHolder,
+	})
+	comboBar = fill
+end
+
+local function showCombo()
+	if combo.count < 2 then
+		return
+	end
+	local rules = Economy.Harvest.Combo
+	comboLabel.Text = if combo.count >= rules.Max then "MAX COMBO!" else `COMBO x{combo.count}`
+	comboLabel.TextColor3 = Theme.Colors.Yellow:Lerp(Theme.Colors.Red, combo.count / rules.Max)
+	comboHolder.Visible = true
+	comboScale.Scale = 1.35
+	TweenService:Create(comboScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		:Play()
+end
+
+-- ===== Coup =====
+
 -- Joue le geste de l'objet en main (SwingAnimator) ; renvoie l'instant de l'impact
-local function playSwing(tool: Tool): number
+local function playSwing(tool: Tool, gesture: number, speed: number): number
 	local style = styleOf(tool)
 	local character = player.Character
 	if character then
-		SwingAnimator.play(character, style)
+		SwingAnimator.play(character, style, gesture, speed)
 	end
-	return SwingAnimator.impactTime(style)
+	local windup, impact =
+		SwingAnimator.windupTime(style, gesture, speed), SwingAnimator.impactTime(style, gesture, speed)
+	HarvestEffects.trail(tool, windup, impact - windup + 0.05)
+	return impact
 end
 
+-- Un coup complet ; se termine à l'instant de l'impact
 local function swing()
+	local now = os.clock()
 	local node = pickTarget()
-	if not node then
-		if equipped then
-			playSwing(equipped) -- coup dans le vide
-		end
-		return
-	end
-	if hold(slotFor(node)) then
+	if node and hold(slotFor(node)) then
 		task.wait(EQUIP_DELAY)
 	end
-	if not equipped then
+	local tool = equipped
+	if not tool then
+		return
+	end
+	local interval = Combo.interval(combo, now, SWING)
+	local gesture = Combo.nextGesture(combo, now)
+	local speed = SWING / interval
+	if not node then
+		playSwing(tool, math.random(1, 2), 1) -- coup dans le vide
+		task.wait(SWING)
 		return
 	end
 	local state = ClientState.current
 	if state and state.bag.used >= state.bag.size then
 		onBagFull()
+		task.wait(SWING)
 		return
 	end
 	faceTarget(node)
 	lastHarvest = os.clock()
-	-- Le coup part à l'instant où l'outil touche le nœud
-	task.wait(playSwing(equipped))
-	if not node.Parent or not equipped or equipped.Parent ~= player.Character then
+	-- Prochain impact au plus tôt `interval` après le précédent (le serveur refuse les coups trop rapprochés)
+	local impactIn = SwingAnimator.impactTime(styleOf(tool), gesture, speed)
+	local early = combo.last + interval + 0.02 - (os.clock() + impactIn)
+	if early > 0 then
+		task.wait(early)
+	end
+	task.wait(playSwing(tool, gesture, speed))
+	if not node.Parent or not isAlive(node) or equipped ~= tool or tool.Parent ~= player.Character then
 		return
 	end
-	impactFeel(node, player)
-	lastFire = os.clock()
-	hitRemote:FireServer(node)
+	local spot = weakSpot
+	local weak = aimsWeakSpot(node)
+	HarvestEffects.impact(node, player, Combo.isHeavy(gesture), if weak and spot then spot.position else nil)
+	combo = Combo.hit(combo, os.clock(), weak)
+	showCombo()
+	hitRemote:FireServer(node, weak)
+	if weak then
+		SoundController.play("Collect")
+		placeWeakSpot(node)
+	end
 end
 
 local function startSwinging()
 	if swinging then
+		queued = true
 		return
 	end
 	swinging = true
-	while holding and equipped and equipped.Parent == player.Character do
-		local start = os.clock()
+	repeat
+		queued = false
 		swing()
-		-- Prochain impact au plus tôt SWING après le dernier coup envoyé (le serveur refuse les coups trop rapprochés)
-		local nextStart =
-			math.max(start + SWING + 0.02, lastFire + SWING + 0.02 - SwingAnimator.impactTime(styleOf(equipped)))
-		task.wait(math.max(0, nextStart - os.clock()))
-	end
+		task.wait()
+	until not (holding or queued) or not equipped or equipped.Parent ~= player.Character
 	swinging = false
 end
 
@@ -784,11 +518,11 @@ local function hintText(): string
 	end
 	local input = UserInputService.PreferredInput
 	if input == Enum.PreferredInput.Touch then
-		return "Tap to mine"
+		return "Tap the glowing mark!"
 	elseif input == Enum.PreferredInput.Gamepad then
-		return "Press R2 to mine"
+		return "Hold R2 to mine"
 	end
-	return "Click to mine"
+	return "Hold click, aim at the mark!"
 end
 
 local function updateTarget()
@@ -797,7 +531,20 @@ local function updateTarget()
 	if not node or not anchor then
 		targetGui.Enabled = false
 		highlight.Enabled = false
+		weakSpot = nil
 		return
+	end
+	-- Point faible : replacé si on change de nœud ou si on tourne autour
+	local spot = weakSpot
+	local root = rootPart()
+	if not spot or spot.node ~= node then
+		placeWeakSpot(node)
+	elseif root then
+		local a, b = spot.position - anchor.Position, root.Position - anchor.Position
+		local facing = Vector3.new(a.X, 0, a.Z).Unit:Dot(Vector3.new(b.X, 0, b.Z).Unit)
+		if facing < 0.15 then
+			placeWeakSpot(node)
+		end
 	end
 	targetGui.Adornee = anchor
 	targetGui.StudsOffsetWorldSpace = Vector3.new(0, anchor.Size.Y / 2 + 2.5, 0)
@@ -830,13 +577,15 @@ end
 
 function HarvestController:Start()
 	buildTargetGui()
+	buildWeakSpot()
+	buildCombo()
 
 	local fxRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("HarvestFx") :: RemoteEvent
-	fxRemote.OnClientEvent:Connect(function(kind: string, node: Instance?, who: Player?, a: any, b: any)
+	fxRemote.OnClientEvent:Connect(function(kind: string, node: Instance?, who: Player?, info: any)
 		if kind == "Hit" and node and who then
-			onHit(node, who, a, b)
+			onHit(node, who, info)
 		elseif kind == "Break" and node and who then
-			onBreak(node, who, a)
+			HarvestEffects.broke(node, who, info)
 		elseif kind == "BagFull" then
 			onBagFull()
 		end
@@ -876,6 +625,20 @@ function HarvestController:Start()
 
 	local elapsed = 0
 	RunService.Heartbeat:Connect(function(dt)
+		local now = os.clock()
+		local spot = weakSpot
+		weakGui.Enabled = spot ~= nil and now >= spot.readyAt
+		if spot then
+			weakHolder.WorldPosition = spot.position
+			weakScale.Scale = 1 + math.sin(now * 9) * 0.14
+		end
+		if comboHolder.Visible then
+			local left = 1 - (now - combo.last) / Economy.Harvest.Combo.Window
+			C.setProgress(comboBar, math.clamp(left, 0, 1))
+			if left <= 0 then
+				comboHolder.Visible = false
+			end
+		end
 		elapsed += dt
 		if elapsed >= 0.1 then
 			elapsed = 0

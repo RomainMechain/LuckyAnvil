@@ -126,6 +126,10 @@ function UIController.isOpen(name: string): boolean
 	return openWindow == name
 end
 
+function UIController.anyOpen(): boolean
+	return openWindow ~= nil
+end
+
 function UIController.close()
 	if openWindow then
 		windows[openWindow].frame.Visible = false

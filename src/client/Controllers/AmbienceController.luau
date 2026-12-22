@@ -483,6 +483,9 @@ local function showTitle(place: World.Place)
 end
 
 local function updatePlace(position: Vector3)
+	if UIController.anyOpen() then
+		return -- le titre attendra que la fenêtre soit fermée
+	end
 	local place = AmbienceController.placeAt(position)
 	local id = if place then place.id else nil
 	if id == currentPlace then
