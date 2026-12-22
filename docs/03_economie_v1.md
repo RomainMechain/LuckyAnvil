@@ -104,7 +104,7 @@ La série dure 7 jours. Le 2e jour est le plus fort, pour donner une vraie raiso
 | 6 | 1 potion de chance |
 | 7 | 2 Éclats anciens et 1 000 pièces |
 
-Après le jour 7, la série recommence. Un joueur qui a déjà la pioche reçoit 1 000 pièces à la place.
+Après le jour 7, la série recommence, et un badge « Fidèle » s'affiche dans la vitrine du joueur (pas encore codé). Un joueur qui a déjà la pioche reçoit 1 000 pièces à la place.
 
 ## Forge : malchance, maîtrise et recyclage
 
