@@ -484,6 +484,7 @@ end
 
 local function updatePlace(position: Vector3)
 	if UIController.anyOpen() then
+		titleHolder.Visible = false -- ne pas passer par-dessus la fenêtre
 		return -- le titre attendra que la fenêtre soit fermée
 	end
 	local place = AmbienceController.placeAt(position)

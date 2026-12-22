@@ -9,7 +9,7 @@
 -- Economy.Harvest.WrongToolMult). Arme : en main au repos, pour les monstres plus tard.
 -- PROVISOIRE : bases des armes proposées en attendant le combat (aucun chiffre dans les docs).
 
-export type Slot = "Pickaxe" | "Axe" | "Weapon"
+export type Slot = "Pickaxe" | "Axe" | "Weapon" | "Trinket"
 
 export type EquipmentDef = {
 	slot: Slot,
@@ -47,9 +47,11 @@ local ById: { [string]: EquipmentDef } = {
 	BimetalSword = def("Weapon", 10),
 	QuartzSword = def("Weapon", 10),
 	AncientBlade = def("Weapon", 14),
+	-- Bijou : porté, jamais en main ; seuls ses effets comptent
+	LuckTalisman = def("Trinket", 0),
 }
 
 return table.freeze({
-	Slots = table.freeze({ "Pickaxe", "Axe", "Weapon" } :: { Slot }),
+	Slots = table.freeze({ "Pickaxe", "Axe", "Weapon", "Trinket" } :: { Slot }),
 	ById = table.freeze(ById),
 })

@@ -23,6 +23,7 @@ local SLOT_LABEL: { [string]: string } = {
 	Pickaxe = "PICKAXE · ore, stone, crystals",
 	Axe = "AXE · wood",
 	Weapon = "WEAPON · in hand when idle",
+	Trinket = "TRINKET · always worn",
 }
 
 type Tab = "Materials" | "Items" | "Boosts"
@@ -143,6 +144,9 @@ end
 -- Dégâts de l'objet, comparés à celui déjà équipé au même emplacement
 local function damageLine(item: ClientState.Item): string
 	local slot = item.slot :: string
+	if slot == "Trinket" then
+		return `{SLOT_LABEL[slot]}\nIts effect works while equipped`
+	end
 	local line = `{SLOT_LABEL[slot] or slot}\nDAMAGE <font color="#ffc21f">{formatDamage(item.damage)}</font>`
 	local state = ClientState.current
 	local currentUid = state and state.equipped[slot]

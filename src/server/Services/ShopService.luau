@@ -16,6 +16,7 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Economy = require(Config:WaitForChild("Economy"))
 local Resources = require(Config:WaitForChild("Resources"))
 local Rarities = require(Config:WaitForChild("Rarities"))
+local Traits = require(Config:WaitForChild("Traits"))
 local Consumables = require(Config:WaitForChild("Consumables"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
@@ -66,7 +67,8 @@ function ShopService.stackPrice(stackId: string): number
 	return math.max(1, math.floor(rawValue(info.baseId) * info.variant.sellMult + 0.5))
 end
 
--- Prix d'un objet fini : 1,5 × valeur des ressources × rareté (× 2 pour une recette cachée).
+-- Prix d'un objet fini : 1,5 × valeur des ressources × rareté (× 2 pour une recette cachée,
+-- + 20 % avec le trait Prosperous).
 function ShopService.itemPrice(item: DataService.Item): number
 	local recipe = Recipes.ById[item.id]
 	local rarity = Rarities.ById[item.rarity]
@@ -76,6 +78,9 @@ function ShopService.itemPrice(item: DataService.Item): number
 	local price = Economy.Sell.ItemValueMult * rawValue(item.id) * rarity.sellMult
 	if recipe.hidden then
 		price *= Economy.Sell.HiddenRecipeMult
+	end
+	if table.find(item.traits, "Prosperous") then
+		price *= 1 + Traits.ById.Prosperous.value
 	end
 	return math.max(1, math.floor(price))
 end

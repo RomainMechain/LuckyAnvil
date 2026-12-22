@@ -33,6 +33,12 @@ local FX_ATTRIBUTE = "VariantFX"
 local DISTANCE_TOLERANCE = 6 -- marge pour la latence : le serveur voit le joueur un peu en retard
 local SWING_TOLERANCE = 0.8 -- on accepte un coup après 80 % de l'intervalle (gigue du réseau)
 
+-- Nœud d'événement : PV propres, tout le monde le frappe ensemble, chaque participant est récompensé
+export type EventRules = {
+	hp: number,
+	onBroken: (breaker: Player, contributions: { [Player]: number }) -> (),
+}
+
 type Node = {
 	instance: Instance,
 	anchor: BasePart,
@@ -43,6 +49,8 @@ type Node = {
 	hp: number,
 	lastHit: number,
 	alive: boolean,
+	event: EventRules?, -- nœud d'événement partagé (AncientEventService)
+	contributions: { [Player]: number }, -- dégâts infligés par joueur (événement seulement)
 	generation: number, -- incrémenté à chaque apparition : une réapparition programmée périmée est ignorée
 }
 
@@ -60,11 +68,15 @@ local function rootPosition(player: Player): Vector3?
 	return if root and root:IsA("BasePart") then root.Position else nil
 end
 
-local function rollVariant(): NodeVariants.VariantDef
+-- `luck` : effets de l'équipement du joueur qui a cassé le nœud (nil à la première apparition). Un nœud est partagé
+-- par tous : la chance de l'outil joue donc sur la repousse des nœuds que son porteur vient de casser.
+local function rollVariant(luck: EquipmentService.GearEffects?): NodeVariants.VariantDef
+	local ancient = NodeVariants.Ancient.chance * (if luck then luck.ancientNodeChanceMult else 1)
+	local pure = NodeVariants.Pure.chance * (if luck then luck.pureNodeChanceMult else 1)
 	local r = rng:NextNumber()
-	if r < NodeVariants.Ancient.chance then
+	if r < ancient then
 		return NodeVariants.Ancient
-	elseif r < NodeVariants.Ancient.chance + NodeVariants.Pure.chance then
+	elseif r < ancient + pure then
 		return NodeVariants.Pure
 	end
 	return NodeVariants.Normal
@@ -108,8 +120,50 @@ local function addFx(node: Node, effect: Instance)
 	effect.Parent = node.anchor
 end
 
--- Effets provisoires en attendant les modèles Pur / Ancien : étincelles pour Pur ; lumière, particules
--- et contour turquoise en plus pour Ancien.
+-- Minerai du nœud recoloré selon la variante (docs/04) : plus clair et brillant pour Pur, veines turquoise
+-- lumineuses pour Ancien. Les couleurs d'origine sont gardées pour la repousse suivante.
+local ORE_PIECES: { [string]: boolean } = {
+	Cuivre = true,
+	Cuivre_clair = true,
+	Fer_clair = true,
+	Fer_lame = true,
+	Argent = true,
+	Argent_clair = true,
+	Quartz = true,
+	Coeur = true,
+	Mousse = true,
+	Pierre_claire = true,
+}
+local originals: { [BasePart]: { color: Color3, material: Enum.Material, reflectance: number } } = setmetatable(
+	{},
+	{ __mode = "k" }
+) :: any
+
+local function recolor(instance: Instance, variant: NodeVariants.VariantDef)
+	for _, piece in instance:GetChildren() do
+		if not piece:IsA("BasePart") or not ORE_PIECES[piece.Name] then
+			continue
+		end
+		local original = originals[piece]
+		if not original then
+			original = { color = piece.Color, material = piece.Material, reflectance = piece.Reflectance }
+			originals[piece] = original
+		end
+		piece.Color = original.color
+		piece.Material = original.material
+		piece.Reflectance = original.reflectance
+		if variant.id == "Pure" and variant.color then
+			piece.Color = original.color:Lerp(variant.color, 0.45)
+			piece.Reflectance = 0.25
+		elseif variant.id == "Ancient" and variant.color then
+			piece.Color = variant.color
+			piece.Material = Enum.Material.Neon
+		end
+	end
+end
+
+-- Variante visible : minerai recoloré, étincelles pour Pur ; lumière, particules et contour turquoise en plus
+-- pour Ancien.
 local function applyVariant(node: Node, variant: NodeVariants.VariantDef)
 	node.variant = variant
 	node.instance:SetAttribute("Variant", variant.id)
@@ -119,6 +173,7 @@ local function applyVariant(node: Node, variant: NodeVariants.VariantDef)
 	)
 
 	clearVariantFx(node)
+	recolor(node.instance, variant)
 	local color = variant.color
 	if not color then
 		return
@@ -158,14 +213,14 @@ local function setHp(node: Node, hp: number)
 	node.instance:SetAttribute("Hp", hp)
 end
 
-local function spawnNode(node: Node, variant: NodeVariants.VariantDef?)
+local function spawnNode(node: Node, variant: NodeVariants.VariantDef?, luck: EquipmentService.GearEffects?)
 	node.generation += 1
 	node.alive = true
 	setHp(node, node.maxHp)
-	applyVariant(node, variant or rollVariant())
+	applyVariant(node, variant or rollVariant(luck))
 	setVisible(node.instance, true)
 	node.instance:SetAttribute("Alive", true)
-	if node.variant.id == "Ancient" then
+	if node.variant.id == "Ancient" and not node.event then
 		AnnounceService.announce(
 			`An Ancient {node.resource.name} node has appeared!`,
 			node.variant.color or Color3.new(1, 1, 1)
@@ -202,9 +257,10 @@ local function breakNode(player: Player, profile: DataService.Profile, node: Nod
 	end
 
 	local generation = node.generation
+	local luck = EquipmentService.effects(profile)
 	task.delay(Economy.Harvest.RespawnSeconds, function()
 		if node.instance.Parent and nodes[node.instance] == node and node.generation == generation then
-			spawnNode(node)
+			spawnNode(node, nil, luck)
 		end
 	end)
 end
@@ -246,13 +302,14 @@ local function hit(player: Player, target: unknown, aimed: unknown)
 	end
 
 	-- 3. Place dans le sac
-	if DataService.bagUsed(profile) + Economy.Harvest.YieldPerNode > DataService.bagSize(profile) then
+	local event = node.event
+	if not event and DataService.bagUsed(profile) + Economy.Harvest.YieldPerNode > DataService.bagSize(profile) then
 		fxRemote:FireClient(player, "BagFull")
 		return
 	end
 
 	-- 4. Dégâts : outil équipé adapté au nœud (hache sur le bois...), parfois un « LUCKY HIT »
-	if now - node.lastHit > Economy.Harvest.HpResetSeconds then
+	if not event and now - node.lastHit > Economy.Harvest.HpResetSeconds then
 		setHp(node, node.maxHp) -- nœud entamé puis abandonné : il a récupéré
 	end
 	node.lastHit = now
@@ -285,12 +342,24 @@ local function hit(player: Player, target: unknown, aimed: unknown)
 		combo = combo.count,
 	})
 
-	if node.hp <= 0 then
+	if event then
+		node.contributions[player] = (node.contributions[player] or 0) + damage
+		if node.hp <= 0 then
+			node.alive = false
+			node.instance:SetAttribute("Alive", false)
+			clearVariantFx(node)
+			setVisible(node.instance, false)
+			event.onBroken(player, node.contributions)
+		end
+	elseif node.hp <= 0 then
 		breakNode(player, profile, node)
 	end
 end
 
-local function setupNode(instance: Instance)
+local function setupNode(instance: Instance, event: EventRules?)
+	if nodes[instance] then
+		return
+	end
 	local resourceId = instance:GetAttribute("Resource")
 	local resource = if typeof(resourceId) == "string" then Resources[resourceId] else nil
 	if not resource or resource.harvestXp <= 0 or not resource.hp then
@@ -315,7 +384,7 @@ local function setupNode(instance: Instance)
 		end
 	end
 
-	local hp = resource.hp :: number
+	local hp = if event then event.hp else resource.hp :: number
 	local node: Node = {
 		instance = instance,
 		anchor = anchor,
@@ -327,10 +396,18 @@ local function setupNode(instance: Instance)
 		lastHit = 0,
 		alive = false,
 		generation = 0,
+		event = event,
+		contributions = {},
 	}
 	nodes[instance] = node
 	instance:SetAttribute("MaxHp", hp)
-	spawnNode(node)
+	spawnNode(node, if event then NodeVariants.Ancient else nil)
+end
+
+-- Ajoute un nœud d'événement (toujours Ancien). Son propriétaire le détruit quand l'événement se termine.
+function HarvestService.addEventNode(instance: Instance, rules: EventRules)
+	setupNode(instance, rules)
+	CollectionService:AddTag(instance, NODE_TAG)
 end
 
 -- Force la variante du nœud le plus proche d'une position (outils de développement).
@@ -361,7 +438,9 @@ function HarvestService:Init()
 end
 
 function HarvestService:Start()
-	CollectionService:GetInstanceAddedSignal(NODE_TAG):Connect(setupNode)
+	CollectionService:GetInstanceAddedSignal(NODE_TAG):Connect(function(instance)
+		setupNode(instance)
+	end)
 	for _, instance in CollectionService:GetTagged(NODE_TAG) do
 		setupNode(instance)
 	end

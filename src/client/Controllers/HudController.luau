@@ -25,8 +25,12 @@ local luckLabel: TextLabel
 
 -- Barre d'équipement (en bas au centre) : un emplacement par objet équipé
 type EquipSlot = { icon: Frame, damage: TextLabel, rarity: Frame }
-local EQUIP_SLOTS =
-	{ { id = "Pickaxe", glyph = "⛏️" }, { id = "Axe", glyph = "🪓" }, { id = "Weapon", glyph = "⚔️" } }
+local EQUIP_SLOTS = {
+	{ id = "Pickaxe", glyph = "⛏️" },
+	{ id = "Axe", glyph = "🪓" },
+	{ id = "Weapon", glyph = "⚔️" },
+	{ id = "Trinket", glyph = "📿" },
+}
 local equipSlots: { [string]: EquipSlot } = {}
 local potionBadge: Frame
 local potionLabel: TextLabel
@@ -245,7 +249,7 @@ local function build()
 	local bar = C.new("Frame", {
 		Name = "Equipment",
 		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(3 * 92 + 2 * 12, 112),
+		Size = UDim2.fromOffset(#EQUIP_SLOTS * 92 + (#EQUIP_SLOTS - 1) * 12, 112),
 		Position = UDim2.new(0.5, 0, 1, -12),
 		AnchorPoint = Vector2.new(0.5, 1),
 		Parent = hud,
@@ -302,8 +306,9 @@ local function refreshEquipment(state: ClientState.State)
 		end
 		if item then
 			C.icon(slot.icon, item.icon, item.name, item.category)
-			slot.damage.Text = if item.damage == math.floor(item.damage)
-				then `⚡{item.damage}`
+			slot.damage.Text = if def.id == "Trinket"
+				then string.format("🍀+%.2f", state.gearLuck)
+				elseif item.damage == math.floor(item.damage) then `⚡{item.damage}`
 				else string.format("⚡%.1f", item.damage)
 			slot.rarity.BackgroundColor3 = Theme.rarityColor(item.rarity)
 			slot.rarity.Visible = true
@@ -326,7 +331,7 @@ end
 -- Rappelée chaque seconde pour le décompte de la potion.
 local function refreshLuck()
 	local potionBonus, remaining = ClientState.luckBoost()
-	local luck = RarityRoll.luck(ClientState.level("Blacksmith"), potionBonus)
+	local luck = RarityRoll.luck(ClientState.level("Blacksmith"), potionBonus + ClientState.gearLuck())
 	luckLabel.Text = string.format("LUCK ×%.2f", luck)
 	potionBadge.Visible = remaining > 0
 	if remaining > 0 then

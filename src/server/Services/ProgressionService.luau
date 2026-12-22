@@ -19,11 +19,12 @@ local Zones = require(Config:WaitForChild("Zones"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
+local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local MonetizationService = require(script.Parent:WaitForChild("MonetizationService"))
 
 local GATE_TAG = "ZoneGate"
 local SPAWN_TAG = "ZoneSpawn"
-local GATE_DISTANCE = 10
+local GATE_DISTANCE = 14
 local DISTANCE_TOLERANCE = 6
 local LEVEL_COLOR = Color3.fromHex("#4fd65a")
 local MILESTONE_COLOR = Color3.fromHex("#ffbf1f")
@@ -118,6 +119,10 @@ function ProgressionService.grantXp(
 	baseAmount: number
 ): number
 	local amount = baseAmount * MonetizationService.xpMultiplier(player)
+	if professionId == "Blacksmith" then
+		amount *= 1 + EquipmentService.effects(profile).blacksmithXpBonus -- Smith's Hammer
+		amount = math.floor(amount * 10 + 0.5) / 10
+	end
 	ProgressionService.addXp(player, profile, professionId, amount)
 	return amount
 end

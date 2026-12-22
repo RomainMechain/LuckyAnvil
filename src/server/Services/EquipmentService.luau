@@ -78,6 +78,39 @@ function EquipmentService.equippedItem(profile: DataService.Profile, slot: Slot)
 	return nil
 end
 
+-- Effets cumulés des objets équipés : effets de recette (Recipes.effects) et trait « Lucky ».
+export type GearEffects = {
+	blacksmithXpBonus: number, -- 0,10 = +10 % d'XP de Forgeron
+	luckBonus: number, -- ajouté au multiplicateur de chance de l'établi
+	pureNodeChanceMult: number,
+	ancientNodeChanceMult: number,
+}
+
+function EquipmentService.effects(profile: DataService.Profile): GearEffects
+	local total: GearEffects =
+		{ blacksmithXpBonus = 0, luckBonus = 0, pureNodeChanceMult = 1, ancientNodeChanceMult = 1 }
+	local lucky = 0
+	for _, slot in Equipment.Slots do
+		local item = EquipmentService.equippedItem(profile, slot)
+		local recipe = item and Recipes.ById[item.id]
+		if item and recipe then
+			local effects = recipe.effects
+			if effects then
+				total.blacksmithXpBonus += effects.blacksmithXpBonus or 0
+				total.luckBonus += effects.luckBonus or 0
+				total.pureNodeChanceMult *= effects.pureNodeChanceMult or 1
+				total.ancientNodeChanceMult *= effects.ancientNodeChanceMult or 1
+			end
+			if table.find(item.traits, "Lucky") then
+				lucky += Traits.ById.Lucky.value
+			end
+		end
+	end
+	total.pureNodeChanceMult *= 1 + lucky
+	total.ancientNodeChanceMult *= 1 + lucky
+	return total
+end
+
 function EquipmentService.isEquipped(profile: DataService.Profile, item: DataService.Item): boolean
 	local slot = EquipmentService.slotOf(item.id)
 	return slot ~= nil and profile.equipped[slot] == item.uid
@@ -120,7 +153,7 @@ local function autoFill(profile: DataService.Profile): boolean
 	local changed = false
 	for _, slot in Equipment.Slots do
 		if not EquipmentService.equippedItem(profile, slot) then
-			local best, bestDamage = nil, 0
+			local best, bestDamage = nil, -1
 			for _, item in profile.items do
 				if EquipmentService.slotOf(item.id) == slot then
 					local damage = EquipmentService.damageOf(item)
@@ -152,6 +185,63 @@ local function newHandle(): Part
 	handle.CanTouch = false
 	handle.Massless = true
 	return handle
+end
+
+-- Rareté visible sur l'objet tenu (docs/04, « Rareté visuelle »), avec des effets seulement : reflet dès Peu
+-- commun, scintillement en Rare, contour et particules en Épique, aura et lumière en Légendaire et Mythique.
+local function decorate(model: Model, handle: BasePart, rarityId: string)
+	local rarity = Rarities.ById[rarityId]
+	if not rarity or rarity.index < 1 then
+		return
+	end
+	-- tête ou lame : la pièce la plus haute porte les particules
+	local head: BasePart? = nil
+	local highest = -math.huge
+	for _, piece in model:GetDescendants() do
+		if piece:IsA("BasePart") then
+			local y = handle.CFrame:PointToObjectSpace(piece.Position).Y
+			if y > highest then
+				head, highest = piece, y
+			end
+			if piece.Material == Enum.Material.Metal then
+				piece.Reflectance = 0.05 * rarity.index
+				piece.Color = piece.Color:Lerp(rarity.color, 0.07 * rarity.index)
+			end
+		end
+	end
+	if not head or rarity.index < 2 then
+		return
+	end
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkle.Color = if rarity.id == "Mythic"
+		then ColorSequence.new(rarity.color, Color3.new(0, 0, 0))
+		else ColorSequence.new(Color3.new(1, 1, 1), rarity.color)
+	sparkle.LightEmission = 0.9
+	sparkle.LightInfluence = 0
+	sparkle.Size = NumberSequence.new(0.14 + 0.03 * rarity.index, 0)
+	sparkle.Lifetime = NumberRange.new(0.5, 0.9)
+	sparkle.Speed = NumberRange.new(0.3, 1.2)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.Rate = ({ [2] = 1.5, [3] = 7, [4] = 14, [5] = 26 })[rarity.index] or 1.5
+	sparkle.Parent = head
+	if rarity.index >= 3 then
+		local outline = Instance.new("Highlight")
+		outline.FillTransparency = if rarity.index >= 5 then 0.75 else 1
+		outline.FillColor = rarity.color
+		outline.OutlineColor = rarity.color
+		outline.OutlineTransparency = 0.25
+		outline.DepthMode = Enum.HighlightDepthMode.Occluded
+		outline.Adornee = model
+		outline.Parent = model
+	end
+	if rarity.index >= 4 then
+		local light = Instance.new("PointLight")
+		light.Color = rarity.color
+		light.Range = 9
+		light.Brightness = 1.4
+		light.Parent = head
+	end
 end
 
 local function buildTool(slot: string, item: DataService.Item?): Tool
@@ -197,6 +287,10 @@ local function buildTool(slot: string, item: DataService.Item?): Tool
 		end
 	end
 	model.Parent = tool
+	if item then
+		tool:SetAttribute("Rarity", item.rarity)
+		decorate(model, handle, item.rarity)
+	end
 	-- Modèles construits le long de +Y, poignée à l'origine : manche droit, tête vers l'avant (réglé en jeu).
 	tool.Grip = CFrame.Angles(0, math.rad(90), 0)
 	return tool
@@ -216,7 +310,7 @@ local function refresh(player: Player)
 	local wanted: { [string]: DataService.Item | false } = {}
 	for _, slot in Equipment.Slots do
 		local item = EquipmentService.equippedItem(profile, slot)
-		if item then
+		if item and slot ~= "Trinket" then -- un bijou ne se tient pas en main
 			wanted[slot] = item
 		end
 	end

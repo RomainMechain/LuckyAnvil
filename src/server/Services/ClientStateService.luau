@@ -18,6 +18,7 @@ local ConsumableService = require(script.Parent:WaitForChild("ConsumableService"
 local DailyRewardService = require(script.Parent:WaitForChild("DailyRewardService"))
 local ShopService = require(script.Parent:WaitForChild("ShopService"))
 local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
+local OrderService = require(script.Parent:WaitForChild("OrderService"))
 local HintService = require(script.Parent:WaitForChild("HintService"))
 local Consumables = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Consumables"))
 local Economy = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Economy"))
@@ -202,11 +203,14 @@ local function buildView(profile: DataService.Profile)
 		items = items,
 		consumables = consumables,
 		luckBoost = luckBoost,
+		gearLuck = EquipmentService.effects(profile).luckBonus,
 		daily = dailyView(profile),
 		bag = { used = DataService.bagUsed(profile), size = DataService.bagSize(profile) },
 		shop = ShopService.offers(profile),
 		equipped = table.clone(profile.equipped), -- emplacement -> uid
 		hints = hintsView(profile),
+		zones = table.clone(profile.zones),
+		orders = OrderService.view(profile),
 		book = {
 			entries = entries,
 			total = #Recipes.List,

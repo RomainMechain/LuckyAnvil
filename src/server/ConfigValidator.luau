@@ -144,10 +144,10 @@ function ConfigValidator.run()
 	end
 	for itemId, def in Equipment.ById do
 		local recipe = Recipes.ById[itemId]
-		if not recipe or (recipe.category ~= "Tool" and recipe.category ~= "Weapon") then
-			fail(`Equipment : "{itemId}" n'est pas un outil ou une arme`)
+		if not recipe or recipe.category == "Intermediate" then
+			fail(`Equipment : "{itemId}" n'est pas un objet équipable`)
 		end
-		if not validSlots[def.slot] or def.damage <= 0 then
+		if not validSlots[def.slot] or (def.damage <= 0 and def.slot ~= "Trinket") then
 			fail(`Equipment : {itemId} : emplacement ou dégâts invalides`)
 		end
 	end

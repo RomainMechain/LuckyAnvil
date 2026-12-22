@@ -92,6 +92,16 @@ src/
 8. [x] Récompense quotidienne, 1 gamepass (XP ×2), 1 dev product (potion de chance)
 9. [x] Map V1 : Prairie + Mine profonde + hub (ville : forge, marchand, boutique, fontaine, records)
 
+### Ajouts après la V1
+
+- [x] Grande map (vallée, forêts, carrière, canyon, ferme, lac, galeries) : `serverstorage/MapLayout` + `serverstorage/Tools/MapBuilder` ; lieux nommés dans `Config/World`
+- [x] Village vivant : `VillagerService` (rumeurs), `VillagerController`, `AmbienceController` (jour/nuit, animaux, sons), `Config/Villagers`
+- [x] Sprint illimité (`Config/Movement`), combo et point faible à la récolte (`Shared/Combo`, `Economy.Harvest`)
+- [x] Équipement : emplacement Trinket (Talisman), effets des objets équipés dans `EquipmentService.effects`, rareté visible sur l'outil tenu
+- [x] Objectif suivant + repère (`Shared/Objective`, fonction pure, `ObjectiveController`)
+- [x] Commandes du village (`OrderService`, `Config/Orders`) : jamais de recette cachée demandée
+- [x] Événement « filon ancien » partagé (`AncientEventService`, `Config/AncientEvent`), à lancer avec `!event`
+
 **Premier jalon : miner un filon et forger une épée dans une scène de test.**
 
 ## Façon de travailler

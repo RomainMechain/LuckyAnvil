@@ -95,6 +95,20 @@ export type Hint = {
 	slots: number, -- nombre de types d'ingrédients de la recette
 }
 
+export type Order = {
+	index: number,
+	id: string,
+	name: string,
+	icon: string?,
+	category: string,
+	qty: number,
+	have: number, -- quantité que le joueur peut livrer
+	coins: number,
+	xp: number,
+	client: string,
+	wait: number, -- secondes avant l'arrivée de la commande (0 = disponible)
+}
+
 export type State = {
 	coins: number,
 	professions: { [string]: Profession },
@@ -102,10 +116,13 @@ export type State = {
 	items: { Item },
 	consumables: { Consumable },
 	luckBoost: LuckBoost?,
+	gearLuck: number, -- bonus de chance de l'équipement (Talisman)
 	daily: Daily,
 	bag: { used: number, size: number }, -- unités de ressources et d'intermédiaires / capacité
 	shop: { BagUpgrade: number?, MinorLuckPotion: number, HintScroll: number }, -- prix de la boutique
 	hints: { Hint }, -- indices des parchemins (recettes cachées pas encore découvertes)
+	zones: { [string]: boolean }, -- zones débloquées
+	orders: { Order }, -- commandes du village
 	equipped: { [string]: string }, -- emplacement -> uid de l'objet équipé
 	book: {
 		entries: { BookEntry },
@@ -150,6 +167,12 @@ function ClientState.luckBoost(): (number, number)
 		return 0, 0
 	end
 	return boost.bonus, remaining
+end
+
+-- Bonus de chance de l'équipement
+function ClientState.gearLuck(): number
+	local state = ClientState.current
+	return if state then state.gearLuck else 0
 end
 
 -- Récompense quotidienne, avec le passage à minuit (UTC) décompté localement :

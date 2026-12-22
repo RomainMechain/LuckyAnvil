@@ -155,7 +155,7 @@ local function buildHudButton()
 	local hud = UIController.layers().hud
 	local container, face = C.button({
 		color = Theme.Colors.Green,
-		size = UDim2.fromOffset(300, 66),
+		size = UDim2.fromOffset(330, 66),
 		position = UDim2.new(1, -16, 0, 380),
 		anchor = Vector2.new(1, 0),
 		radius = 18,

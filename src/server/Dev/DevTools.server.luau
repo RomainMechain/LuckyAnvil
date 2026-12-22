@@ -4,6 +4,7 @@
 --  Commandes de chat pour tester sans interface :
 --       !inv                         affiche l'inventaire et les niveaux dans l'Output
 --       !give <Id> <quantité>        ex. !give Copper 10  (ou un consommable : !give MinorLuckPotion 2)
+--       !give <Objet> <Rareté>       ex. !give IronSword Mythic (sans trait)
 --       !level <Métier> <niveau>     ex. !level Blacksmith 4
 --       !craft <Id:qte> [Id:qte] ... ex. !craft CopperIngot:2 WoodenHandle:1 (mêmes vérifications que l'établi)
 --       !node <Pure|Ancient|Normal>  change la variante du nœud le plus proche
@@ -14,6 +15,7 @@
 --       !buy LuckPotion              simule l'achat d'un dev product
 --       !tp hub|mine|cave            téléporte au hub, devant la mine ou dans la caverne
 --       !time <0..24>                règle l'heure du jeu (ex. !time 21)
+--       !event                       lance l'événement « filon ancien »
 --       !bag <niveau>                niveau d'agrandissement du sac (ex. !bag 3)
 --       !reset                       remet le profil à zéro (sauvegardé)
 --  Aussi sans chat : game.ServerStorage.DevCommand:Invoke("!give CopperPickaxe")
@@ -30,10 +32,12 @@ local Services = script.Parent.Parent:WaitForChild("Services")
 local DataService = require(Services:WaitForChild("DataService"))
 local ProgressionService = require(Services:WaitForChild("ProgressionService"))
 local CraftService = require(Services:WaitForChild("CraftService"))
+local AncientEventService = require(Services:WaitForChild("AncientEventService"))
 local HarvestService = require(Services:WaitForChild("HarvestService"))
 local DailyRewardService = require(Services:WaitForChild("DailyRewardService"))
 local MonetizationService = require(Services:WaitForChild("MonetizationService"))
 local Monetization = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"):WaitForChild("Monetization"))
+local Rarities = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"):WaitForChild("Rarities"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local World = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"):WaitForChild("World"))
 local DayCycle = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DayCycle"))
@@ -88,8 +92,9 @@ local function onChat(player: Player, message: string)
 			return
 		end
 		if recipe and recipe.category ~= "Intermediate" then
+			local rarity = if Rarities.ById[args[3]] then args[3] else "Common"
 			for _ = 1, qty do
-				DataService.addItem(profile, id, "Common", {}) -- objet fini : unique, Commun, sans trait
+				DataService.addItem(profile, id, rarity, {}) -- objet fini : unique, sans trait
 			end
 		else
 			DataService.addStack(profile, id, qty)
@@ -193,6 +198,9 @@ local function onChat(player: Player, message: string)
 				break
 			end
 		end
+	elseif command == "!event" then
+		-- Lance tout de suite l'événement « filon ancien »
+		print(`[DevTools] Filon ancien : {AncientEventService.run() or "déjà en cours ou pas de place"}`)
 	elseif command == "!bag" then
 		-- Niveau d'agrandissement du sac : !bag 3
 		profile.bagLevel = math.max(0, tonumber(args[2]) or 0)

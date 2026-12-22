@@ -45,6 +45,15 @@ export type ProfessionProgress = {
 	xp: number, -- XP accumulée dans le niveau en cours
 }
 
+export type Order = {
+	id: string, -- ressource, intermédiaire ou objet demandé
+	qty: number,
+	coins: number, -- récompense, fixée à la création de la commande
+	xp: number,
+	client: string, -- habitant qui demande (Config/Villagers)
+	readyAt: number, -- os.time à partir duquel la commande est affichée (0 = tout de suite)
+}
+
 export type Profile = {
 	coins: number,
 	stacks: { [string]: number },
@@ -61,6 +70,7 @@ export type Profile = {
 	bagLevel: number, -- agrandissements du sac achetés (Economy.Shop.BagUpgrades)
 	hintPurchases: number, -- parchemins d'indice achetés en pièces (le prix monte à chaque achat)
 	hints: { [string]: { string } }, -- recette cachée -> ingrédients révélés par des parchemins d'indice
+	orders: { Order }, -- commandes du village en cours (OrderService)
 	equipped: { [string]: string }, -- emplacement (Pickaxe, Axe, Weapon) -> uid de l'objet équipé
 }
 
@@ -83,6 +93,7 @@ local function makeTemplate(): Profile
 		bagLevel = 0,
 		hintPurchases = 0,
 		hints = {},
+		orders = {},
 		equipped = {},
 	}
 end

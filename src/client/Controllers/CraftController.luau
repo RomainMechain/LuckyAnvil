@@ -290,7 +290,8 @@ local function refreshOdds(entry: ClientState.BookEntry?)
 	local level = ClientState.level("Blacksmith")
 	local ingredientBonus = luckBonus()
 	local potionBonus, potionRemaining = ClientState.luckBoost()
-	local bonus = ingredientBonus + potionBonus
+	local gearBonus = ClientState.gearLuck()
+	local bonus = ingredientBonus + potionBonus + gearBonus
 	local probabilities = RarityRoll.probabilities(level, bonus)
 	local noRarity = entry ~= nil and entry.category == "Intermediate"
 	for i, row in oddsRows do
@@ -302,6 +303,9 @@ local function refreshOdds(entry: ClientState.BookEntry?)
 	local lines = { string.format('Smith level %d<font color="#ffffff">  +%.2f</font>', level, levelBonus) }
 	if ingredientBonus > 0 then
 		table.insert(lines, string.format('Pure / Ancient<font color="#ffffff">  +%.2f</font>', ingredientBonus))
+	end
+	if gearBonus > 0 then
+		table.insert(lines, string.format('Talisman<font color="#ffffff">  +%.2f</font>', gearBonus))
 	end
 	if potionBonus > 0 then
 		table.insert(

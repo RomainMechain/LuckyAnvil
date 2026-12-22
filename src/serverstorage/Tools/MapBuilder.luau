@@ -341,7 +341,7 @@ local function setLights(model: Model, underground: boolean, scale: number)
 			local light = Instance.new("PointLight")
 			light.Color = COLORS.lamp
 			light.Range = if underground then 34 else scale * 6
-			light.Brightness = if underground then 1.6 else 1.1
+			light.Brightness = if underground then 0.55 else 1.1
 			light.Enabled = underground
 			light.Parent = piece
 			if not underground then
