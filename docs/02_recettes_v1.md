@@ -65,7 +65,7 @@ Ces 10 recettes apparaissent en « ??? » dans le livre. Ce sont les objets les 
 | --- | --- | --- | --- | --- | --- |
 | H1 | Acier léger | Lingot de fer ×1 + Lingot de cuivre ×1 | 12 | Alliage intermédiaire, ingrédient de H2 et H10 | « Le fer devient plus souple quand on le marie au cuivre. » |
 | H2 | Lame d'acier | Acier léger ×2 + Manche ×1 | 14 | Épée rapide avec un trait garanti | « Un alliage bien né mérite sa propre lame. » |
-| H3 | Dague de débris | Débris ×10 + Manche ×1 | 5 | Arme faible mais avec 2 traits aléatoires | « Rien ne se perd dans une forge. » |
+| H3 | Dague de débris | Débris ×10 + Manche ×1 | 1 (premier secret, deviné avec Bram) | Arme faible mais avec 2 traits aléatoires | « Rien ne se perd dans une forge. » |
 | H4 | Marteau du forgeron | Lingot de fer ×2 + Pierre ×3 + Manche ×1 | 8 | +10 % d'XP de Forgeron quand il est équipé | « Un vrai forgeron forge d'abord son propre outil. » |
 | H5 | Pioche du prospecteur | Lingot de cuivre ×1 + Quartz taillé ×1 + Manche ×1 | 14 | Chance de nœud Pur ×2 | « Le quartz montre ce que la roche cache. » |
 | H6 | Talisman de chance | Lingot d'argent ×1 + Quartz taillé ×1 | 16 | Bonus de chance de rareté quand il est porté | « Argent et cristal, porte-bonheur des anciens mineurs. » |

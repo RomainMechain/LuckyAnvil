@@ -102,6 +102,14 @@ src/
 - [x] Commandes du village (`OrderService`, `Config/Orders`) : jamais de recette cachée demandée
 - [x] Événement « filon ancien » partagé (`AncientEventService`, `Config/AncientEvent`), à lancer avec `!event`
 
+- [x] Histoire de la Grande Enclume : quêtes (`QuestService`, `serverstorage/Quests`), intro et dialogues (`IntroController`, `DialogController`)
+- [x] Pages perdues : bonus à vie (`Config/Secrets`), pouvoirs uniques (`serverstorage/Equipment`), rotonde (`SecretHallController`), premier découvreur mondial (`SecretService`, store séparé en Studio)
+- [x] Forge en un clic depuis l'enclume seulement (`CraftController`), scène animée (`client/ForgeScene`), sans mini-jeu
+- [x] Cartes d'annonce en file d'attente (`PopupController`) et bilan du filon ancien
+- [x] Confort : options, cloche de rappel (`PlayerToolsService`, `ToolsController`), recyclage, maîtrise, chaleur de l'enclume
+
+Outils de test : les commandes sont listées en tête de `src/server/Dev/DevTools.server.luau` (`!quest n`, `!secret n`, `!daily next`, `!event`…).
+
 **Premier jalon : miner un filon et forger une épée dans une scène de test.**
 
 ## Façon de travailler

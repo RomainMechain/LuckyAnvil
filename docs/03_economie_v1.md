@@ -92,16 +92,23 @@ La potion de chance mineure (en pièces) est plus faible et plus courte que la p
 
 ## Récompense quotidienne
 
-La série dure 7 jours et le 7e jour donne un Éclat ancien, la ressource la plus rare de la V1. Si le joueur rate un jour, la série repart au jour 1.
+La série dure 7 jours. Le 2e jour est le plus fort, pour donner une vraie raison de revenir dès le lendemain. Si le joueur rate un jour, la série repart au jour 1.
 
 | Jour | Récompense |
 | --- | --- |
-| 1 | 100 pièces |
-| 2 | 200 pièces |
-| 3 | Parchemin d'indice |
-| 4 | 400 pièces |
-| 5 | Potion de chance mineure |
-| 6 | 600 pièces |
-| 7 | Éclat ancien |
+| 1 | 150 pièces |
+| 2 | **Pioche porte-bonheur** : exclusive, Épique garantie |
+| 3 | 2 parchemins d'indice |
+| 4 | 750 pièces |
+| 5 | 2 potions de chance mineures |
+| 6 | 1 potion de chance |
+| 7 | 2 Éclats anciens et 1 000 pièces |
 
-Après le jour 7, la série recommence avec les mêmes récompenses, et un badge « Fidèle » s'affiche dans la vitrine du joueur.
+Après le jour 7, la série recommence. Un joueur qui a déjà la pioche reçoit 1 000 pièces à la place.
+
+## Forge : malchance, maîtrise et recyclage
+
+- **Chaleur de l'enclume** : chaque objet forgé sans atteindre Épique ajoute 0,01 de chance au suivant (0,20 au maximum). Un Épique ou mieux la remet à zéro.
+- **Maîtrise** : la première fois qu'une recette sort dans une rareté, elle rapporte des pièces (5, 15, 40, 150, 600 puis 3 000 du Commun au Mythique).
+- **Recyclage** : un objet rend la moitié de ses ingrédients directs, plus 2 Débris et 2 de plus par rang de rareté.
+- **Cloche de rappel** : retour au village après 3 s sans bouger, toutes les 45 s.

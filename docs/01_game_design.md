@@ -12,6 +12,17 @@ Un jeu Roblox de récolte et de forge : le joueur récolte des ressources de plu
 - **Sessions** : courtes (10 à 20 minutes), avec toujours un objectif proche à atteindre.
 - **Nom** : Lucky Anvil. On évite le mot « Forge » parce que The Forge, un gros succès Roblox, a déjà la boucle miner-forger : le nom met en avant la chance et les recettes cachées.
 
+## Histoire : la Grande Enclume
+
+Maître Aldric a disparu, et la Grande Enclume du village s'est éteinte. Son livre de recettes a été déchiré en 10 **pages perdues** : ce sont les 10 recettes cachées. Le joueur est le nouvel apprenti, et chaque page retrouvée rallume une rune de la Grande Enclume, au centre du village.
+
+- **Chapitre 1, l'apprentissage** (environ 3 minutes avec Bram) : récolter, forger, deviner un premier secret, voir la rune s'allumer, vendre, livrer une commande.
+- **Chapitre 2** : le cuivre, puis l'ouverture de la Mine profonde.
+- **Chapitre 3** : le fer, 3 pages, la pioche en argent.
+- **Chapitre 4** : 6 pages, puis les 10 : la Grande Enclume est rallumée.
+
+Chaque quête donne une récompense. Les textes et les gains sont dans `src/serverstorage/Quests.luau`.
+
 ## Boucle de jeu
 
 **Récolter → Crafter → Gagner de l'XP → Plus de chance de rareté → Nouvelle zone (ressources plus rares) → Récolter…**
@@ -117,6 +128,13 @@ Une partie des recettes n'est montrée nulle part : le joueur doit les trouver e
 - Annonce sur tout le serveur pour la première découverte : « Romain a découvert la Lame de Magma ! »
 - Classement global des découvreurs, et nom du premier découvreur affiché dans le livre
 - Compteur « 47/150 recettes découvertes » et récompenses à certains paliers
+
+### Ce que rapporte un secret
+
+- **Un bonus à vie par page** : +2 % de puissance de récolte et +0,01 de chance, avec des paliers et un titre à 1, 3, 6 et 10 pages.
+- **Un pouvoir unique par objet caché**, qu'aucun autre objet ne possède (`src/serverstorage/Equipment.luau`).
+- **La rotonde des secrets** : 10 socles autour de la Grande Enclume, avec une silhouette pour chaque objet manquant.
+- **Le premier découvreur mondial** de chaque recette est gravé sur le socle, visible par tous, et reçoit le titre « Pioneer ».
 
 ## Traits des objets
 
