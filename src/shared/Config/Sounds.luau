@@ -23,6 +23,12 @@ return table.freeze({
 	Collect = sound(106984966606682, 0.7), -- Cartoon Pop - Daily Sounds
 	Error = sound(91501650514390, 0.5), -- Error Buzz - Daily Sounds
 	Sell = sound(1319346243, 0.7), -- Money, Coins, Drop In Cash Register
+	-- Moments forts
+	LevelUp = sound(72113358333237, 0.55), -- W18_Level_Up_Fanfare (Iampopo1701)
+	Reveal = sound(85343009717356, 0.7), -- VC spin chime 4 (Vanta Systems)
+	Quest = sound(85343009717356, 0.55, 1.25),
+	Bell = sound(9125485591, 0.7, 0.6), -- Desk Bell Counter Service Single Ringing (SFX)
+	Anvil = sound(9113445305, 0.75), -- Blacksmith Anvil Hammer Hits 1 (SFX)
 	-- Récolte : gestes et chutes
 	Swing = sound(9120972321, 0.35), -- Wood Whoosh Slicing Air Quick Swings 4 (SFX)
 	TreeCrack = sound(9120963933, 0.6), -- Wood Splinter 2 (SFX)

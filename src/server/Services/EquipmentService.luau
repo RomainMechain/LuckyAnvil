@@ -84,11 +84,34 @@ export type GearEffects = {
 	luckBonus: number, -- ajouté au multiplicateur de chance de l'établi
 	pureNodeChanceMult: number,
 	ancientNodeChanceMult: number,
+	-- pouvoirs uniques des objets cachés (Recipes.Effects)
+	fullRefund: boolean,
+	oreSense: boolean,
+	swingSpeed: number,
+	saveChance: number,
+	doubleChance: number,
+	weakSpotMult: number,
+	veinDamageMult: number,
+	shockwave: number,
+	rerollCommon: number,
 }
 
 function EquipmentService.effects(profile: DataService.Profile): GearEffects
-	local total: GearEffects =
-		{ blacksmithXpBonus = 0, luckBonus = 0, pureNodeChanceMult = 1, ancientNodeChanceMult = 1 }
+	local total: GearEffects = {
+		blacksmithXpBonus = 0,
+		luckBonus = 0,
+		pureNodeChanceMult = 1,
+		ancientNodeChanceMult = 1,
+		fullRefund = false,
+		oreSense = false,
+		swingSpeed = 0,
+		saveChance = 0,
+		doubleChance = 0,
+		weakSpotMult = 1,
+		veinDamageMult = 1,
+		shockwave = 0,
+		rerollCommon = 0,
+	}
 	local lucky = 0
 	for _, slot in Equipment.Slots do
 		local item = EquipmentService.equippedItem(profile, slot)
@@ -100,6 +123,15 @@ function EquipmentService.effects(profile: DataService.Profile): GearEffects
 				total.luckBonus += effects.luckBonus or 0
 				total.pureNodeChanceMult *= effects.pureNodeChanceMult or 1
 				total.ancientNodeChanceMult *= effects.ancientNodeChanceMult or 1
+				total.fullRefund = total.fullRefund or effects.fullRefund == true
+				total.oreSense = total.oreSense or effects.oreSense == true
+				total.swingSpeed += effects.swingSpeed or 0
+				total.saveChance += effects.saveChance or 0
+				total.doubleChance += effects.doubleChance or 0
+				total.weakSpotMult *= effects.weakSpotMult or 1
+				total.veinDamageMult *= effects.veinDamageMult or 1
+				total.shockwave = math.max(total.shockwave, effects.shockwave or 0)
+				total.rerollCommon += effects.rerollCommon or 0
 			end
 			if table.find(item.traits, "Lucky") then
 				lucky += Traits.ById.Lucky.value

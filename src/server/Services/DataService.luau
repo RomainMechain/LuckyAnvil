@@ -17,6 +17,10 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local Professions = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Professions"))
 local Economy = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Economy"))
+local Settings = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Settings"))
+local Secrets = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Secrets"))
+local Rarities = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Rarities"))
+local Recipes = require(game:GetService("ServerStorage"):WaitForChild("Recipes"))
 local ProfileStore = require(ServerScriptService:WaitForChild("Packages"):WaitForChild("ProfileStore"))
 
 -- Changer ce nom repart de profils vides (utile pour un reset complet avant la sortie).
@@ -43,6 +47,13 @@ export type DailyProgress = {
 export type ProfessionProgress = {
 	level: number,
 	xp: number, -- XP accumulée dans le niveau en cours
+}
+
+export type QuestProgress = {
+	index: number, -- quête en cours dans ServerStorage/Quests (au-delà de la liste : histoire finie)
+	count: number, -- avancement des buts qui se comptent
+	fails: number, -- essais ratés pendant la quête : débloque les coups de pouce
+	started: boolean, -- cadeau de départ donné et réplique dite
 }
 
 export type Order = {
@@ -72,6 +83,11 @@ export type Profile = {
 	hints: { [string]: { string } }, -- recette cachée -> ingrédients révélés par des parchemins d'indice
 	orders: { Order }, -- commandes du village en cours (OrderService)
 	equipped: { [string]: string }, -- emplacement (Pickaxe, Axe, Weapon) -> uid de l'objet équipé
+	quest: QuestProgress, -- histoire (QuestService)
+	best: { [string]: number }, -- maîtrise : meilleure rareté obtenue par recette (index de Config/Rarities)
+	heat: number, -- chaleur de l'enclume : objets forgés depuis le dernier Épique
+	worldFirsts: number, -- recettes cachées que ce joueur a trouvées avant tout le monde
+	settings: Settings.Settings,
 }
 
 local function makeTemplate(): Profile
@@ -95,6 +111,11 @@ local function makeTemplate(): Profile
 		hints = {},
 		orders = {},
 		equipped = {},
+		quest = { index = 1, count = 0, fails = 0, started = false },
+		best = {},
+		heat = 0,
+		worldFirsts = 0,
+		settings = table.clone(Settings.Default),
 	}
 end
 
@@ -111,6 +132,11 @@ local function migrate(data: Profile)
 	for _, item in data.items do
 		if (item :: any).traits == nil then
 			item.traits = {} -- objets forgés avant l'ajout des traits
+		end
+		-- maîtrise : les objets déjà possédés comptent
+		local rarity = Rarities.ById[item.rarity]
+		if rarity and rarity.index > (data.best[item.id] or -1) then
+			data.best[item.id] = rarity.index
 		end
 	end
 end
@@ -247,11 +273,18 @@ function DataService.addConsumable(profile: Profile, id: string, qty: number)
 	DataService.markDirty(profile)
 end
 
+-- Bonus permanents des pages retrouvées (Config/Secrets)
+function DataService.secretBonuses(profile: Profile): Secrets.Bonuses
+	return Secrets.bonuses(Recipes.secretCount(profile.discovered))
+end
+
 -- ===== Sac =====
 -- Capacité : unités de ressources et d'intermédiaires (les objets finis n'y comptent pas).
 
 function DataService.bagSize(profile: Profile): number
-	return Economy.Bag.BaseSize + profile.bagLevel * Economy.Shop.BagSlotsPerUpgrade
+	return Economy.Bag.BaseSize
+		+ profile.bagLevel * Economy.Shop.BagSlotsPerUpgrade
+		+ DataService.secretBonuses(profile).bag
 end
 
 function DataService.bagUsed(profile: Profile): number

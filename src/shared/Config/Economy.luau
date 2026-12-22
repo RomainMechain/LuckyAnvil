@@ -49,6 +49,17 @@ return table.freeze({
 		-- « Tu es proche » : après un échec, l'établi brille si la combinaison contient au moins cette part des
 		-- ingrédients (type ET quantité) d'une recette cachée pas encore découverte. PROVISOIRE.
 		CloseHintThreshold = 0.5,
+		MaxBatch = 20, -- intermédiaires forgés en une fois
+		-- « Chaleur de l'enclume » : chaque objet forgé sans atteindre Épique ajoute un peu de chance au suivant ;
+		-- un Épique (ou mieux) la remet à zéro. Personne ne reste malchanceux longtemps.
+		HeatPerCraft = 0.01,
+		HeatMax = 0.2,
+		-- Maîtrise : pièces offertes la première fois qu'une recette sort dans une nouvelle rareté (Commun → Mythique)
+		MasteryCoins = table.freeze({ 5, 15, 40, 150, 600, 3000 }),
+		-- Recyclage d'un objet : part des ingrédients directs rendue, et Débris (base + par rang de rareté)
+		SalvageFraction = 0.5,
+		SalvageDebris = 2,
+		SalvageDebrisPerRarity = 2,
 		-- Bonus de chance des ressources Pures / Anciennes : voir Config/NodeVariants.
 	}),
 
@@ -67,16 +78,22 @@ return table.freeze({
 		ExtraShowcaseSlot = 1500,
 	}),
 
+	-- Cloche de rappel : retour au village
+	Recall = table.freeze({ CastSeconds = 3, CooldownSeconds = 45, MaxMove = 4 }),
+
 	-- Potion vendue en Robux (dev product) : effet dans Config/Consumables, prix à définir.
 
 	-- Récompense quotidienne : série de 7 jours, repart au jour 1 si un jour est raté.
 	DailyRewards = table.freeze({
-		table.freeze({ coins = 100 }),
-		table.freeze({ coins = 200 }),
-		table.freeze({ item = "HintScroll", amount = 1 }),
-		table.freeze({ coins = 400 }),
-		table.freeze({ item = "MinorLuckPotion", amount = 1 }),
-		table.freeze({ coins = 600 }),
-		table.freeze({ item = "AncientShard", amount = 1 }),
+		table.freeze({ coins = 150 }),
+		-- Le grand cadeau du 2e jour : une pioche exclusive, Épique garantie (ServerStorage/Recipes, Exclusives)
+		table.freeze({ gear = "LuckyPickaxe", rarity = "Epic", traits = table.freeze({ "Lucky" }) }),
+		table.freeze({ item = "HintScroll", amount = 2 }),
+		table.freeze({ coins = 750 }),
+		table.freeze({ item = "MinorLuckPotion", amount = 2 }),
+		table.freeze({ item = "LuckPotion", amount = 1 }),
+		table.freeze({ item = "AncientShard", amount = 2, coins = 1000 }),
 	}),
+	-- À la place d'un objet exclusif que le joueur possède déjà (semaines suivantes)
+	DailyDuplicate = table.freeze({ coins = 1000 }),
 })

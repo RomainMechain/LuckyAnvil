@@ -110,7 +110,7 @@ local function buildBeam(position: Vector3): Part
 	return beam
 end
 
-local function reward(player: Player): { [string]: any }?
+local function reward(player: Player, rank: number): { [string]: any }?
 	local profile = DataService.get(player)
 	if not profile then
 		return nil
@@ -126,8 +126,17 @@ local function reward(player: Player): { [string]: any }?
 	-- Une récompense d'événement n'est jamais perdue : elle entre même si le sac est plein
 	DataService.addStack(profile, stackId, qty)
 	local xp = ProgressionService.grantXp(player, profile, "Miner", Rules.MinerXp)
-	AnnounceService.tell(player, `Ancient Vein: +{qty} {name}!`, COLOR)
+	-- Le podium gagne en plus des ressources Pures et des pièces
+	local bonus = Rules.TopBonus[rank]
+	local bonusText = nil
+	if bonus then
+		DataService.addStack(profile, StackId.make(RESOURCE, "Pure"), bonus.pure)
+		DataService.addCoins(profile, bonus.coins)
+		bonusText = `+{bonus.coins} coins, +{bonus.pure} Pure {RESOURCE}`
+	end
 	return {
+		text = `+{qty} {name}`,
+		bonus = bonusText,
 		name = name,
 		qty = qty,
 		xp = xp,
@@ -180,13 +189,42 @@ function AncientEventService.run(): string?
 	HarvestService.addEventNode(vein, {
 		hp = Rules.Hp + Rules.HpPerExtraPlayer * math.max(0, #Players:GetPlayers() - 1),
 		onBroken = function(breaker, contributions)
-			local count = 0
-			local infos: { [Player]: any } = {}
+			-- Classement par dégâts : tout le monde est récompensé, le podium gagne un bonus
+			local ranking: { { player: Player, damage: number } } = {}
+			local total = 0
 			for player, damage in contributions do
 				if player.Parent and damage >= Rules.MinDamage then
-					infos[player] = reward(player)
-					count += 1
+					table.insert(ranking, { player = player, damage = damage })
+					total += damage
 				end
+			end
+			table.sort(ranking, function(a, b)
+				return a.damage > b.damage
+			end)
+			local count = #ranking
+			local infos: { [Player]: any } = {}
+			local rows = {}
+			for rank, entry in ranking do
+				local info = reward(entry.player, rank)
+				infos[entry.player] = info
+				if info then
+					table.insert(rows, {
+						userId = entry.player.UserId,
+						name = entry.player.DisplayName,
+						damage = math.floor(entry.damage + 0.5),
+						share = entry.damage / total,
+						reward = info.text,
+						bonus = info.bonus,
+						xp = info.xp,
+					})
+				end
+			end
+			for _, entry in ranking do
+				AnnounceService.popup(
+					entry.player,
+					"EventRecap",
+					{ rows = rows, seconds = math.floor(workspace:GetServerTimeNow() - ends + Rules.Duration) }
+				)
 			end
 			for _, player in Players:GetPlayers() do
 				local info = infos[player]
@@ -199,7 +237,7 @@ function AncientEventService.run(): string?
 					info or { name = "", qty = 0, xp = 0, color = COLOR }
 				)
 			end
-			AnnounceService.announce(
+			AnnounceService.chat(
 				`The Ancient Vein was broken by {count} {if count > 1 then "players" else "player"}!`,
 				COLOR
 			)
@@ -209,7 +247,7 @@ function AncientEventService.run(): string?
 	vein:SetAttribute("DisplayName", "Ancient Vein")
 	workspace:SetAttribute("AncientEventPosition", spot)
 	workspace:SetAttribute("AncientEventEnds", ends)
-	AnnounceService.announce(`An ANCIENT VEIN erupted: {place.name}! Break it together!`, COLOR)
+	AnnounceService.chat(`An ANCIENT VEIN erupted: {place.name}! Break it together!`, COLOR)
 
 	task.delay(Rules.Duration, function()
 		if not finished then

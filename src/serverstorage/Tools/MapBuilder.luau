@@ -10,7 +10,7 @@
 -- Puis File → Save (ou Publish) pour garder la map.
 --
 -- Les services du jeu ne connaissent pas la map : ils trouvent tout par tags :
---   HarvestNode (attribut Resource), Workbench, ZoneGate / ZoneSpawn (attribut Zone), Merchant, Shop, Orders,
+--   HarvestNode (attribut Resource), Workbench, GreatAnvil, SecretPedestal (Index), ZoneGate / ZoneSpawn (attribut Zone), Merchant, Shop, Orders,
 --   RecordsBoard, HubBuilding (attribut Role), NightLight (lumières allumées la nuit), NightGlow (vitres),
 --   NpcSpot (attribut NpcId : place d'un habitant), MillBlades (ailes du moulin), Smoke (cheminées). Un nœud copié-collé à la main garde ses tags : il fonctionne.
 
@@ -179,7 +179,9 @@ local function applyMaterials(model: Model)
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			descendant.Anchored = true
-			local def = PartMaterials[materialKey(descendant.Name)]
+			local key = materialKey(descendant.Name)
+			-- « Rune_3 » : pièces numérotées qui partagent la matière « Rune »
+			local def = PartMaterials[key] or PartMaterials[(string.gsub(key, "_%d+$", ""))]
 			if not def then
 				warn(`[MapBuilder] {model.Name} : pièce « {descendant.Name} » absente de Config/PartMaterials`)
 				continue
@@ -493,6 +495,46 @@ local function placeWorkbench()
 	end
 end
 
+-- Rotonde des secrets : la Grande Enclume au centre, un socle par page perdue. Le socle 1 est face au joueur qui
+-- arrive ; les clients (SecretHallController) allument les runes et posent les objets trouvés.
+local function placeSecretHall(village: Instance)
+	local hall = MapLayout.Hub.secrets
+	local ground = groundAt(hall.position)
+	local base = CFrame.new(ground) * HALF_TURN -- façade vers le sud, d'où arrivent les joueurs
+	local rotunda = place("RotondeSecrets", hall.rotunda, base, village)
+	if not rotunda then
+		return
+	end
+	setCollisions(rotunda, "precise")
+	occupy(hall.position, footprint(rotunda))
+	local floor = base * CFrame.new(0, 0.25 * hall.rotunda, 0)
+	local anvil = place("GrandeEnclume", hall.anvil, floor, village)
+	if anvil then
+		setCollisions(anvil, "precise")
+		CollectionService:AddTag(anvil, "GreatAnvil")
+	end
+	for index = 1, 10 do
+		local angle = math.rad(36 * (index - 1))
+		local spot = floor * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0, -hall.radius)
+		local pedestal = place("Piedestal", hall.pedestal, spot, village)
+		if pedestal then
+			setCollisions(pedestal, "hull")
+			local point = part({
+				Name = "PedestalTop",
+				Size = Vector3.new(1, 0.2, 1),
+				CFrame = spot * CFrame.new(0, 0.8 * hall.pedestal, 0),
+				Transparency = 1,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				Parent = pedestal,
+			})
+			point:SetAttribute("Index", index)
+			CollectionService:AddTag(point, "SecretPedestal")
+		end
+	end
+end
+
 local function placeBuildings()
 	local hub = MapLayout.Hub
 	local village = folder("Village")
@@ -503,8 +545,10 @@ local function placeBuildings()
 		local fountain = place("Fontaine", scale, CFrame.new(groundAt(hub.fountain.position)), village)
 		if fountain then
 			setCollisions(fountain, "precise")
+			occupy(hub.fountain.position, footprint(fountain))
 		end
 	end
+	placeSecretHall(village)
 	for _, building in hub.buildings do
 		local scale = building.scale or MapLayout.Scale.Building
 		local position = groundAt(building.position)
@@ -1184,6 +1228,7 @@ local function placeNpcSpots()
 end
 
 -- Modèles animés par les clients (habitants, animaux) : dossier ReplicatedStorage.WorldModels
+local FORGE_HAMMER = "MarteauDeForge" -- scène de forge (client)
 local ANIMALS = { "Poule1", "Poule2", "Mouton", "Chat", "Papillon", "Oiseau" }
 
 local function prepareWorldModels()
@@ -1212,6 +1257,7 @@ local function prepareWorldModels()
 			model.Parent = models
 		end
 	end
+	add(FORGE_HAMMER)
 	for _, name in ANIMALS do
 		add(name)
 	end

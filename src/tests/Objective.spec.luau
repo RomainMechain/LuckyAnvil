@@ -50,6 +50,22 @@ return function(check: Check)
 	check(Objective.next(view).title == "Gather Iron 0/3", "Objectif : récolter du fer")
 	view.recipes.IronIngot.discovered = true
 	check(Objective.next(view).target.kind == "Npc", "Objectif : chercher les secrets")
+	view.tracked = "StonePickaxe"
+	check(Objective.next(view).title == "Gather Stone 1/3", "Objectif : recette suivie")
+	view.tracked = nil
+	view.stacks = { Wood = 4 }
+	view.quest =
+		{ title = "Handles", detail = "", have = 0, wanted = 2, goal = { kind = "Forge", id = "WoodenHandle" } }
+	check(Objective.next(view).title == "Gather Wood 4/6", "Quête : quantité multipliée")
+	view.quest = { title = "Meet", detail = "", have = 0, wanted = 1, goal = { kind = "Talk", id = "Bram" } }
+	check(Objective.next(view).target.kind == "Npc", "Quête : parler à un habitant")
+	view.quest = { title = "Wood", detail = "", have = 2, wanted = 6, goal = { kind = "Gather", id = "Wood" } }
+	check(Objective.next(view).title == "Wood 2/6", "Quête : récolte avec son avancement")
 	view.bagFull = true
+	check(Objective.next(view).title == "Empty your bag", "Quête : sac plein avant de récolter")
+	view.quest = { title = "Meet", detail = "", have = 0, wanted = 1, goal = { kind = "Talk", id = "Bram" } }
+	check(Objective.next(view).title == "Meet", "Quête : parler reste possible sac plein")
+	view.quest = nil
+	view.stacks = {}
 	check(Objective.next(view).title == "Empty your bag", "Objectif : sac plein en priorité")
 end

@@ -22,6 +22,7 @@ local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local CraftService = require(script.Parent:WaitForChild("CraftService"))
 local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
+local QuestService = require(script.Parent:WaitForChild("QuestService"))
 
 local MERCHANT_TAG = "Merchant"
 local SHOP_TAG = "Shop"
@@ -49,6 +50,7 @@ local function rawValue(id: string): number
 	if resource then
 		total = resource.value
 	else
+		total = Recipes.ById[id].value or 0 -- objet exclusif : pas d'ingrédients, valeur propre
 		for ingredientId, qty in Recipes.ById[id].ingredients do
 			total += qty * rawValue(ingredientId)
 		end
@@ -179,7 +181,7 @@ function ShopService.sell(player: Player, payload: unknown): SellResult
 	for _, item in profile.items do
 		if uids[item.uid] then
 			if ShopService.isLocked(profile, item) then
-				return { ok = false, message = "You can't sell the pickaxe you're using." }
+				return { ok = false, message = "You can't sell an item you're using." }
 			end
 			total += ShopService.itemPrice(item)
 			soldItems += 1
@@ -200,6 +202,8 @@ function ShopService.sell(player: Player, payload: unknown): SellResult
 		return { ok = false, message = "Nothing to sell." }
 	end
 
+	total = math.floor(total * (1 + DataService.secretBonuses(profile).sell)) -- bonus des pages retrouvées
+
 	-- 2. Retrait puis paiement
 	for id, qty in stacks do
 		DataService.addStack(profile, id, -qty)
@@ -207,6 +211,7 @@ function ShopService.sell(player: Player, payload: unknown): SellResult
 	profile.items = keptItems
 	DataService.addCoins(profile, total)
 	print(`[Shop] {player.Name} vend {soldUnits} unité(s) et {soldItems} objet(s) pour {total} pièces`)
+	QuestService.event(player, profile, "Sell")
 	return { ok = true, coins = total }
 end
 

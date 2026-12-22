@@ -13,6 +13,7 @@ local Villagers = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild(
 local DayCycle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DayCycle"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local HintService = require(script.Parent:WaitForChild("HintService"))
+local QuestService = require(script.Parent:WaitForChild("QuestService"))
 
 local SPOT_TAG = "NpcSpot"
 local COOLDOWN = 0.8
@@ -48,6 +49,10 @@ function VillagerService.talk(player: Player, npcId: unknown): TalkResult?
 	lastTalk[player] = now
 	if villager.nightOnly and not DayCycle.isNight(DayCycle.now()) then
 		return nil
+	end
+
+	if QuestService.talk(player, profile, villager.id) then
+		return nil -- le dialogue de quête part par popup
 	end
 
 	local window = os.time() // Villagers.RumorSeconds

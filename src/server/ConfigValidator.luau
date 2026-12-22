@@ -15,6 +15,8 @@ local NodeVariants = require(Config:WaitForChild("NodeVariants"))
 local Consumables = require(Config:WaitForChild("Consumables"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local Equipment = require(ServerStorage:WaitForChild("Equipment"))
+local Quests = require(ServerStorage:WaitForChild("Quests"))
+local Secrets = require(Config:WaitForChild("Secrets"))
 
 local MAX_SLOTS = 3
 
@@ -131,6 +133,47 @@ function ConfigValidator.run()
 		visit(recipe.id, recipe.id)
 	end
 
+	-- Quêtes : chaque id cité existe, et une quête « Talk » a un dialogue
+	local function known(id: string): boolean
+		return Resources[id] ~= nil or Recipes.ById[id] ~= nil
+	end
+	local questIds: { [string]: boolean } = {}
+	for index, quest in Quests.List do
+		local goal: any = quest.goal
+		if questIds[quest.id] then
+			fail(`Quête {quest.id} : id en double`)
+		end
+		questIds[quest.id] = true
+		if not Quests.Chapters[quest.chapter] then
+			fail(`Quête {quest.id} : chapitre {quest.chapter} inconnu`)
+		end
+		if (goal.kind == "Gather" or goal.kind == "Forge") and not known(goal.id) then
+			fail(`Quête {quest.id} : objet inconnu "{goal.id}"`)
+		end
+		local recipe = if goal.kind == "Forge" then Recipes.ById[goal.id] else nil
+		if recipe and recipe.hidden then
+			fail(`Quête {quest.id} : révèle la recette cachée {goal.id}`)
+		end
+		if goal.kind == "Talk" and not quest.talk then
+			fail(`Quête {quest.id} (n° {index}) : dialogue manquant`)
+		end
+		for id in quest.gift or {} do
+			if not known(id) then
+				fail(`Quête {quest.id} : cadeau inconnu "{id}"`)
+			end
+		end
+		for id in quest.consumables or {} do
+			if not Consumables.ById[id] then
+				fail(`Quête {quest.id} : consommable inconnu "{id}"`)
+			end
+		end
+	end
+	for _, milestone in Secrets.Milestones do
+		if milestone.count > #Recipes.Hidden then
+			fail(`Secrets : palier {milestone.count} impossible, {#Recipes.Hidden} recettes cachées`)
+		end
+	end
+
 	-- Références vers des objets
 	for _, zone in Zones do
 		if zone.requiredTool and not Recipes.ById[zone.requiredTool] then
@@ -178,6 +221,10 @@ function ConfigValidator.run()
 		local item = (reward :: any).item
 		if item and not Consumables.ById[item] and not Resources[item] then
 			fail(`Economy.DailyRewards jour {day} : objet inconnu "{item}"`)
+		end
+		local gear = (reward :: any).gear
+		if gear and not (Equipment.ById[gear] and Rarities.ById[(reward :: any).rarity]) then
+			fail(`Economy.DailyRewards jour {day} : équipement ou rareté inconnus "{gear}"`)
 		end
 	end
 

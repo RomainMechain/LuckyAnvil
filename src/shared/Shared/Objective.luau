@@ -16,6 +16,18 @@ export type View = {
 	secretsFound: number,
 	secretsTotal: number,
 	deepResources: { [string]: boolean }, -- ressources de la Mine profonde
+	tracked: string?, -- recette suivie par le joueur
+	quest: Quest?,
+}
+
+-- Quête en cours (QuestService.view)
+export type Quest = {
+	title: string,
+	detail: string,
+	have: number,
+	wanted: number,
+	goal: { kind: string, id: string? },
+	target: { kind: string, id: string? }?,
 }
 
 export type Target =
@@ -93,57 +105,108 @@ local function missing(view: View, recipe: Recipe): (Need?, Recipe?)
 	return nil, craft
 end
 
-function Objective.next(view: View): Objective
-	if view.bagFull then
+-- Prochain pas vers une recette : ressource à récolter, niveau à atteindre, Mine à ouvrir ou objet à forger
+local function stepToward(view: View, recipe: Recipe): Objective
+	local raw, craft = missing(view, recipe)
+	if raw and view.deepResources[raw.id] and not view.mineOpen then
+		if view.minerLevel < view.mineLevel then
+			return {
+				title = `Reach Miner level {view.mineLevel}`,
+				detail = "Break ore to open the Deep Mine",
+				progress = view.minerLevel / view.mineLevel,
+				target = { kind = "Resource", id = "Copper" },
+			}
+		end
 		return {
-			title = "Empty your bag",
-			detail = "Sell at the Merchant, or forge something",
-			target = { kind = "Tag", id = "Merchant" },
+			title = "Enter the Deep Mine",
+			detail = "Iron, silver and quartz await",
+			target = { kind = "Mine" },
 		}
+	end
+	if view.smithLevel < recipe.minLevel then
+		return {
+			title = `Reach Smith level {recipe.minLevel}`,
+			detail = `Forge anything to unlock the {recipe.name}`,
+			progress = view.smithLevel / recipe.minLevel,
+			target = { kind = "Tag", id = "Workbench" },
+		}
+	end
+	if raw then
+		return {
+			title = `Gather {raw.name} {raw.have}/{raw.total}`,
+			detail = `To forge: {recipe.name}`,
+			progress = raw.have / raw.total,
+			target = { kind = "Resource", id = raw.id },
+		}
+	end
+	local wanted = craft or recipe
+	return {
+		title = `Forge: {wanted.name}`,
+		detail = if craft then `Needed for the {recipe.name}` else "You have everything you need!",
+		target = { kind = "Tag", id = "Workbench" },
+	}
+end
+
+-- Pas à faire pour la quête en cours
+local function questStep(view: View, quest: Quest): Objective
+	local goal = quest.goal
+	local id = goal.id or ""
+	if goal.kind == "Forge" and view.recipes[id] then
+		local recipe = view.recipes[id]
+		local left = math.max(1, quest.wanted - quest.have)
+		local ingredients: { Ingredient } = {}
+		for _, ingredient in recipe.ingredients do
+			table.insert(ingredients, { id = ingredient.id, name = ingredient.name, qty = ingredient.qty * left })
+		end
+		local step = stepToward(view, {
+			id = recipe.id,
+			name = recipe.name,
+			minLevel = recipe.minLevel,
+			discovered = recipe.discovered,
+			ingredients = ingredients,
+		})
+		if quest.wanted > 1 and step.title == `Forge: {recipe.name}` then
+			step.title ..= ` {quest.have}/{quest.wanted}`
+		end
+		return step
+	end
+	local target: Target
+	local custom = quest.target
+	if custom then
+		target = custom :: any
+	elseif goal.kind == "Gather" then
+		target = { kind = "Resource", id = id }
+	elseif goal.kind == "Level" then
+		target = if id == "Miner" then { kind = "Resource", id = "Copper" } else { kind = "Tag", id = "Workbench" }
+	elseif goal.kind == "Zone" then
+		target = { kind = "Mine" }
+	elseif goal.kind == "Talk" then
+		target = { kind = "Npc", id = id }
+	else
+		target = { kind = "Tag", id = id }
+	end
+	return {
+		title = if quest.wanted > 1 then `{quest.title} {quest.have}/{quest.wanted}` else quest.title,
+		detail = quest.detail,
+		progress = if quest.wanted > 1 then quest.have / quest.wanted else nil,
+		target = target,
+	}
+end
+
+local function nextStep(view: View): Objective
+	local tracked = view.tracked and view.recipes[view.tracked]
+	if tracked then
+		return stepToward(view, tracked)
+	end
+	if view.quest then
+		return questStep(view, view.quest)
 	end
 	for _, id in PATH do
 		local recipe = view.recipes[id]
 		if not recipe or recipe.discovered then
 			continue
 		end
-		local raw, craft = missing(view, recipe)
-		if raw and view.deepResources[raw.id] and not view.mineOpen then
-			if view.minerLevel < view.mineLevel then
-				return {
-					title = `Reach Miner level {view.mineLevel}`,
-					detail = "Break ore to open the Deep Mine",
-					progress = view.minerLevel / view.mineLevel,
-					target = { kind = "Resource", id = "Copper" },
-				}
-			end
-			return {
-				title = "Enter the Deep Mine",
-				detail = "Iron, silver and quartz await",
-				target = { kind = "Mine" },
-			}
-		end
-		if view.smithLevel < recipe.minLevel then
-			return {
-				title = `Reach Smith level {recipe.minLevel}`,
-				detail = `Forge anything to unlock the {recipe.name}`,
-				progress = view.smithLevel / recipe.minLevel,
-				target = { kind = "Tag", id = "Workbench" },
-			}
-		end
-		if raw then
-			return {
-				title = `Gather {raw.name} {raw.have}/{raw.total}`,
-				detail = `To forge: {recipe.name}`,
-				progress = raw.have / raw.total,
-				target = { kind = "Resource", id = raw.id },
-			}
-		end
-		local wanted = craft or recipe
-		return {
-			title = `Forge: {wanted.name}`,
-			detail = if craft then `Needed for the {recipe.name}` else "You have everything you need!",
-			target = { kind = "Tag", id = "Workbench" },
-		}
+		return stepToward(view, recipe)
 	end
 	return {
 		title = `Secret recipes {view.secretsFound}/{view.secretsTotal}`,
@@ -151,6 +214,19 @@ function Objective.next(view: View): Objective
 		progress = view.secretsFound / math.max(1, view.secretsTotal),
 		target = { kind = "Npc", id = "Olga" },
 	}
+end
+
+function Objective.next(view: View): Objective
+	local step = nextStep(view)
+	-- Sac plein : seulement si l'étape demande de récolter (forger ou parler reste possible)
+	if view.bagFull and step.target.kind == "Resource" then
+		return {
+			title = "Empty your bag",
+			detail = "Sell at the Merchant, or forge something",
+			target = { kind = "Tag", id = "Merchant" },
+		}
+	end
+	return step
 end
 
 return Objective

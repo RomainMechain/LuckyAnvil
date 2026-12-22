@@ -2,6 +2,8 @@
 -- Établi côté serveur. Le client envoie seulement les ingrédients posés : { [id] = quantité }, 3 types maximum.
 -- Le serveur vérifie tout (distance, délai, format, possession, niveau), cherche la recette,
 -- tire la rareté et les traits, et donne l'objet. Le client ne reçoit que le résultat.
+-- Un intermédiaire peut être forgé en plusieurs exemplaires d'un coup (2e argument du remote).
+-- Recyclage (remote Salvage) : un objet inutile redevient une partie de ses ingrédients et des Débris.
 -- Annonces à tout le serveur : première découverte d'une recette cachée, objets Légendaires et Mythiques.
 
 local CollectionService = game:GetService("CollectionService")
@@ -24,6 +26,8 @@ local ProgressionService = require(script.Parent:WaitForChild("ProgressionServic
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
 local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local ConsumableService = require(script.Parent:WaitForChild("ConsumableService"))
+local QuestService = require(script.Parent:WaitForChild("QuestService"))
+local SecretService = require(script.Parent:WaitForChild("SecretService"))
 
 local DISCOVERY_COLOR = Color3.fromHex("#ffbf1f")
 local WORKBENCH_TAG = "Workbench"
@@ -47,6 +51,11 @@ export type CraftResult = {
 	refunded: { [string]: number }?,
 	debris: number?,
 	luck: number?, -- multiplicateur de chance utilisé pour le tirage
+	qty: number?, -- intermédiaires : nombre forgé
+	saved: boolean?, -- Smith's Hammer : ingrédients gardés
+	rerolled: boolean?, -- Luck Talisman : un Commun a été relancé
+	mastery: number?, -- pièces offertes pour une nouvelle meilleure rareté
+	fullRefund: boolean?, -- échec : tout a été rendu
 	close: boolean?, -- échec : « tu es proche » d'une recette cachée
 }
 
@@ -140,7 +149,8 @@ function CraftService.parseStack(id: string): StackInfo?
 	if variant.id ~= "Normal" and not recipe.variantSources then
 		return nil -- seuls les intermédiaires avec porteurs ont des variantes
 	end
-	return { baseId = baseId, variant = variant, luckPerUnit = variant.luckBonus * sourceUnits(baseId) }
+	local luck = variant.luckBonus * sourceUnits(baseId) + (recipe.effects and recipe.effects.ingredientLuck or 0)
+	return { baseId = baseId, variant = variant, luckPerUnit = luck }
 end
 
 -- Icône d'un objet ou d'une ressource (ServerStorage/Icons), nil si pas encore importée.
@@ -247,7 +257,21 @@ local function isClose(profile: DataService.Profile, base: { [string]: number })
 end
 
 -- Combinaison inconnue : tout est consommé, la moitié est rendue, plus 1 Débris par emplacement utilisé.
+-- Avec la Debris Dagger équipée, ou pendant la quête du premier secret : tout est rendu (et pas d'XP, sinon
+-- rater en boucle deviendrait la meilleure façon de monter de niveau).
 local function failCraft(player: Player, profile: DataService.Profile, ingredients: Ingredients): CraftResult
+	local close = isClose(profile, ingredients.base)
+	local forgiven = QuestService.failedCraft(player, profile)
+	if forgiven or EquipmentService.effects(profile).fullRefund then
+		return {
+			status = "Failed",
+			refunded = table.clone(ingredients.quantities),
+			debris = 0,
+			xp = 0,
+			close = close,
+			fullRefund = true,
+		}
+	end
 	DataService.removeStacks(profile, ingredients.quantities)
 	local refunded: { [string]: number } = {}
 	for id, qty in ingredients.quantities do
@@ -263,7 +287,6 @@ local function failCraft(player: Player, profile: DataService.Profile, ingredien
 	end
 	DataService.addStack(profile, "Debris", debris)
 	local failedXp = ProgressionService.grantXp(player, profile, "Blacksmith", Economy.Craft.FailedXp)
-	local close = isClose(profile, ingredients.base)
 	print(
 		`[Craft] {player.Name} : combinaison inconnue, +{debris} Débris, +{failedXp} XP{if close
 			then " — l'établi brille : tu es proche !"
@@ -272,7 +295,7 @@ local function failCraft(player: Player, profile: DataService.Profile, ingredien
 	return { status = "Failed", refunded = refunded, debris = debris, xp = failedXp, close = close }
 end
 
-function CraftService.craft(player: Player, payload: unknown): CraftResult
+function CraftService.craft(player: Player, payload: unknown, wantedCount: unknown): CraftResult
 	local profile = DataService.get(player)
 	if not profile then
 		return { status = "Invalid" }
@@ -307,7 +330,37 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 		return { status = "LevelTooLow", requiredLevel = recipe.minLevel }
 	end
 
-	DataService.removeStacks(profile, ingredients.quantities)
+	-- Plusieurs exemplaires : intermédiaires seulement, dans la limite de ce que possède le joueur
+	local count = 1
+	if
+		recipe.category == "Intermediate"
+		and typeof(wantedCount) == "number"
+		and wantedCount >= 1
+		and wantedCount <= Economy.Craft.MaxBatch
+		and wantedCount % 1 == 0
+	then
+		count = wantedCount
+	end
+	local effects = EquipmentService.effects(profile)
+	local cost: { [string]: number } = {}
+	for id, qty in ingredients.quantities do
+		cost[id] = qty * count
+	end
+	if not DataService.removeStacks(profile, cost) then
+		return { status = "MissingIngredients" }
+	end
+	-- Smith's Hammer : chance de garder les ingrédients, tirée pour chaque exemplaire
+	local savedCount = 0
+	for _ = 1, count do
+		if nextNumber() < effects.saveChance then
+			savedCount += 1
+		end
+	end
+	if savedCount > 0 then
+		for id, qty in ingredients.quantities do
+			DataService.addStack(profile, id, qty * savedCount)
+		end
+	end
 
 	local baseXp = 0
 	for id, qty in ingredients.base do
@@ -320,21 +373,29 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 		itemName = recipe.name,
 		category = recipe.category,
 		icon = CraftService.iconOf(recipe.id),
+		qty = count,
+		saved = savedCount > 0,
 	}
 	local xp: number
 	if recipe.category == "Intermediate" then
 		-- Intermédiaire : pas de rareté, s'empile, moitié de l'XP, hérite de la variante de ses porteurs
 		local stackId = StackId.make(recipe.id, inheritedVariant(recipe, ingredients).id)
-		DataService.addStack(profile, stackId, 1)
+		DataService.addStack(profile, stackId, count)
 		result.itemId = stackId
 		result.itemName = CraftService.stackName(stackId)
-		xp = baseXp * Economy.Craft.IntermediateXpFactor
+		xp = baseXp * Economy.Craft.IntermediateXpFactor * count
 	else
 		-- Bonus additifs : ressources Pures / Anciennes + potion de chance active + bijou (plafond appliqué par RarityRoll)
 		local bonus = ingredients.luckBonus
 			+ ConsumableService.luckBonus(profile)
-			+ EquipmentService.effects(profile).luckBonus -- Talisman
+			+ effects.luckBonus -- Talisman
+			+ DataService.secretBonuses(profile).luck
+			+ CraftService.heatBonus(profile)
 		local rarity = RarityRoll.roll(level, bonus, nextNumber)
+		if rarity.index == 0 and nextNumber() < effects.rerollCommon then
+			rarity = RarityRoll.roll(level, bonus, nextNumber)
+			result.rerolled = true
+		end
 		result.luck = RarityRoll.luck(level, bonus)
 		local minRarityId = recipe.effects and recipe.effects.minRarity
 		local minRarity = minRarityId and Rarities.ById[minRarityId]
@@ -342,10 +403,10 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 			rarity = minRarity
 		end
 		-- Nombre de traits : imposé par la recette, sinon celui de la rareté (avec un minimum éventuel)
-		local effects = recipe.effects
-		local traitCount = if effects and effects.fixedTraits
-			then effects.fixedTraits
-			else math.max(rarity.traitCount, effects and effects.minTraits or 0)
+		local own = recipe.effects
+		local traitCount = if own and own.fixedTraits
+			then own.fixedTraits
+			else math.max(rarity.traitCount, own and own.minTraits or 0)
 		local traits = TraitRoll.roll(traitCount, recipe.category, nextNumber)
 
 		local item = DataService.addItem(profile, recipe.id, rarity.id, traits)
@@ -353,6 +414,20 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 		result.traits = traits
 		result.uid = item.uid
 		xp = baseXp * rarity.craftXpMult
+
+		-- Chaleur de l'enclume : monte à chaque objet, retombe dès qu'elle a payé
+		profile.heat = if rarity.index >= Rarities.ById.Epic.index then 0 else profile.heat + 1
+		-- Maîtrise : toutes les raretés atteintes pour la première fois avec cette recette sont payées
+		local best = profile.best[recipe.id] or -1
+		if rarity.index > best then
+			local coins = 0
+			for index = best + 1, rarity.index do
+				coins += Economy.Craft.MasteryCoins[index + 1] or 0
+			end
+			profile.best[recipe.id] = rarity.index
+			DataService.addCoins(profile, coins)
+			result.mastery = coins
+		end
 
 		if rarity.announce then
 			AnnounceService.announce(
@@ -374,11 +449,13 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 				`{player.DisplayName} discovered the <font color="#{DISCOVERY_COLOR:ToHex()}">{recipe.name}</font>!`,
 				DISCOVERY_COLOR
 			)
+			SecretService.discovered(player, profile, recipe)
 		end
 	end
 
 	xp = ProgressionService.grantXp(player, profile, "Blacksmith", xp)
 	result.xp = xp
+	QuestService.event(player, profile, "Forge", recipe.id, count)
 	print(
 		`[Craft] {player.Name} forge {result.itemName}{if result.rarity
 			then ` ({result.rarity}, chance {string.format("%.2f", result.luck or 1)}, traits : {if result.traits
@@ -390,13 +467,77 @@ function CraftService.craft(player: Player, payload: unknown): CraftResult
 	return result
 end
 
-function CraftService:Init()
-	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Craft") :: RemoteFunction
-	remote.OnServerInvoke = function(player: Player, payload: unknown)
-		return CraftService.craft(player, payload)
+-- Chance ajoutée par la chaleur de l'enclume (objets forgés depuis le dernier Épique)
+function CraftService.heatBonus(profile: DataService.Profile): number
+	return math.min(Economy.Craft.HeatMax, profile.heat * Economy.Craft.HeatPerCraft)
+end
+
+-- Ce que rend le recyclage d'un objet (nil : impossible à recycler)
+function CraftService.salvageOf(item: DataService.Item): { [string]: number }?
+	local recipe, rarity = Recipes.ById[item.id], Rarities.ById[item.rarity]
+	if not recipe or not rarity or recipe.exclusive then
+		return nil
 	end
+	local back: { [string]: number } = {}
+	for id, qty in recipe.ingredients do
+		local kept = math.floor(qty * Economy.Craft.SalvageFraction)
+		if kept > 0 then
+			back[id] = kept
+		end
+	end
+	back.Debris = (back.Debris or 0) + Economy.Craft.SalvageDebris + Economy.Craft.SalvageDebrisPerRarity * rarity.index
+	return back
+end
+
+local lastSalvage: { [Player]: number } = {}
+
+local function salvage(player: Player, uid: unknown): { ok: boolean, message: string? }
+	local profile = DataService.get(player)
+	local now = os.clock()
+	if not profile or typeof(uid) ~= "string" or now - (lastSalvage[player] or 0) < COOLDOWN then
+		return { ok = false }
+	end
+	lastSalvage[player] = now
+	for index, item in profile.items do
+		if item.uid == uid then
+			local back = CraftService.salvageOf(item)
+			if not back then
+				return { ok = false, message = "This item is too precious to salvage." }
+			end
+			if EquipmentService.isEquipped(profile, item) then
+				return { ok = false, message = "Unequip it first." }
+			end
+			local total = 0
+			for _, qty in back do
+				total += qty
+			end
+			if DataService.bagUsed(profile) + total > DataService.bagSize(profile) then
+				return { ok = false, message = "Not enough room in your bag." }
+			end
+			table.remove(profile.items, index)
+			local parts: { string } = {}
+			for id, qty in back do
+				DataService.addStack(profile, id, qty)
+				table.insert(parts, `+{qty} {CraftService.stackName(id)}`)
+			end
+			table.sort(parts)
+			return { ok = true, message = table.concat(parts, ", ") }
+		end
+	end
+	return { ok = false }
+end
+
+function CraftService:Init()
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local remote = remotes:WaitForChild("Craft") :: RemoteFunction
+	remote.OnServerInvoke = function(player: Player, payload: unknown, count: unknown)
+		return CraftService.craft(player, payload, count)
+	end
+	local salvageRemote = remotes:WaitForChild("Salvage") :: RemoteFunction
+	salvageRemote.OnServerInvoke = salvage
 	Players.PlayerRemoving:Connect(function(player)
 		lastCraft[player] = nil
+		lastSalvage[player] = nil
 	end)
 end
 

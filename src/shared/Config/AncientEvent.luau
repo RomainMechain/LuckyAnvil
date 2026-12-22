@@ -12,5 +12,11 @@ return table.freeze({
 	ShardChance = 0.3, -- chance d'un Éclat ancien par participant ; sinon des ressources Pures
 	PureAmount = 3,
 	MinerXp = 80,
+	-- Bonus du podium (1er, 2e, 3e en dégâts), en plus de la récompense de base
+	TopBonus = table.freeze({
+		table.freeze({ pure = 3, coins = 200 }),
+		table.freeze({ pure = 2, coins = 120 }),
+		table.freeze({ pure = 1, coins = 60 }),
+	}),
 	Places = table.freeze({ "Forest", "Quarry", "Canyon", "Farm", "Pines" }), -- ids de Config/World.Places
 })

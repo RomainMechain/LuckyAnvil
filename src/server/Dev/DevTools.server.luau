@@ -17,6 +17,8 @@
 --       !time <0..24>                règle l'heure du jeu (ex. !time 21)
 --       !event                       lance l'événement « filon ancien »
 --       !bag <niveau>                niveau d'agrandissement du sac (ex. !bag 3)
+--       !quest <n>                   passe à la quête n° n (1 = début de l'histoire)
+--       !secret <n>                  découvre les n premières recettes cachées (0 : les oublie toutes)
 --       !reset                       remet le profil à zéro (sauvegardé)
 --  Aussi sans chat : game.ServerStorage.DevCommand:Invoke("!give CopperPickaxe")
 
@@ -206,6 +208,16 @@ local function onChat(player: Player, message: string)
 		profile.bagLevel = math.max(0, tonumber(args[2]) or 0)
 		DataService.markDirty(profile)
 		print(`[DevTools] Sac : {DataService.bagUsed(profile)} / {DataService.bagSize(profile)}`)
+	elseif command == "!quest" then
+		profile.quest = { index = math.max(1, tonumber(args[2]) or 1), count = 0, fails = 0, started = false }
+		DataService.markDirty(profile)
+	elseif command == "!secret" then
+		-- La carte de découverte n'apparaît pas : pour la voir, forger vraiment (!craft Debris:10 WoodenHandle:1)
+		local wanted = tonumber(args[2]) or 0
+		for index, recipe in Recipes.Hidden do
+			profile.discovered[recipe.id] = if index <= wanted then true else nil
+		end
+		DataService.markDirty(profile)
 	elseif command == "!reset" then
 		if DataService.reset(player) then
 			print(`[DevTools] Profil de {player.Name} remis à zéro`)

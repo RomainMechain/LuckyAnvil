@@ -1,8 +1,8 @@
 --!strict
 -- XP, niveaux, paliers et déblocage des zones.
 --
--- Paliers : à chaque niveau, le joueur reçoit un message avec ce qui se débloque (titre tous les 5 niveaux,
--- recettes connues de ce niveau, zones). Les recettes cachées ne sont jamais citées.
+-- Passages de niveau et zones ouvertes : le client les voit dans sa vue du profil et affiche lui-même la carte
+-- (PopupController), avec les recettes connues qui se débloquent.
 --
 -- Zones : on entre par une porte (tag "ZoneGate", attribut Zone) qui téléporte vers le point d'arrivée
 -- (tag "ZoneSpawn", même attribut Zone). La première entrée vérifie les conditions (outil + niveau de Mineur)
@@ -26,8 +26,6 @@ local GATE_TAG = "ZoneGate"
 local SPAWN_TAG = "ZoneSpawn"
 local GATE_DISTANCE = 14
 local DISTANCE_TOLERANCE = 6
-local LEVEL_COLOR = Color3.fromHex("#4fd65a")
-local MILESTONE_COLOR = Color3.fromHex("#ffbf1f")
 local REFUSED_COLOR = Color3.fromHex("#ff3b5c")
 
 local ProgressionService = {}
@@ -55,43 +53,9 @@ function ProgressionService.getTitle(profile: DataService.Profile, professionId:
 	return title
 end
 
--- Message de passage de niveau, avec ce qui se débloque.
-local function onLevelUp(player: Player, professionId: string, level: number)
-	local profession = Professions.ById[professionId]
-	AnnounceService.tell(player, `{profession.name} level {level}!`, LEVEL_COLOR)
-
-	local milestone = profession.milestones[level]
-	if milestone then
-		AnnounceService.tell(player, `New title: {milestone.title}`, MILESTONE_COLOR)
-		if milestone.reward then
-			AnnounceService.tell(player, milestone.reward, MILESTONE_COLOR)
-		end
-	end
-
-	if professionId == "Blacksmith" then
-		local names: { string } = {}
-		for _, recipe in Recipes.List do
-			if not recipe.hidden and recipe.minLevel == level then
-				table.insert(names, recipe.name)
-			end
-		end
-		if #names > 0 then
-			AnnounceService.tell(player, `New recipes: {table.concat(names, ", ")}`, MILESTONE_COLOR)
-		end
-	elseif professionId == "Miner" then
-		for _, zone in Zones do
-			if zone.requiredMinerLevel == level and level > 1 then
-				local tool = zone.requiredTool and Recipes.ById[zone.requiredTool]
-				local withTool = if tool then ` with a {tool.name}` else ""
-				AnnounceService.tell(player, `You can now enter the {zone.name}{withTool}!`, MILESTONE_COLOR)
-			end
-		end
-	end
-end
-
 -- Ajoute de l'XP et gère les passages de niveau. Renvoie le nombre de niveaux gagnés.
 function ProgressionService.addXp(
-	player: Player,
+	_player: Player,
 	profile: DataService.Profile,
 	professionId: string,
 	amount: number
@@ -104,7 +68,6 @@ function ProgressionService.addXp(
 		progress.xp -= ProgressionService.xpToNext(progress.level)
 		progress.level += 1
 		gained += 1
-		onLevelUp(player, professionId, progress.level)
 	end
 	DataService.markDirty(profile)
 	return gained
@@ -205,7 +168,6 @@ local function enterZone(player: Player, gate: BasePart, zoneId: string)
 		end
 		profile.zones[zoneId] = true
 		DataService.markDirty(profile)
-		AnnounceService.tell(player, `{Zones[zoneId].name} unlocked!`, MILESTONE_COLOR)
 	end
 
 	local spawn = findSpawn(zoneId)

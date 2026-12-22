@@ -17,6 +17,7 @@ local DataService = require(script.Parent:WaitForChild("DataService"))
 local CraftService = require(script.Parent:WaitForChild("CraftService"))
 local ShopService = require(script.Parent:WaitForChild("ShopService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
+local QuestService = require(script.Parent:WaitForChild("QuestService"))
 
 local TAG = "Orders"
 local MAX_DISTANCE = 16
@@ -207,6 +208,7 @@ function OrderService.deliver(player: Player, index: unknown, expectedId: unknow
 			DataService.markDirty(profile)
 		end
 	end)
+	QuestService.event(player, profile, "Deliver")
 	print(`[Orders] {player.Name} livre {order.qty} {order.id} : {order.coins} pièces, {xp} XP`)
 	return { ok = true, coins = order.coins, message = `+{order.coins} coins, +{xp} {profession} XP` }
 end

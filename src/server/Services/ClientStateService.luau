@@ -20,6 +20,8 @@ local ShopService = require(script.Parent:WaitForChild("ShopService"))
 local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local OrderService = require(script.Parent:WaitForChild("OrderService"))
 local HintService = require(script.Parent:WaitForChild("HintService"))
+local QuestService = require(script.Parent:WaitForChild("QuestService"))
+local SecretService = require(script.Parent:WaitForChild("SecretService"))
 local Consumables = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Consumables"))
 local Economy = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Economy"))
 
@@ -41,8 +43,12 @@ end
 -- Récompense quotidienne : état de la série + les 7 récompenses (nom et icône lisibles par l'interface)
 local function dailyView(profile: DataService.Profile)
 	local rewards = {}
-	for day, reward in Economy.DailyRewards do
-		local entry: any = reward
+	local status = DailyRewardService.status(profile)
+	for day in Economy.DailyRewards do
+		-- un jour déjà réclamé garde l'image de ce qui a été reçu
+		local claimed = day < status.day or (day == status.day and not status.available)
+		local entry: any = if claimed then Economy.DailyRewards[day] else DailyRewardService.rewardFor(profile, day)
+		local gear = entry.gear and Recipes.ById[entry.gear]
 		local item = entry.item
 		local consumable = item and Consumables.ById[item]
 		local resource = item and Resources[item]
@@ -51,11 +57,16 @@ local function dailyView(profile: DataService.Profile)
 			coins = entry.coins,
 			item = item,
 			amount = entry.amount,
-			name = if consumable then consumable.name elseif resource then resource.name else nil,
-			icon = if item then CraftService.iconOf(item) else nil,
+			name = if gear
+				then gear.name
+				elseif consumable then consumable.name
+				elseif resource then resource.name
+				else nil,
+			icon = if gear then CraftService.iconOf(gear.id) elseif item then CraftService.iconOf(item) else nil,
+			rarity = if gear then entry.rarity else nil,
+			description = if gear then gear.power or gear.description else nil,
 		})
 	end
-	local status = DailyRewardService.status(profile)
 	return {
 		day = status.day,
 		available = status.available,
@@ -128,6 +139,8 @@ local function buildView(profile: DataService.Profile)
 			slot = EquipmentService.slotOf(item.id), -- Pickaxe, Axe, Weapon (nil : non équipable)
 			damage = EquipmentService.damageOf(item),
 			equipped = EquipmentService.isEquipped(profile, item),
+			power = if recipe then recipe.power else nil,
+			salvageable = CraftService.salvageOf(item) ~= nil,
 		})
 	end
 
@@ -192,9 +205,12 @@ local function buildView(profile: DataService.Profile)
 				discovered = discovered,
 				ingredients = ingredients,
 				icon = CraftService.iconOf(recipe.id),
+				power = recipe.power,
+				best = profile.best[recipe.id], -- maîtrise : meilleure rareté obtenue (index)
 			})
 		end
 	end
+	local effects = EquipmentService.effects(profile)
 
 	return {
 		coins = profile.coins,
@@ -203,7 +219,13 @@ local function buildView(profile: DataService.Profile)
 		items = items,
 		consumables = consumables,
 		luckBoost = luckBoost,
-		gearLuck = EquipmentService.effects(profile).luckBonus,
+		gearLuck = effects.luckBonus,
+		secretLuck = DataService.secretBonuses(profile).luck,
+		heat = CraftService.heatBonus(profile),
+		effects = { swingSpeed = effects.swingSpeed, oreSense = effects.oreSense },
+		quest = QuestService.view(profile),
+		secrets = SecretService.view(profile),
+		settings = table.clone(profile.settings),
 		daily = dailyView(profile),
 		bag = { used = DataService.bagUsed(profile), size = DataService.bagSize(profile) },
 		shop = ShopService.offers(profile),

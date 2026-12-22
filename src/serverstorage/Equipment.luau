@@ -28,6 +28,7 @@ local ById: { [string]: EquipmentDef } = {
 	ProspectorsPickaxe = def("Pickaxe", 5),
 	SilverPickaxe = def("Pickaxe", 7),
 	AncientPickaxe = def("Pickaxe", 11),
+	LuckyPickaxe = def("Pickaxe", 4), -- récompense du 2e jour, toujours Épique (donc 6,4)
 	-- Haches (bois)
 	CopperAxe = def("Axe", 4),
 	-- Armes

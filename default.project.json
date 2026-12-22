@@ -57,6 +57,18 @@
         },
         "Talk": {
           "$className": "RemoteFunction"
+        },
+        "Popup": {
+          "$className": "RemoteEvent"
+        },
+        "Salvage": {
+          "$className": "RemoteFunction"
+        },
+        "Recall": {
+          "$className": "RemoteFunction"
+        },
+        "SaveSettings": {
+          "$className": "RemoteEvent"
         }
       }
     },

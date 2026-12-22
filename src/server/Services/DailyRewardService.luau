@@ -31,6 +31,7 @@ export type ClaimResult = {
 	coins: number?,
 	item: string?,
 	amount: number?,
+	gear: string?, -- objet exclusif donné
 }
 
 local DailyRewardService = {}
@@ -63,7 +64,28 @@ function DailyRewardService.status(profile: DataService.Profile): Status
 	}
 end
 
+local function owns(profile: DataService.Profile, itemId: string): boolean
+	for _, item in profile.items do
+		if item.id == itemId then
+			return true
+		end
+	end
+	return false
+end
+
+-- Récompense réelle du jour : un objet exclusif déjà possédé devient des pièces (semaines suivantes)
+function DailyRewardService.rewardFor(profile: DataService.Profile, day: number): any
+	local reward: any = Economy.DailyRewards[day]
+	if reward.gear and owns(profile, reward.gear) then
+		return Economy.DailyDuplicate
+	end
+	return reward
+end
+
 local function give(profile: DataService.Profile, reward: any)
+	if reward.gear then
+		DataService.addItem(profile, reward.gear, reward.rarity, table.clone(reward.traits or {}))
+	end
 	if reward.coins then
 		DataService.addCoins(profile, reward.coins)
 	end
@@ -93,12 +115,19 @@ function DailyRewardService.claim(player: Player): ClaimResult
 		return { status = "AlreadyClaimed", day = status.day }
 	end
 
-	local reward: any = Economy.DailyRewards[status.day]
+	local reward = DailyRewardService.rewardFor(profile, status.day)
 	profile.daily = { lastDay = today(), streak = status.day }
 	give(profile, reward)
 	DataService.markDirty(profile)
 	print(`[Daily] {player.Name} réclame le jour {status.day}`)
-	return { status = "Claimed", day = status.day, coins = reward.coins, item = reward.item, amount = reward.amount }
+	return {
+		status = "Claimed",
+		day = status.day,
+		coins = reward.coins,
+		item = reward.item,
+		amount = reward.amount,
+		gear = reward.gear,
+	}
 end
 
 -- Outils de développement : décale la dernière récompense dans le passé pour simuler le passage des jours.

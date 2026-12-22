@@ -28,6 +28,7 @@ local ProgressionService = require(script.Parent:WaitForChild("ProgressionServic
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
 local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local CraftService = require(script.Parent:WaitForChild("CraftService"))
+local QuestService = require(script.Parent:WaitForChild("QuestService"))
 
 local NODE_TAG = "HarvestNode"
 local FX_ATTRIBUTE = "VariantFX"
@@ -61,6 +62,7 @@ local nodes: { [Instance]: Node } = {}
 local combos: { [Player]: Combo.State } = {}
 local lastWeakSpot: { [Player]: number } = {}
 local rng = Random.new()
+local SHOCKWAVE_RADIUS = 26 -- Pioche ancienne : portée de l'onde de choc
 local fxRemote: RemoteEvent
 
 local function rootPosition(player: Player): Vector3?
@@ -248,13 +250,18 @@ local function breakNode(player: Player, profile: DataService.Profile, node: Nod
 	local name = StackId.displayName(stackId) or stackId
 
 	local function reward(receiver: Player, receiverProfile: DataService.Profile): { [string]: any }
-		DataService.addStack(receiverProfile, stackId, yield)
+		-- Bimetal Sword : chance de doubler la récolte (un petit dépassement du sac est toléré)
+		local double = rng:NextNumber() < EquipmentService.effects(receiverProfile).doubleChance
+		local amount = if double then yield * 2 else yield
+		DataService.addStack(receiverProfile, stackId, amount)
+		QuestService.event(receiver, receiverProfile, "Gather", node.resource.id, amount)
 		if variant.shardDrop > 0 then
 			DataService.addStack(receiverProfile, "AncientShard", variant.shardDrop)
 		end
 		return {
 			name = name,
-			qty = yield,
+			qty = amount,
+			double = double,
 			xp = ProgressionService.grantXp(
 				receiver,
 				receiverProfile,
@@ -296,6 +303,33 @@ local function breakNode(player: Player, profile: DataService.Profile, node: Nod
 	end)
 end
 
+-- Pioche ancienne : chaque coup abîme aussi les nœuds voisins (jamais ceux d'un événement ou d'une zone fermée)
+local function shockwave(player: Player, profile: DataService.Profile, source: Node, amount: number)
+	local damage = math.floor(amount * 10 + 0.5) / 10
+	if damage <= 0 then
+		return
+	end
+	for _, node in nodes do
+		local zoneId = node.resource.zone
+		if
+			node ~= source
+			and node.alive
+			and not node.event
+			and (node.anchor.Position - source.anchor.Position).Magnitude <= SHOCKWAVE_RADIUS
+			and (not zoneId or ProgressionService.hasZoneAccess(profile, zoneId))
+			and DataService.bagUsed(profile) + yieldOf(node.resource) <= DataService.bagSize(profile)
+		then
+			node.lastHit = os.clock()
+			node.contributions[player] = (node.contributions[player] or 0) + damage
+			setHp(node, math.max(0, node.hp - damage))
+			fxRemote:FireAllClients("Shock", node.instance, player, { damage = damage })
+			if node.hp <= 0 then
+				breakNode(player, profile, node)
+			end
+		end
+	end
+end
+
 local function hit(player: Player, target: unknown, aimed: unknown)
 	-- 0. Requête valide : un nœud connu et vivant, un profil chargé
 	if typeof(target) ~= "Instance" then
@@ -307,10 +341,12 @@ local function hit(player: Player, target: unknown, aimed: unknown)
 		return
 	end
 
-	-- 1. Cadence
+	-- 1. Cadence (plus rapide avec la Steel Blade)
 	local now = os.clock()
 	local combo = combos[player] or Combo.new()
-	if now - combo.last < Combo.interval(combo, now, Economy.Harvest.SwingInterval) * SWING_TOLERANCE then
+	local effects = EquipmentService.effects(profile)
+	local interval = Economy.Harvest.SwingInterval / (1 + effects.swingSpeed)
+	if now - combo.last < Combo.interval(combo, now, interval) * SWING_TOLERANCE then
 		return
 	end
 
@@ -354,12 +390,17 @@ local function hit(player: Player, target: unknown, aimed: unknown)
 	combo = Combo.hit(combo, now, weak)
 	combos[player] = combo
 	local damage = EquipmentService.harvestDamage(profile, node.resource.hitKind)
+	damage *= 1 + DataService.secretBonuses(profile).harvest
+	if node.variant.id == "Ancient" then
+		damage *= effects.veinDamageMult
+	end
 	local lucky = rng:NextNumber() < Economy.Harvest.LuckyHitChance
 	if lucky then
 		damage *= Economy.Harvest.LuckyHitMult
 	end
 	if weak then
-		damage *= Economy.Harvest.WeakSpotMult
+		-- Quartz Sword : le BONUS du point faible est multiplié (+50 % devient +100 %)
+		damage *= 1 + (Economy.Harvest.WeakSpotMult - 1) * effects.weakSpotMult
 	end
 	if Combo.isHeavy(gesture) then
 		damage *= Economy.Harvest.Combo.HeavyMult
@@ -385,6 +426,9 @@ local function hit(player: Player, target: unknown, aimed: unknown)
 		end
 	elseif node.hp <= 0 then
 		breakNode(player, profile, node)
+	end
+	if effects.shockwave > 0 then
+		shockwave(player, profile, node, damage * effects.shockwave)
 	end
 end
 

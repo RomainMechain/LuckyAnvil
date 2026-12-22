@@ -117,8 +117,10 @@ return table.freeze({
 	Hub = {
 		center = v(0, 0),
 		radius = 34, -- place pavée
-		spawn = v(0, 22), -- regarde vers le nord (la fontaine, puis la mine)
-		fountain = { size = 24, position = v(0, 0) },
+		spawn = v(0, 24), -- regarde vers le nord (la Grande Enclume, puis la mine)
+		-- Rotonde des secrets : échelle de la rotonde, de l'enclume et des socles, rayon du cercle de socles
+		secrets = { position = v(0, 0), rotunda = 4.4, anvil = 2.9, pedestal = 2.7, radius = 10.4 },
+		fountain = { size = 15, position = v(-32, 27) },
 		workbench = { scale = 3.4, offset = Vector3.new(0, 0, 1.5) },
 		buildings = {
 			{
@@ -255,6 +257,21 @@ return table.freeze({
 			trunk = 1.4,
 			regions = { circle(-96, -196, 62), circle(-250, -150, 46), circle(-110, -110, 30) },
 		},
+		{ -- pré derrière la forge : premières quêtes à deux pas de l'enclume
+			resource = "Wood",
+			models = { "Bouleau", "Chene2" },
+			scale = { 2.4, 2.8 },
+			count = 5,
+			trunk = 1.4,
+			regions = { circle(-104, -30, 26) },
+		},
+		{
+			resource = "Stone",
+			models = { "Rocher2", "Rocher3" },
+			scale = { 1.9, 2.3 },
+			count = 4,
+			regions = { circle(-98, -34, 24) },
+		},
 		{ -- bosquet des débutants, à la sortie du village
 			resource = "Wood",
 			models = { "Bouleau", "Chene2" },
@@ -319,17 +336,17 @@ return table.freeze({
 		{ model = "EtalLegumes", position = v(-15, 44), yaw = -90 },
 		{ model = "EtalPain", position = v(15, 44), yaw = 90 },
 		{ model = "EtalTissus", position = v(88, -30), yaw = 172 },
-		{ model = "Banc", position = v(-14, 12), yaw = -50 },
-		{ model = "Banc", position = v(14, 12), yaw = 50 },
-		{ model = "Banc", position = v(-14, -13), yaw = -130 },
-		{ model = "Banc", position = v(14, -13), yaw = 130 },
+		{ model = "Banc", position = v(-18, 17), yaw = -50 },
+		{ model = "Banc", position = v(18, 17), yaw = 50 },
+		{ model = "Banc", position = v(-18, -18), yaw = -130 },
+		{ model = "Banc", position = v(18, -18), yaw = 130 },
 		{ model = "Puits", position = v(-84, 24) },
 		{ model = "Charrette", position = v(66, 34), yaw = 200 },
 		{ model = "Marchandises", position = v(66, 0), yaw = 90 },
 		{ model = "Marchandises", position = v(20, -52), yaw = 20 },
 		{ model = "TasDeBois", position = v(-58, -26), yaw = 0 },
 		{ model = "TasMinerai", position = v(-38, -22), yaw = 30, scale = 3 },
-		{ model = "PoteauIndicateur", position = v(20, 16), scale = 3.6 },
+		{ model = "PoteauIndicateur", position = v(25, 13), scale = 3.6 },
 		{ model = "CordeLinge", position = v(-52, 92), yaw = 80 },
 		{ model = "CordeLinge", position = v(52, 86), yaw = 95 },
 		{ model = "CordeLinge", position = v(128, 8), yaw = 60 },

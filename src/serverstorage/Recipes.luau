@@ -19,6 +19,17 @@ export type Effects = {
 	pureNodeChanceMult: number?,
 	ancientNodeChanceMult: number?,
 	glow: boolean?,
+	-- Pouvoirs uniques des objets cachés, actifs quand l'objet est équipé
+	fullRefund: boolean?, -- une combinaison ratée rend tous les ingrédients
+	swingSpeed: number?, -- 0,15 = coups de récolte 15 % plus rapides
+	saveChance: number?, -- chance de garder les ingrédients d'un craft
+	doubleChance: number?, -- chance de doubler la récolte d'un nœud
+	weakSpotMult: number?, -- multiplie le bonus du point faible
+	veinDamageMult: number?, -- dégâts sur les nœuds Anciens et le filon de l'événement
+	shockwave: number?, -- part des dégâts infligée aux nœuds voisins
+	rerollCommon: number?, -- chance de relancer un tirage Commun
+	oreSense: boolean?, -- les nœuds Purs et Anciens proches brillent à travers les murs
+	ingredientLuck: number?, -- bonus de chance par unité posée à l'enclume (intermédiaire)
 }
 
 export type Recipe = {
@@ -37,6 +48,9 @@ export type Recipe = {
 	model: string?, -- nom du modèle dans assets/modeles/
 	modelColor: string?, -- recoloration (le Lingot est un seul modèle)
 	effects: Effects?,
+	power: string?, -- pouvoir unique, affiché une fois la recette découverte
+	value: number?, -- objets exclusifs : valeur de base (pas d'ingrédients)
+	exclusive: boolean?, -- ne se forge pas (récompense) : absent du livre et des signatures
 }
 
 local Recipes: { Recipe } = {
@@ -265,6 +279,8 @@ local Recipes: { Recipe } = {
 		description = "An intermediate alloy.",
 		hint = "Iron grows softer when wed to copper.",
 		model = "AcierLeger",
+		power = "Adds +0.05 luck for each ingot used at the anvil",
+		effects = { ingredientLuck = 0.05 },
 	},
 	{
 		id = "SteelBlade", -- H2
@@ -276,19 +292,21 @@ local Recipes: { Recipe } = {
 		description = "A fast sword with a guaranteed trait.",
 		hint = "A well-born alloy deserves its own blade.",
 		model = "LameDAcier",
-		effects = { minTraits = 1 },
+		power = "You mine and chop 15% faster",
+		effects = { minTraits = 1, swingSpeed = 0.15 },
 	},
 	{
 		id = "DebrisDagger", -- H3
 		name = "Debris Dagger",
 		category = "Weapon",
 		ingredients = { Debris = 10, WoodenHandle = 1 },
-		minLevel = 5,
+		minLevel = 1, -- 5 dans les premiers docs : c'est maintenant le secret du tutoriel (quête FirstSecret)
 		hidden = true,
 		description = "A weak weapon, but with 2 random traits.",
 		hint = "Nothing is ever lost in a forge.",
 		model = "DagueDeDebris",
-		effects = { fixedTraits = 2 },
+		power = "Failed experiments give everything back",
+		effects = { fixedTraits = 2, fullRefund = true },
 	},
 	{
 		id = "SmithsHammer", -- H4
@@ -300,7 +318,8 @@ local Recipes: { Recipe } = {
 		description = "+10% Blacksmith XP when equipped.",
 		hint = "A true smith first forges his own tool.",
 		model = "MarteauDuForgeron",
-		effects = { blacksmithXpBonus = 0.10 },
+		power = "+10% Smith XP, and 10% chance to keep your ingredients",
+		effects = { blacksmithXpBonus = 0.10, saveChance = 0.10 },
 	},
 	{
 		id = "ProspectorsPickaxe", -- H5
@@ -312,7 +331,8 @@ local Recipes: { Recipe } = {
 		description = "Pure node chance x2.",
 		hint = "Quartz shows what the rock hides.",
 		model = "PiocheDuProspecteur",
-		effects = { pureNodeChanceMult = 2 },
+		power = "Pure nodes x2, and special nodes shine through walls",
+		effects = { pureNodeChanceMult = 2, oreSense = true },
 	},
 	{
 		id = "LuckTalisman", -- H6
@@ -325,7 +345,8 @@ local Recipes: { Recipe } = {
 		hint = "Silver and crystal, lucky charm of the old miners.",
 		model = "TalismanDeChance",
 		-- Déduit du contrôle de CLAUDE.md : niveau 9 (chance 1,18) + Talisman → chance 1,24 → Mythique ≈ 0,25 %.
-		effects = { luckBonus = 0.06 },
+		power = "+0.06 luck, and 25% of Common results are rerolled",
+		effects = { luckBonus = 0.06, rerollCommon = 0.25 },
 	},
 	{
 		id = "BimetalSword", -- H7
@@ -337,6 +358,8 @@ local Recipes: { Recipe } = {
 		description = "High damage, unique color.",
 		hint = "Two metals, one blade.",
 		model = "EpeeBimetal",
+		power = "20% chance to double what a node gives",
+		effects = { doubleChance = 0.20 },
 	},
 	{
 		id = "QuartzSword", -- H8
@@ -348,7 +371,8 @@ local Recipes: { Recipe } = {
 		description = "The best weapon of the realm. It glows.",
 		hint = "Silver knows how to hold the light of quartz.",
 		model = "EpeeDeQuartz",
-		effects = { glow = true },
+		power = "The glowing mark hits twice as hard",
+		effects = { glow = true, weakSpotMult = 2 },
 	},
 	{
 		id = "AncientBlade", -- H9
@@ -360,7 +384,8 @@ local Recipes: { Recipe } = {
 		description = "Always at least Rare.",
 		hint = "What the earth has kept for ages cuts deeper than steel.",
 		model = "LameAncienne",
-		effects = { minRarity = "Rare" },
+		power = "Always Rare or better. Double damage to Ancient veins",
+		effects = { minRarity = "Rare", veinDamageMult = 2 },
 	},
 	{
 		id = "AncientPickaxe", -- H10
@@ -372,7 +397,8 @@ local Recipes: { Recipe } = {
 		description = "Ancient node chance x2.",
 		hint = "To find the ancient, you need a tool born of the ancient.",
 		model = "PiocheAncienne",
-		effects = { ancientNodeChanceMult = 2 },
+		power = "Ancient nodes x2, and every hit sends a shockwave to nearby nodes",
+		effects = { ancientNodeChanceMult = 2, shockwave = 0.35 },
 	},
 }
 
@@ -387,14 +413,63 @@ local function signature(ingredients: { [string]: number }): string
 	return table.concat(parts, "|")
 end
 
+-- ===== Objets exclusifs : récompenses, impossibles à forger =====
+local Exclusives: { Recipe } = {
+	{
+		id = "LuckyPickaxe", -- 2e jour de la récompense quotidienne
+		name = "Lucky Pickaxe",
+		category = "Tool",
+		ingredients = {},
+		minLevel = 1,
+		hidden = false,
+		description = "A gift for loyal apprentices. Found nowhere else.",
+		model = "PiochePorteBonheur",
+		power = "Pure nodes x1.5",
+		effects = { pureNodeChanceMult = 1.5 },
+		value = 40,
+		exclusive = true,
+	},
+}
+
 local ById: { [string]: Recipe } = {}
 local BySignature: { [string]: Recipe } = {}
 for _, recipe in Recipes do
 	ById[recipe.id] = recipe
 	BySignature[signature(recipe.ingredients)] = recipe -- les doublons sont détectés par ConfigValidator
 end
+for _, item in Exclusives do
+	ById[item.id] = item
+end
+
+-- Recettes cachées dans l'ordre des piédestaux de la rotonde (de la plus accessible à la plus difficile)
+local Hidden: { Recipe } = {}
+for _, recipe in Recipes do
+	if recipe.hidden then
+		table.insert(Hidden, recipe)
+	end
+end
+table.sort(Hidden, function(a, b)
+	if a.minLevel ~= b.minLevel then
+		return a.minLevel < b.minLevel
+	end
+	return a.id < b.id
+end)
+
+-- Nombre de recettes cachées parmi les recettes découvertes d'un profil
+local function secretCount(discovered: { [string]: boolean }): number
+	local count = 0
+	for _, recipe in Hidden do
+		if discovered[recipe.id] then
+			count += 1
+		end
+	end
+	return count
+end
 
 return table.freeze({
+	Hidden = Hidden,
+	Exclusives = Exclusives,
+	secretCount = secretCount,
 	List = Recipes,
 	ById = ById,
 	BySignature = BySignature,
