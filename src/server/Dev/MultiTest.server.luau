@@ -342,6 +342,26 @@ local function tutorial()
 	DataService.reset(player)
 	task.wait(3)
 	local character = player.Character :: Model
+
+	-- Roblox peut vider le sac à dos à l'apparition du personnage : le serveur doit rendre un outil
+	check(EquipmentService.isHolding(player), "un outil en main au départ")
+	for _, container in { character :: Instance, player:FindFirstChildOfClass("Backpack") :: Instance } do
+		for _, child in container:GetChildren() do
+			if child:IsA("Tool") then
+				child:Destroy()
+			end
+		end
+	end
+	check(not EquipmentService.isHolding(player), "outils retirés pour le test")
+	check(
+		untilTrue(3, function()
+			return EquipmentService.isHolding(player)
+		end),
+		"outil rendu par le serveur"
+	)
+	task.wait(1)
+	check(EquipmentService.isHolding(player), `outil toujours en main (client {ask(player, "hands")})`)
+
 	local started = os.clock()
 	local walked = 0
 	local function goTo(position: Vector3)
