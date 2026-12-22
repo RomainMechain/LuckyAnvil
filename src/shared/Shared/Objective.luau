@@ -218,8 +218,11 @@ end
 
 function Objective.next(view: View): Objective
 	local step = nextStep(view)
-	-- Sac plein : seulement si l'étape demande de récolter (forger ou parler reste possible)
-	if view.bagFull and step.target.kind == "Resource" then
+	-- Sac plein : prioritaire, sauf si la quête ou la recette suivie demande autre chose que récolter
+	-- (forger ou parler à un habitant reste possible)
+	local guided = view.quest ~= nil or view.tracked ~= nil
+	local gathers = step.target.kind == "Resource" or step.target.kind == "Mine"
+	if view.bagFull and (gathers or not guided) then
 		return {
 			title = "Empty your bag",
 			detail = "Sell at the Merchant, or forge something",
