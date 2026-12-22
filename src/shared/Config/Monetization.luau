@@ -14,6 +14,7 @@ export type Product = {
 	key: string,
 	id: number,
 	name: string,
+	random: boolean, -- agit sur un tirage : vente interdite à certains joueurs (PolicyService)
 	consumable: string?, -- id de Config/Consumables donné à l'achat (une potion est bue tout de suite)
 }
 
@@ -28,6 +29,7 @@ local luckPotion: Product = {
 	key = "LuckPotion",
 	id = 3748910508,
 	name = "Luck Potion",
+	random = true,
 	consumable = "LuckPotion", -- +0,25 de chance pendant 15 min (Config/Consumables)
 }
 

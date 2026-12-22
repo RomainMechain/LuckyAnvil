@@ -120,6 +120,7 @@ export type BookEntry = {
 	ingredients: { Ingredient },
 	icon: string?,
 	power: string?,
+	minRarity: string?, -- rareté minimale garantie
 	best: number?, -- maîtrise : index de la meilleure rareté obtenue
 }
 
@@ -164,6 +165,7 @@ export type State = {
 	consumables: { Consumable },
 	luckBoost: LuckBoost?,
 	gearLuck: number, -- bonus de chance de l'équipement (Talisman)
+	rerollCommon: number, -- chance de relancer un tirage Commun (Talisman)
 	secretLuck: number, -- bonus permanent des pages retrouvées
 	heat: number, -- chance ajoutée par la chaleur de l'enclume
 	effects: { swingSpeed: number, oreSense: boolean },

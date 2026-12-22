@@ -40,6 +40,30 @@ return function(check: Check)
 	local p9 = RarityRoll.probabilities(9, 0.06)[mythicIndex]
 	check(math.abs(p9 - 0.0025) < 0.0001, `niveau 9 + Talisman (chance 1,24) : Mythique {pct(p9)} ≈ 0,25 %`)
 
+	-- Chances affichées = vrai tirage, avec la relance des Communs et la rareté minimale
+	local function same(a: { number }, b: { number }): boolean
+		for i, p in a do
+			if math.abs(p - b[i]) > 1e-9 then
+				return false
+			end
+		end
+		return true
+	end
+	check(same(RarityRoll.odds(9, 0.1), RarityRoll.probabilities(9, 0.1)), "odds sans effet = probabilités")
+	local reroll = RarityRoll.odds(9, 0.06, 0.25)
+	local base = RarityRoll.probabilities(9, 0.06)
+	check(math.abs(reroll[1] - base[1] * (0.75 + 0.25 * base[1])) < 1e-9, "odds : Commun relancé une fois sur quatre")
+	local floored = RarityRoll.odds(9, 0.06, 0.25, 2)
+	check(
+		floored[1] == 0 and floored[2] == 0 and math.abs(floored[3] - reroll[1] - reroll[2] - reroll[3]) < 1e-9,
+		"odds : rareté minimale garantie"
+	)
+	local sum = 0
+	for _, p in floored do
+		sum += p
+	end
+	check(math.abs(sum - 1) < 1e-9, "odds : somme = 1")
+
 	-- 3. Plafond et RNG truqués
 	check(RarityRoll.luck(100, 5) == Rarities.Luck.Max, `chance plafonnée à {Rarities.Luck.Max}`)
 	check(RarityRoll.roll(50, 0, function()

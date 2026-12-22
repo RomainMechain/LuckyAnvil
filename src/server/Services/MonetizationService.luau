@@ -8,6 +8,7 @@
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Monetization = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Monetization"))
@@ -68,6 +69,44 @@ local function checkPasses(player: Player)
 			end
 		end
 	end
+end
+
+-- ===== Règles par joueur =====
+-- Certains pays ou âges n'ont pas le droit d'acheter ce qui agit sur un tirage. Tant que Roblox n'a pas répondu,
+-- la vente reste fermée. L'attribut sert à l'affichage ; le serveur ouvre lui-même la fenêtre d'achat.
+
+local PAID_LUCK = "PaidLuckAllowed"
+local POLICY_RETRIES = 4
+local PROMPT_COOLDOWN = 1
+local lastPrompt: { [Player]: number } = {}
+
+local function checkPolicy(player: Player)
+	for attempt = 1, POLICY_RETRIES do
+		local ok, policy = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
+		if ok then
+			player:SetAttribute(PAID_LUCK, policy.ArePaidRandomItemsRestricted == false)
+			return
+		end
+		warn(`[Monetization] Règles de {player.Name} inconnues (essai {attempt}) : {policy}`)
+		task.wait(2 ^ attempt)
+	end
+end
+
+local function promptProduct(player: Player, key: unknown): boolean
+	local now = os.clock()
+	if now - (lastPrompt[player] or 0) < PROMPT_COOLDOWN or typeof(key) ~= "string" then
+		return false
+	end
+	lastPrompt[player] = now
+	local product = (Monetization.Products :: any)[key] :: Monetization.Product?
+	if not product or product.id == 0 then
+		return false
+	end
+	if product.random and player:GetAttribute(PAID_LUCK) ~= true then
+		return false
+	end
+	MarketplaceService:PromptProductPurchase(player, product.id)
+	return true
 end
 
 -- ===== Dev products =====
@@ -141,10 +180,19 @@ end
 
 function MonetizationService:Init()
 	MarketplaceService.ProcessReceipt = processReceipt
-	Players.PlayerAdded:Connect(checkPasses)
-	for _, player in Players:GetPlayers() do
-		task.spawn(checkPasses, player)
+	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BuyRobux") :: RemoteFunction
+	remote.OnServerInvoke = promptProduct
+	local function onPlayer(player: Player)
+		task.spawn(checkPolicy, player)
+		checkPasses(player)
 	end
+	Players.PlayerAdded:Connect(onPlayer)
+	for _, player in Players:GetPlayers() do
+		task.spawn(onPlayer, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		lastPrompt[player] = nil
+	end)
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(
 		function(player: Player, passId: number, purchased: boolean)
 			local pass = passById(passId)

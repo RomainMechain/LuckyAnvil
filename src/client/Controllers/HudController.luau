@@ -237,7 +237,7 @@ local function build()
 		Position = UDim2.fromOffset(62, 0),
 		Parent = luck,
 	})
-	-- « + » vert (comme celui des pièces sur la maquette) : achat de la potion de chance en Robux
+	-- « + » vert (comme celui des pièces sur la maquette) : chances exactes et Luck Potion (LuckController)
 	C.button({
 		text = "+",
 		color = Theme.Colors.Green,
@@ -248,7 +248,7 @@ local function build()
 		radius = 14,
 		depth = 5,
 		onClick = function()
-			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, Monetization.Products.LuckPotion.id)
+			UIController.toggle("Luck")
 		end,
 		parent = luck,
 	})

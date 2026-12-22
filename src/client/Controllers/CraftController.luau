@@ -168,14 +168,22 @@ local function luckOf(payload: Payload): number
 end
 
 local function refreshOdds(state: ClientState.State, ingredientBonus: number, noRarity: boolean)
+	local minRarity: string? = nil
+	for _, entry in state.book.entries do
+		if entry.id == selectedId then
+			minRarity = entry.minRarity
+		end
+	end
 	local level = ClientState.level("Blacksmith")
 	local potionBonus, potionRemaining = ClientState.luckBoost()
 	local bonus = ingredientBonus + potionBonus + ClientState.steadyLuck()
-	local probabilities = RarityRoll.probabilities(level, bonus)
+	local probabilities =
+		RarityRoll.odds(level, bonus, state.rerollCommon, if minRarity then Rarities.ById[minRarity].index else 0)
 	for i, row in oddsRows do
 		local p = probabilities[i]
 		row.percent.Text = if noRarity
 			then "-"
+			elseif potionBonus > 0 then RarityRoll.formatExact(p) -- chance peut-être achetée : chances exactes
 			elseif p < 0.01 then string.format("%.2f%%", p * 100)
 			else string.format("%.1f%%", p * 100)
 		C.setProgress(row.fill, if noRarity then 0 else p)

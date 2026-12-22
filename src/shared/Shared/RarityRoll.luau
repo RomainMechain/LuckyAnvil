@@ -40,6 +40,29 @@ function RarityRoll.probabilitiesForLuck(luck: number): { number }
 	return weights
 end
 
+-- Chances réelles d'un objet forgé, telles que CraftService le tire : `rerollCommon` = chance de relancer un Commun
+-- (Talisman), `minIndex` = rareté minimale garantie par la recette.
+function RarityRoll.odds(level: number, bonus: number, rerollCommon: number?, minIndex: number?): { number }
+	local base = RarityRoll.probabilities(level, bonus)
+	local rerolled = base[1] * (rerollCommon or 0)
+	local odds: { number } = {}
+	for i, p in base do
+		odds[i] = p + rerolled * p
+	end
+	odds[1] -= rerolled
+	local floor = (minIndex or 0) + 1
+	for i = 1, floor - 1 do
+		odds[floor] += odds[i]
+		odds[i] = 0
+	end
+	return odds
+end
+
+-- « 0.11163% » : précision demandée par Roblox quand de la chance a été achetée (4 chiffres après le premier non nul)
+function RarityRoll.formatExact(p: number): string
+	return string.format("%.5f%%", p * 100)
+end
+
 -- Tire une rareté.
 function RarityRoll.roll(level: number, bonus: number, rng: Rng): Rarities.RarityDef
 	local probs = RarityRoll.probabilities(level, bonus)

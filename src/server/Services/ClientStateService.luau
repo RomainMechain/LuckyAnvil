@@ -226,6 +226,7 @@ local function buildView(profile: DataService.Profile)
 				ingredients = ingredients,
 				icon = CraftService.iconOf(recipe.id),
 				power = recipe.power,
+				minRarity = recipe.effects and recipe.effects.minRarity,
 				best = profile.best[recipe.id], -- maîtrise : meilleure rareté obtenue (index)
 			})
 		end
@@ -240,6 +241,7 @@ local function buildView(profile: DataService.Profile)
 		consumables = consumables,
 		luckBoost = luckBoost,
 		gearLuck = effects.luckBonus,
+		rerollCommon = effects.rerollCommon,
 		secretLuck = DataService.secretBonuses(profile).luck,
 		heat = CraftService.heatBonus(profile),
 		effects = { swingSpeed = effects.swingSpeed, oreSense = effects.oreSense },
