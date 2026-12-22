@@ -32,6 +32,7 @@ local Combo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Com
 local UIController = require(script.Parent:WaitForChild("UIController"))
 
 local NODE_TAG = "HarvestNode"
+local EMPTY_HANDS_DELAY = 0.5 -- secondes sans rien en main avant de reprendre un outil
 local TOOL_ATTRIBUTE = "LuckyTool" -- emplacement : Pickaxe, Axe, Weapon, Hands
 local IDLE_RETURN = 2.5 -- secondes sans frapper avant de reprendre l'arme
 local EQUIP_DELAY = 0.12 -- le temps que le nouvel objet arrive en main
@@ -637,7 +638,7 @@ function HarvestController:Start()
 		watchCharacter(player.Character)
 	end
 
-	local elapsed = 0
+	local elapsed, emptySince = 0, os.clock()
 	RunService.Heartbeat:Connect(function(dt)
 		local now = os.clock()
 		local spot = weakSpot
@@ -657,6 +658,15 @@ function HarvestController:Start()
 		if elapsed >= 0.1 then
 			elapsed = 0
 			updateTarget()
+			-- Mains vides (mise en main par le serveur perdue au chargement) : la barre d'outils Roblox est masquée,
+			-- le joueur ne pourrait plus rien récolter. On reprend l'objet au repos.
+			local humanoid = humanoidOf()
+			if equipped or not humanoid or humanoid.Health <= 0 then
+				emptySince = now
+			elseif now - emptySince > EMPTY_HANDS_DELAY then
+				emptySince = now
+				hold(if tools.Weapon then "Weapon" elseif tools.Pickaxe then "Pickaxe" else "Hands")
+			end
 			-- Retour à l'arme au repos
 			if
 				not holding
