@@ -38,11 +38,17 @@ Chaque ressource a une valeur d'XP. Le Mineur la gagne en récoltant, et le Forg
 
 | Nœud | PV | Unités | Mains nues | Pierre | Cuivre | Fer | Argent | Ancienne |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Bois, Pierre | 12 | 1 | 4 à 5 s | 2,5 s | 1,7 s | 1,2 s | 0,8 s | 0,5 s |
-| Cuivre | 22 | 1 | 7 s | 4 s | 2,7 s | 1,8 s | 1,2 s | 0,8 s |
-| Fer | 60 | 2 | - | - | 6 s | 4 s | 2,7 s | 1,8 s |
-| Quartz | 80 | 2 | - | - | 8 s | 5,5 s | 3,6 s | 2,3 s |
-| Argent | 100 | 2 | - | - | 10 s | 6,5 s | 4,5 s | 3 s |
+| Bois, Pierre | 24 | 1 | 7 s | 4 s | 2,5 s | 1,4 s | 0,9 s | 0,5 s |
+| Cuivre | 46 | 2 | 12 s | 6,5 s | 4,5 s | 2,8 s | 1,4 s | 0,9 s |
+| Fer | 95 | 2 | - | - | 8,5 s | 5 s | 3 s | 2 s |
+| Quartz | 125 | 2 | - | - | 11 s | 6,5 s | 4 s | 2,5 s |
+| Argent | 155 | 2 | - | - | 13 s | 8 s | 4,7 s | 3 s |
+
+Comme les nœuds sont longs à casser, l'XP de Mineur du premier tableau est multipliée par 1,5 (`Economy.Harvest.NodeXpMult`) et le cuivre donne 2 unités.
+
+**Cœur caché** : quand un nœud normal passe sous la moitié de ses PV, il a 6 % de chances de se révéler Pur et 0,4 % Ancien (multipliées par l'équipement). Finir un nœud commencé garde donc toujours un peu de suspense.
+
+**Nuits d'étoiles filantes** : une nuit sur deux, les chances de nœuds Purs sont ×3 pour tout le serveur (`Config/World`).
 
 La rareté de l'outil ajoute +20 % de dégâts par rang et le point faible +50 % sur le coup. Un nœud cassé à plusieurs récompense chaque joueur qui a fait au moins 20 % des dégâts.
 

@@ -19,9 +19,25 @@ function DayCycle.clock(serverTime: number): number
 	return (DUSK + (24 - DUSK + DAWN) * (progress - dayShare) / World.NightShare) % 24
 end
 
+-- Secondes de nuit d'étoiles filantes restantes (0 : pas d'étoiles). Une nuit tient dans un seul cycle : le cycle
+-- commence à l'aube.
+function DayCycle.starfall(serverTime: number): number
+	local cycle = serverTime // World.DaySeconds
+	local elapsed = serverTime % World.DaySeconds
+	if cycle % World.StarfallEvery ~= 0 or elapsed < World.DaySeconds * (1 - World.NightShare) then
+		return 0
+	end
+	return World.DaySeconds - elapsed
+end
+
+-- Temps du serveur décalé par la commande de test !time
+function DayCycle.time(): number
+	return workspace:GetServerTimeNow() + (tonumber(workspace:GetAttribute("DayOffset")) or 0)
+end
+
 -- Heure actuelle. L'attribut DayOffset de workspace (secondes, répliqué) décale l'heure : commande de test !time.
 function DayCycle.now(): number
-	return DayCycle.clock(workspace:GetServerTimeNow() + (tonumber(workspace:GetAttribute("DayOffset")) or 0))
+	return DayCycle.clock(DayCycle.time())
 end
 
 function DayCycle.isNight(clock: number): boolean

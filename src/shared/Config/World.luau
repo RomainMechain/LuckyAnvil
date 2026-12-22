@@ -39,6 +39,9 @@ return table.freeze({
 	-- Un jour complet dure DaySeconds ; la nuit (18 h → 6 h) en occupe NightShare
 	DaySeconds = 14 * 60,
 	NightShare = 0.3,
+	-- Une nuit sur StarfallEvery, les étoiles filantes multiplient les chances de nœuds Purs, pour tout le serveur
+	StarfallEvery = 2,
+	StarfallPureMult = 3,
 
 	-- Du plus précis au plus général : le premier lieu qui contient le joueur est le bon
 	Places = table.freeze({

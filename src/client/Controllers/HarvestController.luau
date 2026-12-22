@@ -598,6 +598,8 @@ function HarvestController:Start()
 			HarvestEffects.broke(node, who, info)
 		elseif kind == "Shock" and node then
 			HarvestEffects.shock(node, info.damage)
+		elseif kind == "Reveal" and node and who then
+			HarvestEffects.reveal(node, who, info)
 		elseif kind == "BagFull" then
 			onBagFull()
 		end

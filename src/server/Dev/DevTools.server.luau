@@ -15,6 +15,7 @@
 --       !buy LuckPotion              simule l'achat d'un dev product
 --       !tp hub|mine|cave            téléporte au hub, devant la mine ou dans la caverne
 --       !time <0..24>                règle l'heure du jeu (ex. !time 21)
+--       !stars                       passe à la prochaine nuit d'étoiles filantes
 --       !event                       lance l'événement « filon ancien »
 --       !bag <niveau>                niveau d'agrandissement du sac (ex. !bag 3)
 --       !quest <n>                   passe à la quête n° n (1 = début de l'histoire)
@@ -196,6 +197,14 @@ local function onChat(player: Player, message: string)
 		for offset = 0, World.DaySeconds do
 			local gap = (DayCycle.clock(base + offset) - wanted) % 24
 			if gap < 0.1 then
+				workspace:SetAttribute("DayOffset", offset)
+				break
+			end
+		end
+	elseif command == "!stars" then
+		local base = workspace:GetServerTimeNow()
+		for offset = 0, World.DaySeconds * World.StarfallEvery, 2 do
+			if DayCycle.starfall(base + offset) > 0 then
 				workspace:SetAttribute("DayOffset", offset)
 				break
 			end

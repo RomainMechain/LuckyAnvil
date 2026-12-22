@@ -15,17 +15,26 @@ export type ResourceDef = {
 }
 
 local Resources: { [string]: ResourceDef } = {
-	Wood = { id = "Wood", name = "Wood", value = 1, harvestXp = 5, hp = 12, hitKind = "Wood", zone = "Meadow" },
-	Stone = { id = "Stone", name = "Stone", value = 1, harvestXp = 5, hp = 12, hitKind = "Stone", zone = "Meadow" },
-	Copper = { id = "Copper", name = "Copper", value = 3, harvestXp = 8, hp = 22, hitKind = "Ore", zone = "Meadow" },
+	Wood = { id = "Wood", name = "Wood", value = 1, harvestXp = 5, hp = 24, hitKind = "Wood", zone = "Meadow" },
+	Stone = { id = "Stone", name = "Stone", value = 1, harvestXp = 5, hp = 24, hitKind = "Stone", zone = "Meadow" },
+	Copper = {
+		id = "Copper",
+		name = "Copper",
+		value = 3,
+		harvestXp = 8,
+		hp = 46,
+		yield = 2,
+		hitKind = "Ore",
+		zone = "Meadow",
+	},
 	-- Mine profonde : des nœuds longs à casser, mais qui donnent 2 unités (le revenu par minute reste proche des docs).
-	-- Repère : avec une pioche en cuivre commune, l'argent demande environ 10 s ; avec la pioche ancienne, 3 s.
+	-- Repère : avec une pioche en cuivre commune, l'argent demande environ 13 s ; avec la pioche ancienne, 3 s.
 	Iron = {
 		id = "Iron",
 		name = "Iron",
 		value = 8,
 		harvestXp = 15,
-		hp = 60,
+		hp = 95,
 		yield = 2,
 		hitKind = "Ore",
 		zone = "DeepMine",
@@ -35,7 +44,7 @@ local Resources: { [string]: ResourceDef } = {
 		name = "Quartz",
 		value = 12,
 		harvestXp = 20,
-		hp = 80,
+		hp = 125,
 		yield = 2,
 		hitKind = "Crystal",
 		zone = "DeepMine",
@@ -45,7 +54,7 @@ local Resources: { [string]: ResourceDef } = {
 		name = "Silver",
 		value = 20,
 		harvestXp = 25,
-		hp = 100,
+		hp = 155,
 		yield = 2,
 		hitKind = "Ore",
 		zone = "DeepMine",

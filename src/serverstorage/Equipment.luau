@@ -23,14 +23,14 @@ end
 local ById: { [string]: EquipmentDef } = {
 	-- Pioches : chaque métal se sent nettement (les PV des nœuds sont dans Config/Resources)
 	StonePickaxe = def("Pickaxe", 2),
-	CopperPickaxe = def("Pickaxe", 3),
-	IronPickaxe = def("Pickaxe", 4.5),
-	ProspectorsPickaxe = def("Pickaxe", 5),
-	SilverPickaxe = def("Pickaxe", 7),
-	AncientPickaxe = def("Pickaxe", 11),
+	CopperPickaxe = def("Pickaxe", 3.2),
+	IronPickaxe = def("Pickaxe", 5.5),
+	ProspectorsPickaxe = def("Pickaxe", 6.5),
+	SilverPickaxe = def("Pickaxe", 10),
+	AncientPickaxe = def("Pickaxe", 17),
 	LuckyPickaxe = def("Pickaxe", 4), -- récompense du 2e jour, toujours Épique (donc 6,4)
 	-- Haches (bois)
-	CopperAxe = def("Axe", 4),
+	CopperAxe = def("Axe", 5),
 	-- Armes
 	WoodenSword = def("Weapon", 2),
 	WoodenShield = def("Weapon", 1),

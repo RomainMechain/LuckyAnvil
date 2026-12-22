@@ -8,10 +8,18 @@ return table.freeze({
 		YieldPerNode = 1, -- ressources données par nœud, sauf valeur propre (Config/Resources.yield)
 		-- Nœud cassé à plusieurs : chaque joueur qui a infligé au moins cette part des PV reçoit tout le butin
 		ShareThreshold = 0.2,
+		-- Les nœuds sont longs à casser : l'XP de Mineur par nœud compense, pour garder la Mine vers 1 h de jeu
+		NodeXpMult = 1.5,
+		-- Cœur caché : un nœud normal qui passe sous cette part de ses PV peut se révéler Pur, ou même Ancien.
+		-- Chances multipliées par l'équipement et les nuits d'étoiles filantes, comme à l'apparition.
+		RevealAt = 0.5,
+		RevealPure = 0.06,
+		RevealAncient = 0.004,
 		RespawnSeconds = 5, -- PROVISOIRE : « quelques secondes » dans les docs
 		-- Récolte par coups : chaque nœud a des PV (Config/Resources, champ hp) ; chaque coup retire les
 		-- dégâts de l'outil équipé (ServerStorage/Equipment). Temps de casse = ceil(hp / dégâts) × SwingInterval.
-		-- Repères : bois et pierre à mains nues 4 à 5 s ; argent avec la pioche en cuivre 10 s.
+		-- Repères : bois et pierre à mains nues 7 s ; cuivre 12 s à mains nues, 6 s avec la pioche en pierre ;
+		-- argent 13 s avec la pioche en cuivre.
 		SwingInterval = 0.5, -- secondes entre deux coups, sans combo
 		-- Combo (Shared/Combo) : enchaîner les coups, même d'un nœud à l'autre, accélère la cadence
 		Combo = table.freeze({

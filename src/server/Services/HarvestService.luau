@@ -21,7 +21,9 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Resources = require(Config:WaitForChild("Resources"))
 local Economy = require(Config:WaitForChild("Economy"))
 local NodeVariants = require(Config:WaitForChild("NodeVariants"))
+local World = require(Config:WaitForChild("World"))
 local Combo = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Combo"))
+local DayCycle = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DayCycle"))
 local StackId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StackId"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
@@ -71,11 +73,17 @@ local function rootPosition(player: Player): Vector3?
 	return if root and root:IsA("BasePart") then root.Position else nil
 end
 
--- `luck` : effets de l'équipement du joueur qui a cassé le nœud (nil à la première apparition). Un nœud est partagé
--- par tous : la chance de l'outil joue donc sur la repousse des nœuds que son porteur vient de casser.
-local function rollVariant(luck: EquipmentService.GearEffects?): NodeVariants.VariantDef
-	local ancient = NodeVariants.Ancient.chance * (if luck then luck.ancientNodeChanceMult else 1)
-	local pure = NodeVariants.Pure.chance * (if luck then luck.pureNodeChanceMult else 1)
+-- Tirage d'une variante : l'équipement du joueur et les étoiles filantes multiplient les chances
+local function drawVariant(
+	pureChance: number,
+	ancientChance: number,
+	luck: EquipmentService.GearEffects?
+): NodeVariants.VariantDef
+	local ancient = ancientChance * (if luck then luck.ancientNodeChanceMult else 1)
+	local pure = pureChance * (if luck then luck.pureNodeChanceMult else 1)
+	if DayCycle.starfall(DayCycle.time()) > 0 then
+		pure *= World.StarfallPureMult
+	end
 	local r = rng:NextNumber()
 	if r < ancient then
 		return NodeVariants.Ancient
@@ -83,6 +91,12 @@ local function rollVariant(luck: EquipmentService.GearEffects?): NodeVariants.Va
 		return NodeVariants.Pure
 	end
 	return NodeVariants.Normal
+end
+
+-- `luck` : effets de l'équipement du joueur qui a cassé le nœud (nil à la première apparition). Un nœud est partagé
+-- par tous : la chance de l'outil joue donc sur la repousse des nœuds que son porteur vient de casser.
+local function rollVariant(luck: EquipmentService.GearEffects?): NodeVariants.VariantDef
+	return drawVariant(NodeVariants.Pure.chance, NodeVariants.Ancient.chance, luck)
 end
 
 local function setVisible(node: Instance, visible: boolean)
@@ -266,7 +280,7 @@ local function breakNode(player: Player, profile: DataService.Profile, node: Nod
 				receiver,
 				receiverProfile,
 				"Miner",
-				node.resource.harvestXp * variant.xpMult
+				node.resource.harvestXp * variant.xpMult * Economy.Harvest.NodeXpMult
 			),
 			icon = CraftService.iconOf(node.resource.id),
 			color = variant.color,
@@ -301,6 +315,20 @@ local function breakNode(player: Player, profile: DataService.Profile, node: Nod
 			spawnNode(node, nil, luck)
 		end
 	end)
+end
+
+-- Cœur caché : en se fissurant, un nœud normal peut révéler qu'il était Pur ou Ancien
+local function tryReveal(player: Player, node: Node, before: number, luck: EquipmentService.GearEffects)
+	local threshold = node.maxHp * Economy.Harvest.RevealAt
+	if node.event or node.variant.id ~= "Normal" or before <= threshold or node.hp > threshold or node.hp <= 0 then
+		return
+	end
+	local variant = drawVariant(Economy.Harvest.RevealPure, Economy.Harvest.RevealAncient, luck)
+	if variant.id == "Normal" then
+		return
+	end
+	applyVariant(node, variant)
+	fxRemote:FireAllClients("Reveal", node.instance, player, { name = variant.name, color = variant.color })
 end
 
 -- Pioche ancienne : chaque coup abîme aussi les nœuds voisins (jamais ceux d'un événement ou d'une zone fermée)
@@ -409,7 +437,9 @@ local function hit(player: Player, target: unknown, aimed: unknown)
 		damage *= Economy.Harvest.Combo.HeavyMult
 	end
 	damage = math.floor(damage * 10 + 0.5) / 10
+	local before = node.hp
 	setHp(node, math.max(0, node.hp - damage))
+	tryReveal(player, node, before, effects)
 	fxRemote:FireAllClients("Hit", node.instance, player, {
 		damage = damage,
 		lucky = lucky,

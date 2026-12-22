@@ -153,6 +153,21 @@ local function refreshCracks(node: Instance)
 	end
 end
 
+-- Étapes : à 75, 50 et 25 % de ses PV, le nœud perd des morceaux. Les nœuds sont longs à casser : on doit
+-- sentir qu'il cède peu à peu.
+local STAGES = 4
+local stages: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Vrai si ce coup vient de faire passer une étape
+local function passedStage(node: Instance): boolean
+	local hp = (node:GetAttribute("Hp") :: number?) or 0
+	local ratio = hp / ((node:GetAttribute("MaxHp") :: number?) or 1)
+	local stage = math.ceil(ratio * STAGES)
+	local previous = stages[node] or STAGES
+	stages[node] = stage
+	return stage < previous and stage > 0
+end
+
 local stumps: { [Instance]: Instance } = {}
 
 local function watch(node: Instance)
@@ -478,6 +493,16 @@ function HarvestEffects.hit(node: Instance, hitter: Player, info: HitInfo)
 	if not point then
 		return
 	end
+	if passedStage(node) then
+		local root = hitterRoot(hitter)
+		local toward = if root then flatUnit(root.Position - point) else Vector3.zAxis
+		local color = mainColor(node)
+		local wood = isTree(node)
+		chips(point, toward, color, 10, wood)
+		dustPuff(point, color, 7, 4)
+		-- de plus en plus aigu à mesure qu'il cède
+		SoundController.play(if wood then "TreeCrack" else "Break", point, 0, 1.45 - 0.12 * (stages[node] or 1))
+	end
 	if info.lucky then
 		sparkle(point, Theme.Colors.Gold)
 		SoundController.play("LuckyHit", point)
@@ -505,6 +530,22 @@ function HarvestEffects.shock(node: Instance, damage: number)
 	flash(node)
 	burst(anchor.Position, Theme.Colors.Ancient, 10, 20, 0.5)
 	floatingText(anchor.Position + Vector3.new(0, 2, 0), `-{damage}`, Theme.Colors.Ancient, 24)
+end
+
+-- Cœur caché : la roche s'ouvre et le nœud se révèle Pur ou Ancien
+function HarvestEffects.reveal(node: Instance, hitter: Player, info: { name: string, color: Color3 })
+	local anchor = anchorOf(node)
+	if not anchor or (anchor.Position - workspace.CurrentCamera.CFrame.Position).Magnitude > FX_DISTANCE then
+		return
+	end
+	flash(node)
+	sparkle(anchor.Position, info.color)
+	burst(anchor.Position, info.color, 18, 28, 0.6)
+	SoundController.play("Reveal", anchor.Position, nil, 1.2)
+	floatingText(anchor.Position + Vector3.new(0, 4, 0), `{string.upper(info.name)} CORE!`, info.color, 38, 5)
+	if hitter == player then
+		CameraFeel.punch(5)
+	end
 end
 
 export type BreakInfo = {
