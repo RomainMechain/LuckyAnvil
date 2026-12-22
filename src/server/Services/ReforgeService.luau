@@ -58,7 +58,7 @@ local function roll(player: Player, profile: DataService.Profile, item: DataServ
 	if not DataService.removeStacks(profile, { Debris = cost.debris }) then
 		return { ok = false, message = "Not enough Debris. Salvage old gear or experiment!" }
 	end
-	DataService.addCoins(profile, -cost.coins)
+	DataService.addCoins(profile, -cost.coins, "Shop", "Reforge")
 	local category = Recipes.ById[item.id].category
 	local traits = item.traits
 	for _ = 1, 8 do -- payer pour retrouver exactement les mêmes serait trop frustrant

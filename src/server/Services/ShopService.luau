@@ -209,7 +209,7 @@ function ShopService.sell(player: Player, payload: unknown): SellResult
 		DataService.addStack(profile, id, -qty)
 	end
 	profile.items = keptItems
-	DataService.addCoins(profile, total)
+	DataService.addCoins(profile, total, "Shop", "SoldToMerchant")
 	print(`[Shop] {player.Name} vend {soldUnits} unité(s) et {soldItems} objet(s) pour {total} pièces`)
 	QuestService.event(player, profile, "Sell")
 	return { ok = true, coins = total }
@@ -239,7 +239,7 @@ function ShopService.buy(player: Player, offerId: unknown): BuyResult
 		return { ok = false, message = `You need {price - profile.coins} more coins.` }
 	end
 
-	DataService.addCoins(profile, -price)
+	DataService.addCoins(profile, -price, "Shop", offerId)
 	local message
 	if offerId == "BagUpgrade" then
 		profile.bagLevel += 1

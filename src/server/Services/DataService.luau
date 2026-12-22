@@ -22,6 +22,7 @@ local Secrets = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("S
 local Rarities = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Rarities"))
 local Recipes = require(game:GetService("ServerStorage"):WaitForChild("Recipes"))
 local ProfileStore = require(ServerScriptService:WaitForChild("Packages"):WaitForChild("ProfileStore"))
+local TrackingService = require(script.Parent:WaitForChild("TrackingService"))
 
 -- Changer ce nom repart de profils vides (utile pour un reset complet avant la sortie).
 local STORE_NAME = "PlayerData"
@@ -62,6 +63,9 @@ export type ChallengeState = {
 	tasks: { { id: string, count: number } }, -- Config/Challenges
 	claimed: boolean, -- coffre déjà ouvert
 }
+
+-- Noms d'Enum.AnalyticsEconomyTransactionType
+export type CoinKind = "Gameplay" | "TimedReward" | "Shop"
 
 export type Order = {
 	id: string, -- ressource, intermédiaire ou objet demandé
@@ -269,8 +273,14 @@ function DataService.addItem(profile: Profile, id: string, rarity: string, trait
 	return item
 end
 
-function DataService.addCoins(profile: Profile, amount: number)
-	profile.coins = math.max(0, profile.coins + amount)
+-- kind et source servent aux mesures (TrackingService) : ex. "Shop", "BagUpgrade"
+function DataService.addCoins(profile: Profile, amount: number, kind: CoinKind, source: string)
+	local before = profile.coins
+	profile.coins = math.max(0, before + amount)
+	local player = owners[profile]
+	if player then
+		TrackingService.coins(player, profile.coins - before, profile.coins, kind, source)
+	end
 	DataService.markDirty(profile)
 end
 

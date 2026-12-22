@@ -21,6 +21,8 @@ local DataService = require(script.Parent:WaitForChild("DataService"))
 local HarvestService = require(script.Parent:WaitForChild("HarvestService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
 
+local TrackingService = require(script.Parent:WaitForChild("TrackingService"))
+
 local COLOR = NodeVariants.Ancient.color or Color3.new(1, 1, 1)
 local RESOURCE = "Copper" -- modèle du filon, et ressource Pure offerte (accessible à tous les niveaux)
 
@@ -131,7 +133,7 @@ local function reward(player: Player, rank: number): { [string]: any }?
 	local bonusText = nil
 	if bonus then
 		DataService.addStack(profile, StackId.make(RESOURCE, "Pure"), bonus.pure)
-		DataService.addCoins(profile, bonus.coins)
+		DataService.addCoins(profile, bonus.coins, "Gameplay", "AncientVein")
 		bonusText = `+{bonus.coins} coins, +{bonus.pure} Pure {RESOURCE}`
 	end
 	return {
@@ -208,6 +210,7 @@ function AncientEventService.run(): string?
 				local info = reward(entry.player, rank)
 				infos[entry.player] = info
 				if info then
+					TrackingService.veinBroken(entry.player, count)
 					table.insert(rows, {
 						userId = entry.player.UserId,
 						name = entry.player.DisplayName,

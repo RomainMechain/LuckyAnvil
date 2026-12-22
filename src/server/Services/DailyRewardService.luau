@@ -87,7 +87,7 @@ local function give(profile: DataService.Profile, reward: any)
 		DataService.addItem(profile, reward.gear, reward.rarity, table.clone(reward.traits or {}))
 	end
 	if reward.coins then
-		DataService.addCoins(profile, reward.coins)
+		DataService.addCoins(profile, reward.coins, "TimedReward", "DailyGift")
 	end
 	if reward.item then
 		local amount = reward.amount or 1

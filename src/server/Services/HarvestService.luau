@@ -32,6 +32,8 @@ local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local CraftService = require(script.Parent:WaitForChild("CraftService"))
 local QuestService = require(script.Parent:WaitForChild("QuestService"))
 
+local TrackingService = require(script.Parent:WaitForChild("TrackingService"))
+
 local NODE_TAG = "HarvestNode"
 local FX_ATTRIBUTE = "VariantFX"
 local DISTANCE_TOLERANCE = 6 -- marge pour la latence : le serveur voit le joueur un peu en retard
@@ -269,6 +271,11 @@ local function breakNode(player: Player, profile: DataService.Profile, node: Nod
 		local amount = if double then yield * 2 else yield
 		DataService.addStack(receiverProfile, stackId, amount)
 		QuestService.event(receiver, receiverProfile, "Gather", node.resource.id, amount)
+		TrackingService.nodeBroken(
+			receiver,
+			node.resource.id,
+			QuestService.isCurrent(receiverProfile, "MeetBram") or QuestService.isCurrent(receiverProfile, "FirstWood")
+		)
 		if variant.id ~= "Normal" then
 			QuestService.event(receiver, receiverProfile, "Special", node.resource.id)
 		end

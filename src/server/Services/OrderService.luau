@@ -197,7 +197,7 @@ function OrderService.deliver(player: Player, index: unknown, expectedId: unknow
 	else
 		DataService.addStack(profile, order.id, -order.qty)
 	end
-	DataService.addCoins(profile, order.coins)
+	DataService.addCoins(profile, order.coins, "Gameplay", "Order")
 	local profession = if Resources[order.id] then "Miner" else "Blacksmith"
 	local xp = ProgressionService.grantXp(player, profile, profession, order.xp)
 	profile.orders[index] = newOrder(profile, os.time() + Orders.NewOrderSeconds)

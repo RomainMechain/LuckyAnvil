@@ -80,7 +80,7 @@ local function onEvent(player: Player, profile: DataService.Profile, kind: strin
 			task.count = math.min(challenge.qty, task.count + (qty or 1))
 			if task.count >= challenge.qty then
 				local coins = taskCoins(profile)
-				DataService.addCoins(profile, coins)
+				DataService.addCoins(profile, coins, "TimedReward", `Task {challenge.id}`)
 				AnnounceService.popup(player, "Challenge", {
 					title = challenge.title,
 					coins = coins,
@@ -108,7 +108,7 @@ local function claim(player: Player): { ok: boolean, rewards: { string }? }
 	end
 	state.claimed = true
 	local coins = chestCoins(profile)
-	DataService.addCoins(profile, coins)
+	DataService.addCoins(profile, coins, "TimedReward", "DailyChest")
 	DataService.addConsumable(profile, Challenges.ChestPotion, 1)
 	DataService.addStack(profile, "Debris", Challenges.ChestDebris)
 	local rewards = {

@@ -20,6 +20,8 @@ local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ProgressionService = require(script.Parent:WaitForChild("ProgressionService"))
 
+local TrackingService = require(script.Parent:WaitForChild("TrackingService"))
+
 local NARRATOR = "Bram"
 local VISIT_DISTANCE = 30
 local VETERAN_LEVEL = 5 -- profil commencé avant l'ajout des quêtes : on passe l'apprentissage
@@ -76,7 +78,7 @@ end
 local function reward(player: Player, profile: DataService.Profile, quest: Quests.Quest)
 	local lines: { string } = {}
 	if quest.coins then
-		DataService.addCoins(profile, quest.coins)
+		DataService.addCoins(profile, quest.coins, "Gameplay", `Quest {quest.id}`)
 		table.insert(lines, `+{quest.coins} coins`)
 	end
 	for professionId, xp in quest.xp or {} do
@@ -92,6 +94,7 @@ local function reward(player: Player, profile: DataService.Profile, quest: Quest
 		table.insert(lines, `+{qty} {id}`)
 	end
 	print(`[Quest] {player.Name} finit {quest.id}`)
+	TrackingService.questDone(player, quest.id)
 	AnnounceService.popup(player, "Quest", { title = quest.title, rewards = lines })
 end
 
@@ -119,6 +122,9 @@ local function check(player: Player, profile: DataService.Profile)
 			end
 			if not state.started then
 				state.started = true
+				if state.index == 1 then
+					TrackingService.joined(player)
+				end
 				topUp(profile, quest)
 				DataService.markDirty(profile)
 				local have, wanted = progressOf(profile, quest)

@@ -28,6 +28,7 @@ local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local ConsumableService = require(script.Parent:WaitForChild("ConsumableService"))
 local QuestService = require(script.Parent:WaitForChild("QuestService"))
 local SecretService = require(script.Parent:WaitForChild("SecretService"))
+local TrackingService = require(script.Parent:WaitForChild("TrackingService"))
 
 local DISCOVERY_COLOR = Color3.fromHex("#ffbf1f")
 local WORKBENCH_TAG = "Workbench"
@@ -292,6 +293,7 @@ end
 local function failCraft(player: Player, profile: DataService.Profile, ingredients: Ingredients): CraftResult
 	QuestService.event(player, profile, "Experiment")
 	local close = isClose(profile, ingredients.base)
+	TrackingService.experiment(player, close, ProgressionService.getLevel(profile, "Blacksmith"))
 	remember(profile, ingredients.base)
 	local forgiven = QuestService.failedCraft(player, profile)
 	if forgiven or EquipmentService.effects(profile).fullRefund then
@@ -447,6 +449,8 @@ function CraftService.craft(player: Player, payload: unknown, wantedCount: unkno
 		result.uid = item.uid
 		xp = baseXp * rarity.craftXpMult
 
+		TrackingService.itemForged(player, recipe.id, rarity.id, level)
+
 		-- Chaleur de l'enclume : monte à chaque objet, retombe dès qu'elle a payé
 		profile.heat = if rarity.index >= Rarities.ById.Epic.index then 0 else profile.heat + 1
 		-- Maîtrise : toutes les raretés atteintes pour la première fois avec cette recette sont payées
@@ -457,7 +461,7 @@ function CraftService.craft(player: Player, payload: unknown, wantedCount: unkno
 				coins += Economy.Craft.MasteryCoins[index + 1] or 0
 			end
 			profile.best[recipe.id] = rarity.index
-			DataService.addCoins(profile, coins)
+			DataService.addCoins(profile, coins, "Gameplay", "Mastery")
 			result.mastery = coins
 		end
 
@@ -482,6 +486,7 @@ function CraftService.craft(player: Player, payload: unknown, wantedCount: unkno
 				DISCOVERY_COLOR
 			)
 			SecretService.discovered(player, profile, recipe)
+			TrackingService.secretFound(player, recipe.id, Recipes.secretCount(profile.discovered), level)
 		end
 	end
 
