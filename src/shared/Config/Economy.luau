@@ -25,7 +25,8 @@ return table.freeze({
 		-- joueur : il limite donc le bonus et l'intervalle entre deux points faibles.
 		WeakSpotMult = 1.5,
 		WeakSpotInterval = 0.45,
-		HitRange = 11, -- distance max (studs) entre le joueur et le bord du nœud
+		HitRange = 11, -- distance max (studs) entre le joueur et le bord du nœud, à plat
+		HitHeight = 30, -- écart de hauteur max : la surface et les galeries se superposent
 		LuckyHitChance = 0.1, -- « LUCKY HIT » : dégâts multipliés
 		LuckyHitMult = 2,
 		HpResetSeconds = 8, -- un nœud entamé et laissé tranquille retrouve tous ses PV

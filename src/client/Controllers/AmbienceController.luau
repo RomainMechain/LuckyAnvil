@@ -32,7 +32,8 @@ local AmbienceController = {}
 local DAY = { ambient = rgb(44, 38, 58), outdoor = rgb(128, 124, 146), brightness = 2.4, exposure = 0.1 }
 local NIGHT = { ambient = rgb(66, 66, 104), outdoor = rgb(104, 114, 172), brightness = 1.5, exposure = 0.45 }
 local GOLDEN = rgb(255, 190, 130) -- teinte de l'aube et du crépuscule
-local CAVE = { ambient = rgb(62, 56, 84), brightness = 0.6, exposure = 0.25 }
+-- Exposition basse : les lampes de la caverne se cumulent et brûleraient la roche claire
+local CAVE = { ambient = rgb(62, 56, 84), brightness = 0.6, exposure = -0.7 }
 
 local underground = false
 local glowing: { [BasePart]: { color: Color3, material: Enum.Material, transparency: number } } = {}

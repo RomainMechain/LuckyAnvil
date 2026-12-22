@@ -360,7 +360,10 @@ local function hit(player: Player, target: unknown, aimed: unknown)
 	end
 	local offset = position - node.anchor.Position
 	local flatDistance = Vector3.new(offset.X, 0, offset.Z).Magnitude - node.radius
-	if flatDistance > Economy.Harvest.HitRange + DISTANCE_TOLERANCE or math.abs(offset.Y) > 30 then
+	if
+		flatDistance > Economy.Harvest.HitRange + DISTANCE_TOLERANCE
+		or math.abs(offset.Y) > Economy.Harvest.HitHeight
+	then
 		return
 	end
 	local zoneId = node.resource.zone

@@ -84,6 +84,9 @@ local function edgeDistance(node: Instance, from: Vector3): number
 		return math.huge
 	end
 	local offset = from - anchor.Position
+	if math.abs(offset.Y) > Economy.Harvest.HitHeight then
+		return math.huge -- nœud à un autre étage (arbre au-dessus de la Mine)
+	end
 	return Vector3.new(offset.X, 0, offset.Z).Magnitude - math.max(anchor.Size.X, anchor.Size.Z) / 2
 end
 
