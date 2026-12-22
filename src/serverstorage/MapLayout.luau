@@ -1,187 +1,482 @@
 --!strict
--- Plan de la map V1 (lu par MapService) : hub au centre, Prairie autour, entrée de la Mine profonde au nord,
--- caverne de la Mine profonde sous la map (on y entre par une porte qui téléporte).
--- Coordonnées en studs : X vers l'est, Z vers le sud, sol de la surface à Y = 0.
+-- Plan de la map (lu par Tools/MapBuilder et Tools/TerrainShape, en mode édition seulement).
+-- Coordonnées en studs : X vers l'est, Z vers le sud. Sol du village à Y = 2.
 --
--- Les nœuds sont placés au hasard dans leurs zones avec une graine fixe : la map est la même à chaque
--- lancement. Changer `Seed` redistribue tout.
+-- Vue d'ensemble (vallée d'environ 700 studs fermée par des montagnes) :
+--   centre      le village : place, forge, marchand, boutique, taverne, beffroi, maisons
+--   ouest       rivière, pont, forêt de chênes et camp de bûcherons (bois)
+--   nord-ouest  sapinière au bord de l'eau (bois)
+--   nord        montagne de la Mine profonde (fer, argent, quartz dans les galeries)
+--   est         carrière en gradins (pierre)
+--   sud-est     canyon ocre et camp de mineurs (cuivre)
+--   sud         ferme, champs et moulin ; sud-ouest : lac
+--
+-- Une graine fixe : la même map à chaque génération. Changer `Seed` redistribue nœuds et décor.
 
-export type Region = {
-	center: Vector3, -- centre au sol
-	size: Vector2, -- largeur (X) et profondeur (Z)
-}
+export type Circle = { center: Vector3, radius: number }
 
 export type NodeGroup = {
 	resource: string, -- id de Config/Resources
-	model: string, -- nom du modèle (assets/modeles/)
-	size: number, -- plus grande dimension en studs
+	models: { string }, -- variantes (assets/modeles/)
+	scale: { number }, -- studs par unité Blender : min, max
 	count: number,
-	regions: { Region },
+	regions: { Circle },
+	trunk: number?, -- arbres : rayon du tronc (seul à bloquer le joueur)
 }
 
--- Bâtiment du hub (modèle de assets/modeles/, voir outils/blender/modeles_hub.py).
--- La façade regarde `facing` (par défaut le centre du hub).
+-- Bâtiment : la façade regarde `facing` (par défaut le centre du village).
 export type Building = {
 	model: string,
-	size: number, -- plus grande dimension en studs
 	position: Vector3,
 	facing: Vector3?,
-	role: string?, -- "Forge" (établi dessous), "Merchant", "Shop", "Records"
-	sign: { title: string, subtitle: string, offset: Vector3 }?, -- offset dans le repère du bâtiment (+Z = façade)
-	interact: Vector3?, -- point d'interaction (prompt) dans le repère du bâtiment
+	scale: number?, -- studs par unité Blender (Scale.Building par défaut)
+	role: string?, -- "Forge" (établi dessous), "Merchant", "Shop", "Records", "Tavern", "Orders"
+	walls: boolean?, -- true : seuls les murs bloquent (maisons fermées), sinon collision précise
+	sign: { title: string, subtitle: string, offset: Vector3 }?, -- repère du bâtiment (+Z = façade)
+	interact: Vector3?, -- point d'interaction dans le repère du bâtiment
 }
 
-export type Path = {
-	from: Vector3,
-	to: Vector3,
-	width: number?,
-	paved: boolean?, -- rue pavée (ville) plutôt que chemin de terre
+export type Prop = {
+	model: string,
+	position: Vector3,
+	yaw: number?,
+	scale: number?,
+	ghost: boolean?, -- pas de collision
 }
 
-local function region(x: number, y: number, z: number, width: number, depth: number): Region
-	return { center = Vector3.new(x, y, z), size = Vector2.new(width, depth) }
+export type Road = { points: { Vector3 }, width: number, paved: boolean?, lamps: boolean? }
+
+export type Scatter = {
+	models: { string },
+	scale: { number },
+	count: number,
+	regions: { Circle },
+	spacing: number?,
+	solid: boolean?,
+	slope: number?, -- pente maximale (0.6 par défaut)
+	maxHeight: number?,
+}
+
+local function v(x: number, z: number): Vector3
+	return Vector3.new(x, 2, z)
+end
+
+local function circle(x: number, z: number, radius: number, y: number?): Circle
+	return { center = Vector3.new(x, y or 2, z), radius = radius }
 end
 
 local CAVE_FLOOR = -210
 
 return table.freeze({
-	Seed = 2026,
-	MinNodeSpacing = 11, -- distance minimale entre deux nœuds (et avec les chemins, le hub...)
+	Seed = 2027,
+	MinNodeSpacing = 9, -- distance minimale entre les bords de deux objets placés au hasard
 
-	Surface = {
-		halfSize = 230, -- la vallée va de -230 à +230 en X et en Z
-		mountainRadius = 205, -- cercle des montagnes qui ferment la vallée
-		mountainCount = 34,
+	Scale = { Building = 4.6, Prop = 4.2 }, -- studs par unité Blender (une porte fait environ 9 studs)
+
+	Terrain = {
+		half = 480, -- terrain écrit de -480 à +480
+		edge = 345, -- rayon où commencent les montagnes
+		wall = 408, -- mur invisible (on ne sort pas de la vallée)
+		waterLevel = -1,
+		village = 122, -- rayon plat du village
+		-- zones aplanies { centre, rayon, hauteur }
+		flats = {
+			{ center = v(-250, 60), radius = 38, height = 3 }, -- camp de bûcherons
+			{ center = v(-168, 30), radius = 26, height = 2 }, -- pont
+			{ center = v(-172, -140), radius = 22, height = 2 }, -- pont nord
+			{ center = v(0, -196), radius = 38, height = 3 }, -- cour de la mine
+			{ center = v(-25, 225), radius = 62, height = 2 }, -- ferme
+			{ center = v(72, 232), radius = 18, height = 13 }, -- butte du moulin
+			{ center = v(128, 128), radius = 24, height = 3 }, -- camp des mineurs
+			{ center = v(170, -60), radius = 24, height = 3 }, -- entrée de la carrière
+		},
+		river = {
+			v(-222, -300),
+			v(-190, -225),
+			v(-172, -140),
+			v(-150, -60),
+			v(-168, 30),
+			v(-150, 110),
+			v(-178, 180),
+			v(-196, 250),
+		},
+		riverWidth = 11,
+		lake = { center = v(-200, 262), radius = 56 },
+		waterfall = { position = v(-228, -314), height = 46, width = 18 },
+		quarry = { center = v(262, -52), radius = 50, step = 7, tread = 17, steps = 6 },
+		canyon = {
+			center = v(216, 214),
+			radius = 104,
+			wall = 32,
+			path = { v(132, 134), v(166, 172), v(212, 170), v(236, 206), v(212, 246), v(246, 280) },
+			branch = { v(212, 170), v(262, 152) },
+		},
+		mine = { center = v(0, -318), radius = 84, height = 96, face = -236 },
 	},
 
-	-- La ville : place pavée avec la fontaine au centre, bâtiments tout autour, rue principale au sud.
-	--   nord : chemin de la mine · nord-ouest : records · nord-est : boutique · est : marchand
-	--   ouest : forge (établi dessous) · sud : arche « LUCKY ANVIL » et rue bordée de maisons
 	Hub = {
-		center = Vector3.new(0, 0, 0),
+		center = v(0, 0),
 		radius = 34, -- place pavée
-		townRadius = 82, -- ni collines ni nœuds dans ce rayon
-		lampCount = 8,
-		spawn = Vector3.new(0, 0, 20), -- regarde vers le nord (la fontaine, puis la mine)
-		fountain = { size = 24, position = Vector3.new(0, 0, 0) },
-		arch = Vector3.new(0, 0, 40), -- arche d'entrée au-dessus de la rue sud
-		-- établi posé sous la forge : décalage dans le repère de la forge (+Z = façade)
-		workbench = { size = 20, offset = Vector3.new(0, 0, 1.5) },
+		spawn = v(0, 22), -- regarde vers le nord (la fontaine, puis la mine)
+		fountain = { size = 24, position = v(0, 0) },
+		workbench = { scale = 3.4, offset = Vector3.new(0, 0, 1.5) },
 		buildings = {
 			{
 				model = "Forge",
-				size = 40,
-				position = Vector3.new(-54, 0, 0),
+				position = v(-56, -4),
 				role = "Forge",
 				sign = { title = "FORGE", subtitle = "Craft · Discover", offset = Vector3.new(0, 19.5, 13) },
 			},
 			{
 				model = "Marchand",
-				size = 30,
-				position = Vector3.new(52, 0, 6),
+				position = v(53, 15),
 				role = "Merchant",
-				sign = { title = "MERCHANT", subtitle = "Sell your loot", offset = Vector3.new(0, 14, 7) },
+				sign = { title = "MERCHANT", subtitle = "Sell your loot", offset = Vector3.new(0, 15.5, 8) },
 				interact = Vector3.new(0, 3, 9),
 			},
 			{
 				model = "Boutique",
-				size = 30,
-				position = Vector3.new(38, 0, -42),
+				position = v(40, -45),
 				role = "Shop",
 				sign = {
 					title = "GENERAL STORE",
 					subtitle = "Bags · Potions · Hints",
-					offset = Vector3.new(0, 19, 11),
+					offset = Vector3.new(0, 21, 11),
 				},
 				interact = Vector3.new(0, 3, 14),
 			},
-			{ model = "TableauRecords", size = 26, position = Vector3.new(-34, 0, -38), role = "Records" },
-			-- rue principale (sud)
-			{ model = "Maison", size = 22, position = Vector3.new(24, 0, 58), facing = Vector3.new(0, 0, 58) },
-			{ model = "MaisonHaute", size = 28, position = Vector3.new(-24, 0, 60), facing = Vector3.new(0, 0, 60) },
-			{ model = "MaisonHaute", size = 28, position = Vector3.new(24, 0, 86), facing = Vector3.new(0, 0, 86) },
-			{ model = "Maison", size = 22, position = Vector3.new(-24, 0, 88), facing = Vector3.new(0, 0, 88) },
-			-- derrière la place
-			{ model = "Maison", size = 22, position = Vector3.new(-72, 0, -38) },
-			{ model = "MaisonHaute", size = 28, position = Vector3.new(76, 0, -30) },
+			{ model = "TableauRecords", position = v(-42, -44), role = "Records" },
+			{ model = "TableauCommandes", position = v(-15, -35), role = "Orders", scale = 4 },
+			{
+				model = "Taverne",
+				position = v(88, 44),
+				facing = v(62, 70),
+				role = "Tavern",
+				sign = {
+					title = "THE RUSTY PICK",
+					subtitle = "Rumors · Good company",
+					offset = Vector3.new(0, 24.5, 15),
+				},
+			},
+			{ model = "Beffroi", position = v(24, -78), facing = v(0, -78) },
+			-- rue du sud
+			{ model = "Maison2", position = v(-28, 64), facing = v(0, 64), walls = true },
+			{ model = "Maison1", position = v(28, 62), facing = v(0, 62), walls = true },
+			{ model = "Maison3", position = v(-28, 95), facing = v(0, 95), walls = true },
+			{ model = "Maison4", position = v(29, 95), facing = v(0, 95), walls = true },
+			-- route du sud-est
+			{ model = "Maison1", position = v(68, 102), facing = v(86, 84), walls = true },
+			-- route de l'ouest
+			{ model = "Maison4", position = v(-68, 72), facing = v(-66, 42), walls = true },
+			{ model = "Maison3", position = v(-104, 66), facing = v(-100, 40), walls = true },
+			{ model = "Maison2", position = v(-104, 12), facing = v(-102, 40), walls = true },
+			-- nord et est
+			{ model = "Maison1", position = v(-30, -84), facing = v(0, -84), walls = true },
+			{ model = "Maison2", position = v(-76, -50), walls = true },
+			{ model = "Maison3", position = v(82, -54), facing = v(80, -18), walls = true },
+			{ model = "Maison4", position = v(114, -56), facing = v(108, -22), walls = true },
+			{ model = "Maison1", position = v(108, 6), facing = v(106, -22), walls = true },
+			{ model = "PorteVille", position = v(0, 122), facing = v(0, 200) },
+			-- hors du village
+			{ model = "Scierie", position = v(-262, 82), facing = v(-248, 50) },
+			{ model = "Moulin", position = v(72, 234), facing = v(20, 200) },
+			{ model = "Grange", position = v(-72, 214), facing = v(-30, 214), walls = true },
+			{ model = "Maison1", position = v(-48, 262), facing = v(-20, 226), walls = true },
 		} :: { Building },
 	},
 
-	-- Rues pavées de la ville et chemins de terre (vers la Prairie et la mine), en segments au sol
-	Paths = {
-		{ from = Vector3.new(0, 0, -30), to = Vector3.new(0, 0, -118) }, -- vers la mine (nord)
-		{ from = Vector3.new(0, 0, 30), to = Vector3.new(0, 0, 100), width = 13, paved = true }, -- rue principale
-		{ from = Vector3.new(0, 0, 100), to = Vector3.new(20, 0, 140) }, -- vers le sud
-		{ from = Vector3.new(24, 0, 24), to = Vector3.new(115, 0, 95) }, -- vers le sud-est (forêt)
-		{ from = Vector3.new(-24, 0, 24), to = Vector3.new(-115, 0, 85) }, -- vers le sud-ouest (forêt)
-		{ from = Vector3.new(30, 0, -14), to = Vector3.new(120, 0, -45) }, -- vers l'est (rochers, cuivre)
-		{ from = Vector3.new(-30, 0, -14), to = Vector3.new(-120, 0, -60) }, -- vers l'ouest (forêt)
-		-- parvis pavés devant les bâtiments
-		{ from = Vector3.new(-30, 0, 0), to = Vector3.new(-40, 0, 0), width = 16, paved = true },
-		{ from = Vector3.new(30, 0, 4), to = Vector3.new(40, 0, 5), width = 14, paved = true },
-		{ from = Vector3.new(22, 0, -24), to = Vector3.new(30, 0, -32), width = 12, paved = true },
-	} :: { Path },
-	PathWidth = 9,
+	Roads = {
+		{ points = { v(0, 30), v(0, 124) }, width = 14, paved = true, lamps = true },
+		{ points = { v(0, -30), v(0, -108) }, width = 12, paved = true, lamps = true },
+		{ points = { v(-18, 22), v(-46, 40), v(-112, 40) }, width = 10, paved = true, lamps = true },
+		{ points = { v(26, -10), v(70, -16), v(120, -24) }, width = 10, paved = true, lamps = true },
+		{ points = { v(20, 24), v(64, 66), v(98, 98) }, width = 10, paved = true, lamps = true },
+		{ points = { v(-28, -4), v(-42, -4) }, width = 18, paved = true },
+		{ points = { v(30, 10), v(42, 12) }, width = 14, paved = true },
+		{ points = { v(22, -24), v(31, -34) }, width = 12, paved = true },
+		-- chemins de terre
+		{ points = { v(0, -108), v(8, -150), v(0, -196), v(0, -232) }, width = 10 },
+		{ points = { v(-112, 40), v(-146, 30), v(-168, 30), v(-196, 34), v(-250, 58) }, width = 9 },
+		{ points = { v(120, -24), v(170, -58), v(225, -52), v(262, -52) }, width = 10 },
+		{ points = { v(98, 98), v(132, 134), v(166, 172) }, width = 10 },
+		{ points = { v(0, 124), v(10, 160), v(-10, 200), v(-24, 226) }, width = 9 },
+		{ points = { v(-4, 192), v(40, 208), v(62, 222) }, width = 7 },
+		{ points = { v(0, -140), v(-60, -152), v(-120, -146), v(-172, -140), v(-232, -132) }, width = 7 },
+		{ points = { v(-60, 236), v(-110, 246), v(-142, 250) }, width = 6 }, -- ponton du lac
+	} :: { Road },
 
 	MineEntrance = {
-		mountain = Vector3.new(0, 4, -172), -- centre de la montagne
-		mountainRadius = 52,
-		gate = Vector3.new(0, 0, -126), -- bas de la porte (face sud de la montagne)
-		meadowSpawn = Vector3.new(0, 0, -110), -- arrivée quand on sort de la mine
+		gate = v(0, -236), -- pied du portail
+		meadowSpawn = v(0, -212), -- arrivée quand on sort de la mine
 	},
 
 	Cave = {
 		floor = CAVE_FLOOR,
-		center = Vector3.new(0, CAVE_FLOOR, 0),
-		size = Vector3.new(170, 34, 170), -- volume creusé (largeur, hauteur, profondeur)
-		pillarCount = 9,
-		lanternCount = 14,
-		spawn = Vector3.new(0, CAVE_FLOOR, 62),
-		exitGate = Vector3.new(0, CAVE_FLOOR, 76),
+		-- salles : centre, demi-axes, hauteur
+		chambers = {
+			{ name = "Arrival", x = 0, z = 104, rx = 34, rz = 32, h = 28 },
+			{ name = "IronHall", x = 0, z = 8, rx = 66, rz = 52, h = 46 },
+			{ name = "IronNorth", x = 14, z = -110, rx = 44, rz = 36, h = 34 },
+			{ name = "Silver", x = -140, z = -26, rx = 50, rz = 46, h = 38 },
+			{ name = "Quartz", x = 140, z = -34, rx = 48, rz = 50, h = 44 },
+		},
+		tunnels = {
+			{ Vector3.new(0, CAVE_FLOOR, 90), Vector3.new(0, CAVE_FLOOR, 40) },
+			{ Vector3.new(8, CAVE_FLOOR, -30), Vector3.new(14, CAVE_FLOOR, -90) },
+			{ Vector3.new(-52, CAVE_FLOOR, 0), Vector3.new(-105, CAVE_FLOOR, -18) },
+			{ Vector3.new(52, CAVE_FLOOR, 0), Vector3.new(105, CAVE_FLOOR, -24) },
+			{ Vector3.new(-20, CAVE_FLOOR, -112), Vector3.new(-118, CAVE_FLOOR, -56) },
+			{ Vector3.new(44, CAVE_FLOOR, -108), Vector3.new(122, CAVE_FLOOR, -70) },
+		},
+		tunnelWidth = 11, -- demi-largeur
+		lake = { x = -152, z = -44, radius = 24 },
+		rails = {
+			{ Vector3.new(6, CAVE_FLOOR, 112), Vector3.new(6, CAVE_FLOOR, 20) },
+			{ Vector3.new(6, CAVE_FLOOR, 20), Vector3.new(12, CAVE_FLOOR, -112) },
+		},
+		spawn = Vector3.new(0, CAVE_FLOOR, 104),
+		exitGate = Vector3.new(0, CAVE_FLOOR, 130),
 	},
 
 	Nodes = {
 		{
 			resource = "Wood",
-			model = "Arbre",
-			size = 17,
-			count = 16,
-			regions = { region(-110, 0, 90, 150, 110), region(110, 0, 100, 120, 90), region(-120, 0, -70, 90, 90) },
+			models = { "Chene1", "Chene2", "Chene1", "Bouleau" },
+			scale = { 2.7, 3.3 },
+			count = 34,
+			trunk = 1.6,
+			regions = { circle(-262, 40, 74), circle(-225, 100, 45), circle(-232, -30, 48) },
+		},
+		{
+			resource = "Wood",
+			models = { "Sapin1", "Sapin2" },
+			scale = { 2.6, 3.4 },
+			count = 30,
+			trunk = 1.4,
+			regions = { circle(-96, -196, 62), circle(-250, -150, 46), circle(-110, -110, 30) },
+		},
+		{ -- bosquet des débutants, à la sortie du village
+			resource = "Wood",
+			models = { "Bouleau", "Chene2" },
+			scale = { 2.5, 3 },
+			count = 12,
+			trunk = 1.4,
+			regions = { circle(-118, 118, 34), circle(48, 152, 26), circle(120, 48, 24) },
 		},
 		{
 			resource = "Stone",
-			model = "Rocher",
-			size = 7,
-			count = 10,
-			regions = { region(110, 0, -40, 110, 110), region(-60, 0, 120, 100, 50) },
+			models = { "Rocher1", "Rocher2", "Rocher3" },
+			scale = { 2.2, 2.9 },
+			count = 22,
+			regions = { circle(262, -52, 50), circle(296, -52, 60), circle(262, -110, 40), circle(268, 10, 40) },
+		},
+		{ -- quelques rochers pour débuter, en bord de route
+			resource = "Stone",
+			models = { "Rocher2", "Rocher3" },
+			scale = { 2, 2.4 },
+			count = 7,
+			regions = { circle(150, -78, 30), circle(64, -128, 34) },
 		},
 		{
 			resource = "Copper",
-			model = "FilonDeCuivre",
-			size = 7,
-			count = 10,
-			regions = { region(120, 0, -60, 100, 100), region(70, 0, 140, 90, 50) },
+			models = { "FilonCuivre1", "FilonCuivre2" },
+			scale = { 2.4, 3 },
+			count = 24,
+			regions = {
+				circle(170, 172, 34),
+				circle(214, 180, 38),
+				circle(222, 240, 36),
+				circle(250, 160, 22),
+				circle(244, 278, 20),
+			},
 		},
 		{
 			resource = "Iron",
-			model = "FilonDeFer",
-			size = 7,
-			count = 10,
-			regions = { region(0, CAVE_FLOOR, -20, 150, 110) },
+			models = { "FilonFer1", "FilonFer2" },
+			scale = { 2.4, 3 },
+			count = 24,
+			regions = { circle(0, 8, 54, CAVE_FLOOR), circle(0, 8, 54, CAVE_FLOOR), circle(14, -110, 36, CAVE_FLOOR) },
 		},
 		{
 			resource = "Silver",
-			model = "FilonDArgent",
-			size = 7,
-			count = 6,
-			regions = { region(-45, CAVE_FLOOR, -45, 70, 70) },
+			models = { "FilonArgent1", "FilonArgent2" },
+			scale = { 2.3, 2.8 },
+			count = 12,
+			regions = { circle(-140, -26, 42, CAVE_FLOOR) },
 		},
 		{
 			resource = "Quartz",
-			model = "CristauxDeQuartz",
-			size = 7,
-			count = 6,
-			regions = { region(45, CAVE_FLOOR, -45, 70, 70) },
+			models = { "Quartz1", "Quartz2" },
+			scale = { 2.4, 3.1 },
+			count = 12,
+			regions = { circle(140, -34, 40, CAVE_FLOOR) },
 		},
 	} :: { NodeGroup },
+
+	-- Décor posé à la main (lieux de vie et de travail)
+	Props = {
+		-- place et marché
+		{ model = "EtalLegumes", position = v(-15, 44), yaw = -90 },
+		{ model = "EtalPain", position = v(15, 44), yaw = 90 },
+		{ model = "EtalTissus", position = v(88, -30), yaw = 172 },
+		{ model = "Banc", position = v(-14, 12), yaw = -50 },
+		{ model = "Banc", position = v(14, 12), yaw = 50 },
+		{ model = "Banc", position = v(-14, -13), yaw = -130 },
+		{ model = "Banc", position = v(14, -13), yaw = 130 },
+		{ model = "Puits", position = v(-84, 24) },
+		{ model = "Charrette", position = v(66, 34), yaw = 200 },
+		{ model = "Marchandises", position = v(66, 0), yaw = 90 },
+		{ model = "Marchandises", position = v(20, -52), yaw = 20 },
+		{ model = "TasDeBois", position = v(-58, -26), yaw = 0 },
+		{ model = "TasMinerai", position = v(-38, -22), yaw = 30, scale = 3 },
+		{ model = "PoteauIndicateur", position = v(20, 16), scale = 3.6 },
+		{ model = "CordeLinge", position = v(-52, 92), yaw = 80 },
+		{ model = "CordeLinge", position = v(52, 86), yaw = 95 },
+		{ model = "CordeLinge", position = v(128, 8), yaw = 60 },
+		{ model = "Potager", position = v(-52, 112), yaw = 0, ghost = true },
+		{ model = "Potager", position = v(-88, 94), yaw = 15, ghost = true },
+		{ model = "Potager", position = v(58, -86), yaw = 90, ghost = true },
+		{ model = "Potager", position = v(-52, -74), yaw = 40, ghost = true },
+		{ model = "Fanions", position = Vector3.new(0, 26, 52), scale = 3.6, ghost = true },
+		{ model = "Fanions", position = Vector3.new(0, 26, 80), scale = 3.6, ghost = true },
+		{ model = "Fanions", position = Vector3.new(0, 24, -58), scale = 3.6, ghost = true },
+		-- ponts
+		{ model = "Pont", position = Vector3.new(-168, 1, 31), yaw = 88, scale = 5.6 },
+		{ model = "Pont", position = Vector3.new(-172, 1, -140), yaw = 94, scale = 5.6 },
+		-- camp de bûcherons
+		{ model = "TasDeBois", position = v(-238, 84), yaw = 30 },
+		{ model = "TasDeBois", position = v(-282, 56), yaw = 80 },
+		{ model = "FeuDeCamp", position = v(-240, 44) },
+		{ model = "Tente", position = v(-256, 30), yaw = 200 },
+		{ model = "Charrette", position = v(-228, 66), yaw = 20 },
+		{ model = "Souche", position = v(-262, 52), scale = 3.4 },
+		{ model = "Souche", position = v(-276, 38), scale = 3 },
+		{ model = "TroncCouche", position = v(-284, 74), yaw = 40, scale = 3.6 },
+		{ model = "LanterneMine", position = v(-234, 54), yaw = 180 },
+		-- carrière
+		{ model = "Grue", position = v(246, -78), yaw = -120, scale = 5 },
+		{ model = "Echafaudage", position = v(306, -36), yaw = -80 },
+		{ model = "WagonnetFer", position = v(238, -36), yaw = 30 },
+		{ model = "TasMinerai", position = v(230, -72), scale = 3.6 },
+		{ model = "Marchandises", position = v(222, -40), yaw = 70 },
+		{ model = "LanterneMine", position = v(216, -62), yaw = 90 },
+		{ model = "Tente", position = v(178, -82), yaw = 160 },
+		{ model = "FeuDeCamp", position = v(192, -78), scale = 3.6 },
+		-- camp des mineurs et canyon
+		{ model = "Tente", position = v(112, 142), yaw = 120 },
+		{ model = "Tente", position = v(142, 112), yaw = -50 },
+		{ model = "FeuDeCamp", position = v(124, 126), scale = 3.6 },
+		{ model = "WagonnetCuivre", position = v(148, 136), yaw = 45 },
+		{ model = "WagonnetCuivre", position = v(222, 196), yaw = 10 },
+		{ model = "TasMinerai", position = v(136, 150), scale = 3.2 },
+		{ model = "Echafaudage", position = v(196, 232), yaw = 100 },
+		{ model = "LanterneMine", position = v(158, 158), yaw = 45 },
+		{ model = "LanterneMine", position = v(204, 162), yaw = 0 },
+		{ model = "LanterneMine", position = v(226, 224), yaw = -90 },
+		-- cour de la mine
+		{ model = "WagonnetFer", position = v(16, -204), yaw = 15 },
+		{ model = "WagonnetFer", position = v(22, -192), yaw = 70 },
+		{ model = "TasMinerai", position = v(26, -210) },
+		{ model = "Marchandises", position = v(-18, -210), yaw = 30 },
+		{ model = "Etai", position = v(-28, -190), yaw = 60, scale = 3 },
+		{ model = "LanterneMine", position = v(-13, -186), yaw = 0 },
+		{ model = "LanterneMine", position = v(13, -182), yaw = 180 },
+		{ model = "TasDeBois", position = v(-30, -204), yaw = 100 },
+		-- ferme
+		{ model = "Ble", position = v(-18, 246), ghost = true, scale = 5 },
+		{ model = "Ble", position = v(0, 246), ghost = true, scale = 5 },
+		{ model = "Ble", position = v(18, 246), ghost = true, scale = 5 },
+		{ model = "Ble", position = v(-18, 260), ghost = true, scale = 5 },
+		{ model = "Ble", position = v(0, 260), ghost = true, scale = 5 },
+		{ model = "Ble", position = v(18, 260), ghost = true, scale = 5 },
+		{ model = "Epouvantail", position = v(8, 253), yaw = 180 },
+		{ model = "Potager", position = v(16, 224), ghost = true, scale = 4.6 },
+		{ model = "Potager", position = v(-48, 238), yaw = 90, ghost = true, scale = 4.6 },
+		{ model = "BotteFoin", position = v(-52, 200), yaw = 20 },
+		{ model = "BotteFoin", position = v(-50, 209), yaw = 110 },
+		{ model = "BotteFoin", position = v(30, 262), yaw = 60 },
+		{ model = "Charrette", position = v(-40, 222), yaw = 150 },
+		{ model = "Puits", position = v(-26, 208) },
+		{ model = "BotteFoin", position = v(56, 224), yaw = 30 },
+		-- lac
+		{ model = "Barque", position = Vector3.new(-160, -1.6, 256), yaw = 60, ghost = true, scale = 4.6 },
+		{ model = "Barque", position = Vector3.new(-214, -1.6, 270), yaw = -20, ghost = true, scale = 4.6 },
+		{ model = "Banc", position = v(-134, 242), yaw = 90 },
+	} :: { Prop },
+
+	-- Clôtures : lignes de points
+	Fences = {
+		{ v(-108, 186), v(-108, 150), v(-60, 150), v(-60, 186) }, -- pré des moutons
+		{ v(-60, 186), v(-94, 186) },
+		{ v(-30, 238), v(-30, 270), v(30, 270), v(30, 238) }, -- champ de blé
+		{ v(-128, 58), v(-128, 88), v(-112, 104) },
+		{ v(100, 118), v(80, 124), v(44, 122) },
+		{ v(132, -44), v(134, -70) },
+	},
+
+	Pasture = circle(-84, 168, 20), -- pré des moutons
+
+	Decor = {
+		{ -- buissons
+			models = { "Buisson1", "Buisson2", "Buisson1" },
+			scale = { 1.6, 2.6 },
+			count = 110,
+			regions = { circle(0, 0, 330) },
+			spacing = 3,
+		},
+		{
+			models = { "Fleurs1", "Fleurs2" },
+			scale = { 1.8, 2.8 },
+			count = 170,
+			regions = { circle(0, 0, 330) },
+			spacing = 1.5,
+		},
+		{ -- abords du village plus fleuris
+			models = { "Fleurs1", "Fleurs2", "Buisson2" },
+			scale = { 1.6, 2.2 },
+			count = 60,
+			regions = { circle(0, 0, 125) },
+			spacing = 1.5,
+		},
+		{
+			models = { "Champignons", "Souche", "TroncCouche", "Champignons" },
+			scale = { 2, 2.8 },
+			count = 40,
+			regions = { circle(-262, 40, 80), circle(-96, -196, 62), circle(-250, -150, 46) },
+			spacing = 2,
+		},
+		{ models = { "Roseaux" }, scale = { 2.2, 3.2 }, count = 0, regions = {} }, -- voir placeWaterside
+		{ -- sapins des montagnes : décor, hors de portée
+			models = { "Sapin1", "Sapin2" },
+			scale = { 2.6, 4 },
+			count = 130,
+			regions = { circle(0, 0, 440) },
+			spacing = 5,
+			slope = 2.2,
+			maxHeight = 62,
+		},
+		{
+			models = { "Falaise1" },
+			scale = { 6, 9 },
+			count = 7,
+			regions = { circle(270, -52, 110) },
+			spacing = 4,
+			solid = true,
+			slope = 1.4,
+		},
+		{
+			models = { "Falaise2" },
+			scale = { 5, 8 },
+			count = 9,
+			regions = { circle(216, 214, 110) },
+			spacing = 4,
+			solid = true,
+			slope = 1.4,
+		},
+	} :: { Scatter },
+
+	CaveDecor = {
+		{ models = { "Stalagmites1" }, scale = { 2.4, 5 }, count = 34, spacing = 3, solid = true },
+		{ models = { "ChampignonsLueur" }, scale = { 2, 3.4 }, count = 26, spacing = 2 },
+	},
 })
