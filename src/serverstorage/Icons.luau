@@ -54,10 +54,13 @@ local Icons: { [string]: string } = {
 	QuartzSword = "rbxassetid://113784620169603", -- EpeeDeQuartz.png
 	AncientBlade = "rbxassetid://130229800785709", -- LameAncienne.png
 
-	-- Consommables (pas encore de PNG)
-	MinorLuckPotion = "",
-	LuckPotion = "",
-	HintScroll = "",
+	-- Récompense quotidienne
+	LuckyPickaxe = "rbxassetid://120520694787669",
+
+	-- Consommables (outils/blender/icones_ui.py)
+	MinorLuckPotion = "rbxassetid://103509554182696",
+	LuckPotion = "rbxassetid://78095448162750",
+	HintScroll = "rbxassetid://95387391607749",
 }
 
 return table.freeze(Icons)

@@ -58,6 +58,10 @@ return table.freeze({
 	Coeur = def(255, 218, 241, M.Neon, true),
 	Lueur = def(179, 225, 255, M.Neon, true),
 	Metal_chaud = def(196, 97, 56, M.Neon, true),
+	-- Grande Enclume et objets de l'histoire (outils/blender/modeles_secrets.py)
+	Rune = def(70, 62, 92, M.SmoothPlastic), -- Rune_1 à Rune_10 : éteintes, allumées par SecretHallController
+	Coeur_forge = def(58, 40, 40, M.SmoothPlastic), -- foyer froid, rallumé page après page
+	Emeraude = def(46, 190, 104, M.SmoothPlastic),
 	-- Neon seulement quand un ingrédient est posé (docs) : éteint par défaut
 	Emplacements = def(249, 225, 149, M.SmoothPlastic),
 	-- Bâtiments du hub (outils/blender/modeles_hub.py) : chaque toit reprend la couleur de sa fenêtre d'UI

@@ -99,6 +99,9 @@ PALETTE = {
     "Aile_gauche":   ((0.95, 0.45, 0.10), 0.0, 0.7),
     "Aile_droite":   ((0.95, 0.45, 0.10), 0.0, 0.7),
     "Legume":        ((0.92, 0.30, 0.03), 0.0, 0.7),
+    # Grande Enclume et objets porte-bonheur
+    "Coeur_forge":   ((0.10, 0.05, 0.04), 0.0, 0.8),
+    "Emeraude":      ((0.02, 0.50, 0.16), 0.1, 0.2),
 }
 
 TRANSMISSIONS = {"Quartz": 0.7, "Eau": 0.6, "Vitre": 0.5, "Potion": 0.6}
@@ -571,6 +574,9 @@ def rendu(objets, chemin, vue="outil", taille=int(os.environ.get("RENDU_TAILLE",
     if vue == "outil":
         racine.rotation_euler = (radians(12), radians(-42), radians(18))
         elevation = 0
+    elif vue == "icone":  # presque de face, un peu au-dessus
+        racine.rotation_euler = (0, radians(6), radians(-24))
+        elevation = 14
     else:  # décor : vue de trois quarts, un peu au-dessus
         racine.rotation_euler = (0, 0, radians(-30))
         elevation = 22
@@ -596,6 +602,9 @@ def rendu(objets, chemin, vue="outil", taille=int(os.environ.get("RENDU_TAILLE",
 
     lumiere("Cle", "SUN", 4.5, (4, -4, 6), (radians(50), radians(15), radians(40)), (1.0, 0.96, 0.9))
     lumiere("Contre", "SUN", 1.5, (-3, 3, 3), (radians(-60), radians(-30), 0), (0.6, 0.75, 1.0))
+
+    if vue == "icone":  # les icônes sont vues de face : lumière d'appoint côté caméra
+        lumiere("Face", "SUN", 2.2, (0, -6, 2), (radians(70), 0, radians(-8)), (1.0, 0.97, 0.92))
 
     cam_d = bpy.data.cameras.new("Cam")
     cam_d.type = "ORTHO"
@@ -625,5 +634,6 @@ def rendu(objets, chemin, vue="outil", taille=int(os.environ.get("RENDU_TAILLE",
     scene.render.resolution_x = taille
     scene.render.resolution_y = taille
     scene.view_settings.view_transform = "Standard"
+    scene.render.film_transparent = os.environ.get("RENDU_TRANSPARENT") == "1"
     scene.render.filepath = chemin
     bpy.ops.render.render(write_still=True)

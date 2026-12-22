@@ -18,6 +18,7 @@ KEY_FILE=".roblox-api-key"
 ICON_DIR="assets/icones_ui"
 LOCK_FILE="outils/icons.lock"
 ICONS_MODULE="src/serverstorage/Icons.luau"
+UI_MODULE="src/shared/Config/UiIcons.luau"
 API="https://apis.roblox.com/assets/v1"
 
 # Nom du fichier PNG → id de l'objet dans le jeu (clé de Icons.luau)
@@ -60,7 +61,23 @@ declare -A ITEM_IDS=(
 	[HacheDeGuerreEnFer]=IronWarAxe
 	[EpeeEnArgent]=SilverSword
 	[DagueDeDebris]=DebrisDagger
+	[PiochePorteBonheur]=LuckyPickaxe
+	[PetitePotion]=MinorLuckPotion
+	[PotionDeChance]=LuckPotion
+	[Parchemin]=HintScroll
+	# Interface (UiIcons.luau)
+	[Piece]=Coin
+	[Trefle]=Clover
+	[Cadeau]=Gift
+	[Livre]=Book
+	[Engrenage]=Gear
+	[Cloche]=Bell
+	[Quete]=Quest
+	[Enclume]=Anvil
+	[Sac]=Bag
 )
+# Icônes affichées aussi par le client, hors inventaire : copiées dans UiIcons.luau sous un second nom
+declare -A UI_COPIES=([PetitePotion]=Potion [Parchemin]=Scroll)
 
 if [[ ! -s "$KEY_FILE" ]]; then
 	echo "Clé introuvable : crée $KEY_FILE avec ta clé Open Cloud." >&2
@@ -112,7 +129,11 @@ for png in "$ICON_DIR"/*.png; do
 		uploaded=$((uploaded + 1))
 	fi
 	# Remplace la valeur de l'objet dans Icons.luau (garde le commentaire de fin de ligne)
-	sed -i "s|^\t$item_id = \"[^\"]*\",|\t$item_id = \"rbxassetid://$asset_id\",|" "$ICONS_MODULE"
+	sed -i "s|^\t$item_id = \"[^\"]*\",|\t$item_id = \"rbxassetid://$asset_id\",|" "$ICONS_MODULE" "$UI_MODULE"
+	ui_id="${UI_COPIES[$file_name]:-}"
+	if [[ -n "$ui_id" ]]; then
+		sed -i "s|^\t$ui_id = \"[^\"]*\",|\t$ui_id = \"rbxassetid://$asset_id\",|" "$UI_MODULE"
+	fi
 	echo "  $item_id = rbxassetid://$asset_id"
 done
 

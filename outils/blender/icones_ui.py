@@ -1,0 +1,191 @@
+"""Icônes de l'interface qui n'ont pas de modèle en jeu : potions, parchemin, sac, pièce, trèfle, cadeau...
+Rendu direct sur fond transparent, recadré ensuite par outils/recadrer_icones.py.
+
+Usage : RENDU_TRANSPARENT=1 bash outils/blender/rendre.sh outils/blender/icones_ui.py <dossier> [noms...]
+"""
+import os
+import sys
+from math import pi, cos, sin
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lowpoly import Modele, PALETTE
+from modeles_secrets import trefle, pioche_porte_bonheur
+from briques import enclume
+
+# Métaux moins miroir : sur fond transparent, ils n'ont rien à refléter et paraîtraient noirs
+PALETTE["Or"] = ((1.0, 0.50, 0.03), 0.15, 0.4)
+PALETTE["Bronze"] = ((0.42, 0.20, 0.04), 0.15, 0.5)
+PALETTE["Laiton"] = ((0.85, 0.60, 0.22), 0.15, 0.4)
+
+args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+OUT = args[0] if args else os.path.join(os.path.dirname(__file__), "out")
+SEULS = args[1:]
+
+
+def fini(m):
+    return m.terminer(OUT, vue="icone")
+
+
+def fiole(m, r, liquide, bouchon="Bois_clair", etiquette=None):
+    """Fiole ronde : verre plein de liquide, col, bouchon."""
+    n = 12
+    prof = [(0.35, 0.0), (0.72, 0.1), (0.98, 0.42), (1.0, 0.78), (0.8, 1.15), (0.42, 1.42), (0.3, 1.55), (0.3, 1.95)]
+    for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
+        m.cylindre(liquide if z1 < 1.5 else "Vitre", r0 * r, r1 * r, (z1 - z0) * r, (0, 0, (z0 + z1) / 2 * r), seg=n)
+    m.cylindre("Laiton", 0.42 * r, 0.42 * r, 0.14 * r, (0, 0, 1.56 * r), seg=n)
+    m.cylindre("Vitre", 0.42 * r, 0.42 * r, 0.12 * r, (0, 0, 1.96 * r), seg=n)
+    m.cylindre(bouchon, 0.27 * r, 0.33 * r, 0.36 * r, (0, 0, 2.18 * r), seg=n)
+    # reflet
+    m.caillou("Fleur_blanche", 0.13 * r, (-0.5 * r, -0.76 * r, 0.98 * r), echelle=(0.7, 0.3, 1.3), bruit=0, sol=False)
+
+
+def petite_potion():
+    m = Modele("PetitePotion")
+    fiole(m, 1.0, "Feuillage_clair")
+    for x, z, k in ((0.25, 0.5, 0.12), (-0.15, 0.35, 0.09), (0.05, 0.85, 0.08)):
+        m.caillou("Fleur_blanche", k, (x, -0.93, z), echelle=(1, 0.3, 1), bruit=0, sol=False)
+    return fini(m)
+
+
+def grande_potion():
+    m = Modele("PotionDeChance")
+    fiole(m, 1.15, "Emeraude", bouchon="Or")
+    for s in (-1, 1):
+        m.chaine("Or", [(s * 0.45, 0, 1.75), (s * 1.0, 0, 1.75), (s * 1.3, 0, 1.3), (s * 1.12, 0, 0.8)],
+                 [0.09, 0.09, 0.09, 0.09], seg=6)
+    m.cylindre("Or", 0.5, 0.62, 0.16, (0, 0, 0.02), seg=12)
+    trefle(m, "Or", (0, 0.72), 0.44, -1.18, ep=0.1)
+    return fini(m)
+
+
+def parchemin():
+    m = Modele("Parchemin")
+    m.boite("Enduit", (1.5, 0.05, 1.9), (0, 0, 0), biseau=0.0)
+    for z in (-1.0, 1.0):
+        m.cylindre("Paille", 0.2, 0.2, 0, None, seg=12, debut=(-0.85, 0, z), fin=(0.85, 0, z))
+        for s in (-1, 1):
+            m.cylindre("Bois_sombre", 0.12, 0.12, 0, None, seg=10, debut=(s * 0.85, 0, z), fin=(s * 1.02, 0, z))
+            m.cylindre("Laiton", 0.17, 0.12, 0, None, seg=10, debut=(s * 1.0, 0, z), fin=(s * 1.14, 0, z))
+    # un grand point d'interrogation à l'encre
+    a = [pi * 0.95 - k * (pi * 1.35) / 7 for k in range(8)]
+    pts = [(0.32 * cos(t), -0.06, 0.38 + 0.32 * sin(t)) for t in a] + [(0.0, -0.06, -0.02), (0.0, -0.06, -0.2)]
+    m.chaine("Tissu", pts, [0.09] * len(pts), seg=6)
+    m.caillou("Tissu", 0.12, (0, -0.06, -0.48), bruit=0, sol=False)
+    return fini(m)
+
+
+def sac():
+    m = Modele("Sac")
+    m.convexe_biseaute("Tissu_bleu", [(x * k, y * k2, z) for z, k, k2 in ((0, 0.85, 0.5), (0.35, 1.0, 0.62),
+                       (1.3, 0.92, 0.55), (1.8, 0.62, 0.42)) for x in (-1, 1) for y in (-1, 1)], 0.12)
+    m.boite("Bois_clair", (1.3, 0.26, 0.72), (0, -0.62, 0.5), biseau=0.08)
+    m.boite("Laiton", (0.26, 0.1, 0.22), (0, -0.78, 0.68), biseau=0.03)
+    m.boite("Bois_sombre", (1.86, 1.2, 0.2), (0, 0, 1.2), biseau=0.05)
+    m.boite("Laiton", (0.3, 0.1, 0.3), (0, -0.62, 1.2), biseau=0.04)
+    m.chaine("Bois_sombre", [(-0.3, 0, 1.8), (-0.26, 0, 2.08), (0, 0, 2.2), (0.26, 0, 2.08), (0.3, 0, 1.8)],
+             [0.08] * 5, seg=6)
+    m.cylindre("Tissu", 0.22, 0.22, 0, None, seg=10, debut=(-0.85, -0.1, 1.98), fin=(0.85, -0.1, 1.98))
+    return fini(m)
+
+
+def piece():
+    m = Modele("Piece")
+    m.cylindre("Or", 1.0, 1.0, 0, None, seg=28, debut=(0, -0.13, 0), fin=(0, 0.13, 0))
+    m.anneau("Feuille_or", 0.92, 0.12, (0, -0.12, 0), axe="Y", seg=28)
+    n = len(m.objets)
+    enclume(m, "Bronze", (0, -0.17, -0.36), k=0.95)
+    for ob in m.objets[n:]:
+        for v in ob.data.vertices:
+            v.co.y = -0.17 + (v.co.y + 0.17) * 0.25
+    return fini(m)
+
+
+def icone_trefle():
+    m = Modele("Trefle")
+    trefle(m, "Feuillage_clair", (0, 0), 1.0, 0, ep=0.28, tige="Feuillage")
+    m.chaine("Feuillage", [(0, 0.02, -0.1), (0.12, 0.02, -0.75), (0.42, 0.02, -1.3)], [0.09, 0.09, 0.11], seg=6)
+    return fini(m)
+
+
+def cadeau():
+    m = Modele("Cadeau")
+    m.boite("Tuile_rouge", (1.6, 1.6, 1.15), (0, 0, 0.57), biseau=0.05)
+    m.boite("Tissu", (1.78, 1.78, 0.36), (0, 0, 1.3), biseau=0.05)
+    for t in ((0.34, 1.82, 1.52), (1.82, 0.34, 1.52)):
+        m.boite("Or", t, (0, 0, 0.75), biseau=0.02)
+    for s in (-1, 1):
+        m.chaine("Or", [(0, 0, 1.5), (s * 0.4, 0, 1.95), (s * 0.75, 0, 1.9), (s * 0.6, 0, 1.6), (0, 0, 1.52)],
+                 [0.09, 0.14, 0.15, 0.13, 0.09], seg=6)
+    m.caillou("Feuille_or", 0.18, (0, 0, 1.6), bruit=0, sol=False)
+    return fini(m)
+
+
+def livre():
+    m = Modele("Livre")
+    m.boite("Tuile_violette", (1.6, 0.14, 2.1), (0, -0.24, 0), biseau=0.04)
+    m.boite("Tuile_violette", (1.6, 0.14, 2.1), (0, 0.24, 0), biseau=0.04)
+    m.boite("Tuile_violette", (0.16, 0.6, 2.1), (-0.76, 0, 0), biseau=0.04)
+    m.boite("Enduit", (1.46, 0.36, 1.96), (0.0, 0, 0))
+    for x in (-0.7, 0.7):
+        for z in (-0.95, 0.95):
+            m.boite("Or", (0.3, 0.2, 0.3), (x, -0.25, z), biseau=0.04)
+    n = len(m.objets)
+    enclume(m, "Or", (-0.05, -0.33, -0.4), k=1.0)
+    for ob in m.objets[n:]:
+        for v in ob.data.vertices:
+            v.co.y = -0.33 + (v.co.y + 0.33) * 0.3
+    m.boite("Tissu", (0.16, 0.04, 0.5), (0.35, 0, -1.15))
+    return fini(m)
+
+
+def engrenage():
+    m = Modele("Engrenage")
+    m.anneau("Fer_lame", 0.72, 0.3, (0, 0, 0), axe="Y", seg=24)
+    from mathutils import Matrix
+    for k in range(8):
+        a = k * 45
+        ob = m.boite("Fer_lame", (0.36, 0.42, 0.42), (0, 0, 0), biseau=0.05)
+        ob.data.transform(Matrix.Rotation(a * pi / 180, 4, "Y") @ Matrix.Translation((0, 0, 1.08)))
+    m.anneau("Fer_clair", 0.5, 0.07, (0, -0.2, 0), axe="Y", seg=20)
+    return fini(m)
+
+
+def cloche():
+    m = Modele("Cloche")
+    prof = [(1.05, 0.0), (0.88, 0.22), (0.72, 0.7), (0.6, 1.15), (0.32, 1.45), (0.1, 1.55)]
+    for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
+        m.cylindre("Or", r0, r1, z1 - z0, (0, 0, (z0 + z1) / 2), seg=16)
+    m.anneau("Feuille_or", 1.02, 0.09, (0, 0, 0.04), seg=20)
+    m.anneau("Laiton", 0.74, 0.05, (0, 0, 0.66), seg=20)
+    m.caillou("Bronze", 0.24, (0, 0, -0.12), bruit=0, sol=False)
+    m.anneau("Laiton", 0.2, 0.07, (0, 0, 1.72), axe="Y", seg=12)
+    return fini(m)
+
+
+def quete():
+    """Fanion d'objectif : parchemin avec un point d'exclamation doré."""
+    m = Modele("Quete")
+    m.cylindre("Tuile_violette", 1.0, 1.0, 0, None, seg=6, debut=(0, -0.12, 0), fin=(0, 0.12, 0))
+    m.anneau("Or", 0.98, 0.1, (0, -0.06, 0), axe="Y", seg=6)
+    m.contour_extrude("Feuille_or", [(-0.13, -0.12), (0.13, -0.12), (0.2, 0.58), (-0.2, 0.58)], 0.2, y=-0.2)
+    m.caillou("Feuille_or", 0.17, (0, -0.2, -0.4), bruit=0, sol=False)
+    return fini(m)
+
+
+def icone_enclume():
+    m = Modele("Enclume")
+    enclume(m, "Fer_lame", (0, 0, 0), k=2.0)
+    m.boite("Braises", (0.9, 0.3, 0.05), (0, 0, 1.34))
+    return fini(m)
+
+
+MODELES = {
+    "PetitePotion": petite_potion, "PotionDeChance": grande_potion, "Parchemin": parchemin, "Sac": sac,
+    "Piece": piece, "Trefle": icone_trefle, "Cadeau": cadeau, "Livre": livre, "Engrenage": engrenage,
+    "Cloche": cloche, "Quete": quete, "Enclume": icone_enclume,
+}
+
+if __name__ == "__main__":
+    for nom, f in MODELES.items():
+        if not SEULS or nom in SEULS:
+            f()
