@@ -144,8 +144,26 @@ local function check(player: Player, profile: DataService.Profile)
 	end
 end
 
--- Le joueur a fait quelque chose : kind = Gather, Forge, Sell, Deliver, Visit
+export type EventListener = (
+	player: Player,
+	profile: DataService.Profile,
+	kind: string,
+	id: string?,
+	qty: number?
+) -> ()
+local eventListeners: { EventListener } = {}
+
+-- Pour suivre les mêmes événements que les quêtes (défis du jour)
+function QuestService.onEvent(listener: EventListener)
+	table.insert(eventListeners, listener)
+end
+
+-- Le joueur a fait quelque chose : kind = Gather, Forge, Sell, Deliver, Visit ; et pour les défis seulement :
+-- Special (nœud Pur ou Ancien), Rare (objet Rare ou mieux), Experiment (combinaison inconnue)
 function QuestService.event(player: Player, profile: DataService.Profile, kind: string, id: string?, qty: number?)
+	for _, listener in eventListeners do
+		listener(player, profile, kind, id, qty)
+	end
 	local quest = QuestService.current(profile)
 	if not quest or quest.goal.kind ~= kind then
 		return

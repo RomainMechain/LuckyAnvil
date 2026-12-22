@@ -197,11 +197,18 @@ end
 -- ===== Construction =====
 
 -- Bouton carré de la rangée de droite ; `slot` = 0 pour le plus à droite. Utilisé aussi par DailyRewardController.
-function ToolsController.rowButton(slot: number, icon: string, color: Color3, onClick: () -> ()): (Frame, TextLabel)
+-- line : rangée (0 sous l'objectif, 1 en dessous)
+function ToolsController.rowButton(
+	slot: number,
+	icon: string,
+	color: Color3,
+	onClick: () -> (),
+	line: number?
+): (Frame, TextLabel)
 	local container, face = C.button({
 		color = color,
 		size = UDim2.fromOffset(102, 84),
-		position = UDim2.new(1, -16 - slot * 114, 0, 158),
+		position = UDim2.new(1, -16 - slot * 114, 0, 158 + (line or 0) * 96),
 		anchor = Vector2.new(1, 0),
 		radius = 18,
 		depth = 7,

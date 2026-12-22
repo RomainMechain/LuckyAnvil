@@ -22,6 +22,8 @@ local OrderService = require(script.Parent:WaitForChild("OrderService"))
 local HintService = require(script.Parent:WaitForChild("HintService"))
 local QuestService = require(script.Parent:WaitForChild("QuestService"))
 local SecretService = require(script.Parent:WaitForChild("SecretService"))
+local ChallengeService = require(script.Parent:WaitForChild("ChallengeService"))
+local ReforgeService = require(script.Parent:WaitForChild("ReforgeService"))
 local Consumables = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Consumables"))
 local Economy = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Economy"))
 
@@ -158,6 +160,7 @@ local function buildView(profile: DataService.Profile)
 			power = if recipe then recipe.power else nil,
 			salvageable = CraftService.salvageOf(item) ~= nil,
 			protected = item.protected == true,
+			reforge = ReforgeService.costOf(item),
 		})
 	end
 
@@ -249,6 +252,7 @@ local function buildView(profile: DataService.Profile)
 		equipped = table.clone(profile.equipped), -- emplacement -> uid
 		hints = hintsView(profile),
 		journal = journalView(profile),
+		challenges = ChallengeService.view(profile),
 		zones = table.clone(profile.zones),
 		orders = OrderService.view(profile),
 		book = {

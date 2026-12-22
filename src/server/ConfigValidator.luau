@@ -13,6 +13,7 @@ local Zones = require(Config:WaitForChild("Zones"))
 local Economy = require(Config:WaitForChild("Economy"))
 local NodeVariants = require(Config:WaitForChild("NodeVariants"))
 local Consumables = require(Config:WaitForChild("Consumables"))
+local Challenges = require(Config:WaitForChild("Challenges"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local Equipment = require(ServerStorage:WaitForChild("Equipment"))
 local Quests = require(ServerStorage:WaitForChild("Quests"))
@@ -226,6 +227,25 @@ function ConfigValidator.run()
 		if gear and not (Equipment.ById[gear] and Rarities.ById[(reward :: any).rarity]) then
 			fail(`Economy.DailyRewards jour {day} : équipement ou rareté inconnus "{gear}"`)
 		end
+	end
+
+	-- Défis du jour : cible connue, et toujours au moins un défi faisable au niveau 1 dans chaque groupe
+	local startable: { [string]: boolean } = {}
+	for _, challenge in Challenges.List do
+		if challenge.target and not Resources[challenge.target] then
+			fail(`Challenges : {challenge.id} : ressource inconnue "{challenge.target}"`)
+		end
+		if challenge.minMiner <= 1 then
+			startable[challenge.group] = true
+		end
+	end
+	for _, group in Challenges.Groups do
+		if not startable[group] then
+			fail(`Challenges : aucun défi de niveau 1 dans le groupe {group}`)
+		end
+	end
+	if not Consumables.ById[Challenges.ChestPotion] then
+		fail(`Challenges : potion du coffre inconnue "{Challenges.ChestPotion}"`)
 	end
 
 	if #errors > 0 then

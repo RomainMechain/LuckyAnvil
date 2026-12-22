@@ -15,6 +15,7 @@
 --       !buy LuckPotion              simule l'achat d'un dev product
 --       !tp hub|mine|cave            téléporte au hub, devant la mine ou dans la caverne
 --       !time <0..24>                règle l'heure du jeu (ex. !time 21)
+--       !tasks [done]                nouveaux défis du jour, ou les trois finis
 --       !stars                       passe à la prochaine nuit d'étoiles filantes
 --       !event                       lance l'événement « filon ancien »
 --       !bag <niveau>                niveau d'agrandissement du sac (ex. !bag 3)
@@ -36,6 +37,7 @@ local DataService = require(Services:WaitForChild("DataService"))
 local ProgressionService = require(Services:WaitForChild("ProgressionService"))
 local CraftService = require(Services:WaitForChild("CraftService"))
 local AncientEventService = require(Services:WaitForChild("AncientEventService"))
+local ChallengeService = require(Services:WaitForChild("ChallengeService"))
 local HarvestService = require(Services:WaitForChild("HarvestService"))
 local DailyRewardService = require(Services:WaitForChild("DailyRewardService"))
 local MonetizationService = require(Services:WaitForChild("MonetizationService"))
@@ -201,6 +203,8 @@ local function onChat(player: Player, message: string)
 				break
 			end
 		end
+	elseif command == "!tasks" then
+		ChallengeService.debug(player, profile, args[2])
 	elseif command == "!stars" then
 		local base = workspace:GetServerTimeNow()
 		for offset = 0, World.DaySeconds * World.StarfallEvery, 2 do

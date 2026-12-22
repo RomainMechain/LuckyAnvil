@@ -460,6 +460,18 @@ local HANDLERS: { [string]: (any) -> () } = {
 			hold = 2.6,
 		})
 	end,
+	Challenge = function(data)
+		local all = data.done >= data.total
+		PopupController.card({
+			title = `TASK DONE {data.done}/{data.total}`,
+			subtitle = if all then "The daily chest is waiting for you!" else data.title,
+			color = Theme.Colors.Orange,
+			icon = if all then UiIcons.Gift else UiIcons.Quest,
+			chips = { { text = `+{data.coins} COINS`, color = Theme.Colors.Gold } },
+			sound = "Quest",
+			hold = 2.4,
+		})
+	end,
 	Secret = function(data)
 		local chips: { Chip } = {
 			{ text = "+2% MINING POWER", color = Theme.Colors.Green },

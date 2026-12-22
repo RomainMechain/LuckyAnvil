@@ -73,6 +73,15 @@ return table.freeze({
 		-- Bonus de chance des ressources Pures / Anciennes : voir Config/NodeVariants.
 	}),
 
+	-- Reforge des traits à l'enclume (PROVISOIRE) : prix selon la rareté (index 0 à 5)
+	Reforge = table.freeze({
+		Coins = 40,
+		CoinsPerRarity = 60,
+		Debris = 1,
+		DebrisPerRarity = 1,
+		Cooldown = 0.4,
+	}),
+
 	Sell = table.freeze({
 		ItemValueMult = 1.5, -- prix = 1,5 × valeur des ressources × multiplicateur de rareté
 		HiddenRecipeMult = 2,

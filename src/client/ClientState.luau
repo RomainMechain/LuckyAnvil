@@ -32,6 +32,7 @@ export type Item = {
 	equipped: boolean,
 	power: string?, -- pouvoir unique (objets cachés et exclusifs)
 	salvageable: boolean,
+	reforge: { coins: number, debris: number }?, -- prix d'une reforge (nil : pas de traits)
 	protected: boolean, -- protégé par le joueur (bouton PROTECT du sac)
 }
 
@@ -131,6 +132,16 @@ export type Hint = {
 -- Essai raté à l'enclume. close : proche d'une recette cachée encore inconnue
 export type Try = { items: { Ingredient }, close: boolean }
 
+export type Challenge = { group: string, title: string, target: string?, have: number, wanted: number }
+
+export type ChallengesView = {
+	tasks: { Challenge },
+	claimed: boolean, -- coffre du jour déjà ouvert
+	taskCoins: number,
+	chestCoins: number,
+	secondsToReset: number,
+}
+
 export type Order = {
 	index: number,
 	id: string,
@@ -163,6 +174,7 @@ export type State = {
 	bag: { used: number, size: number }, -- unités de ressources et d'intermédiaires / capacité
 	shop: { BagUpgrade: number?, MinorLuckPotion: number, HintScroll: number }, -- prix de la boutique
 	hints: { Hint }, -- indices des parchemins (recettes cachées pas encore découvertes)
+	challenges: ChallengesView,
 	journal: { Try }, -- essais ratés, du plus récent au plus ancien
 	zones: { [string]: boolean }, -- zones débloquées
 	orders: { Order }, -- commandes du village

@@ -57,6 +57,12 @@ export type QuestProgress = {
 	started: boolean, -- cadeau de départ donné et réplique dite
 }
 
+export type ChallengeState = {
+	day: number, -- jour UTC du tirage (os.time() // 86400)
+	tasks: { { id: string, count: number } }, -- Config/Challenges
+	claimed: boolean, -- coffre déjà ouvert
+}
+
 export type Order = {
 	id: string, -- ressource, intermédiaire ou objet demandé
 	qty: number,
@@ -88,6 +94,7 @@ export type Profile = {
 	best: { [string]: number }, -- maîtrise : meilleure rareté obtenue par recette (index de Config/Rarities)
 	heat: number, -- chaleur de l'enclume : objets forgés depuis le dernier Épique
 	journal: { { [string]: number } }, -- essais ratés à l'enclume (types de base et quantités), les plus récents d'abord
+	challenges: ChallengeState, -- défis du jour (ChallengeService)
 	worldFirsts: number, -- recettes cachées que ce joueur a trouvées avant tout le monde
 	settings: Settings.Settings,
 }
@@ -117,6 +124,7 @@ local function makeTemplate(): Profile
 		best = {},
 		heat = 0,
 		journal = {},
+		challenges = { day = 0, tasks = {}, claimed = false },
 		worldFirsts = 0,
 		settings = table.clone(Settings.Default),
 	}

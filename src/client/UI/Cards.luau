@@ -242,24 +242,27 @@ function Cards.stat(parent: Instance, order: number, name: string, value: string
 	})
 end
 
-function Cards.trait(parent: Instance, order: number, traitId: string)
+-- tall : description sur deux lignes, pour les colonnes étroites
+function Cards.trait(parent: Instance, order: number, traitId: string, tall: boolean?)
 	local trait = Traits.ById[traitId]
 	local row = C.new("Frame", {
 		BackgroundColor3 = Theme.Colors.Tile,
 		BackgroundTransparency = 0.3,
-		Size = UDim2.new(1, -8, 0, 50),
+		Size = if tall then UDim2.new(1, 0, 0, 62) else UDim2.new(1, -8, 0, 50),
 		LayoutOrder = order,
 		Parent = parent,
-	}, { C.corner(14), C.padding(5, 12, 5, 12) })
+	}, { C.corner(14), C.padding(5, if tall then 8 else 12, 5, if tall then 8 else 12) })
 	C.title(string.upper(trait and trait.name or traitId), 19, Theme.Colors.Yellow, {
 		Size = UDim2.new(1, 0, 0, 21),
 		Parent = row,
 	})
 	C.label({
 		Text = trait and trait.description or "",
-		TextSize = 16,
+		TextSize = if tall then 14 else 16,
 		TextColor3 = Theme.Colors.TextDim,
-		Size = UDim2.new(1, 0, 0, 18),
+		TextWrapped = tall == true,
+		TextYAlignment = if tall then Enum.TextYAlignment.Top else Enum.TextYAlignment.Center,
+		Size = UDim2.new(1, 0, 0, if tall then 31 else 18),
 		Position = UDim2.fromOffset(0, 21),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Parent = row,

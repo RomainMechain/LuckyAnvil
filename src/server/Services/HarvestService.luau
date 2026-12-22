@@ -269,6 +269,9 @@ local function breakNode(player: Player, profile: DataService.Profile, node: Nod
 		local amount = if double then yield * 2 else yield
 		DataService.addStack(receiverProfile, stackId, amount)
 		QuestService.event(receiver, receiverProfile, "Gather", node.resource.id, amount)
+		if variant.id ~= "Normal" then
+			QuestService.event(receiver, receiverProfile, "Special", node.resource.id)
+		end
 		if variant.shardDrop > 0 then
 			DataService.addStack(receiverProfile, "AncientShard", variant.shardDrop)
 		end

@@ -1,6 +1,7 @@
 --!strict
--- Fenêtre de la forge, ouverte seulement depuis une enclume (prompt « Use Anvil »). Deux onglets :
+-- Fenêtre de la forge, ouverte seulement depuis une enclume (prompt « Use Anvil »). Trois onglets :
 --   FORGE      : on choisit une recette connue, les ingrédients se posent tout seuls, on frappe.
+--   REFORGE    : retirer au sort les traits d'un objet (client/ReforgePanel).
 --   EXPERIMENT : trois emplacements libres pour deviner les recettes cachées, avec les énigmes déjà entendues.
 -- À droite, toujours : les chances de chaque rareté et le détail de la chance.
 --
@@ -20,6 +21,7 @@ local UI = script.Parent.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
 local C = require(UI:WaitForChild("Components"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local ReforgePanel = require(script.Parent.Parent:WaitForChild("ReforgePanel"))
 local ForgeScene = require(script.Parent.Parent:WaitForChild("ForgeScene"))
 local DropController = require(script.Parent:WaitForChild("DropController"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
@@ -30,10 +32,13 @@ local MAX_SLOTS = 3
 local BENCH_DISTANCE = 13
 local VARIANT_ORDER: { [string]: number } = { Normal = 1, Pure = 2, Ancient = 3 }
 
-type Tab = "Forge" | "Experiment"
+type Tab = "Forge" | "Experiment" | "Reforge"
 type Slot = { id: string, qty: number }
 type Payload = { [string]: number }
 type Status = "Ready" | "Missing" | "Locked"
+
+local TAB_COLORS: { [Tab]: Color3 } =
+	{ Forge = Theme.Colors.Orange, Experiment = Theme.Colors.Pink, Reforge = Theme.Colors.Purple }
 
 local CraftController = {}
 
@@ -776,17 +781,26 @@ refresh = function()
 	local scroll = leftList.CanvasPosition
 	clear(leftList)
 	clear(center)
-	local experiment = tab == "Experiment"
-	C.setButtonColor(tabButtons.Forge, if experiment then Theme.Colors.Tile else Theme.Colors.Orange)
-	C.setButtonColor(tabButtons.Experiment, if experiment then Theme.Colors.Pink else Theme.Colors.Tile)
-	leftTitle.Text = if experiment then "YOUR BAG" else "RECIPES"
+	local experiment, reforge = tab == "Experiment", tab == "Reforge"
+	for id, color in TAB_COLORS do
+		C.setButtonColor(tabButtons[id], if tab == id then color else Theme.Colors.Tile)
+	end
+	leftTitle.Text = if experiment then "YOUR BAG" elseif reforge then "GEAR WITH TRAITS" else "RECIPES"
 	-- la même liste sert aux recettes (lignes) et au sac (grille)
-	leftLayout.Parent = if experiment then nil else leftList
-	leftGrid.Parent = if experiment then leftList else nil
-	oddsBox.Visible = not experiment
-	oddsTitle.Text = if experiment then "RIDDLES" else "YOUR ODDS"
-	riddleBox.Visible = experiment
+	local gridded = experiment or reforge
+	leftLayout.Parent = if gridded then nil else leftList
+	leftGrid.Parent = if gridded then leftList else nil
+	oddsBox.Visible = not gridded
+	oddsTitle.Text = if experiment then "RIDDLES" elseif reforge then "TRAIT ODDS" else "YOUR ODDS"
+	riddleBox.Visible = gridded
+	riddleBox.Size = UDim2.new(1, -32, 1, if reforge then -72 else -150)
 	scrollButton.Visible = experiment
+	if reforge then
+		clear(riddleBox)
+		ReforgePanel.render(state, { list = leftList, center = center, odds = riddleBox, refresh = refresh })
+		leftList.CanvasPosition = scroll
+		return
+	end
 	local bonus, noRarity
 	if experiment then
 		bonus, noRarity = refreshExperiment(state)
@@ -973,21 +987,24 @@ local function build()
 	local body = window.body
 
 	-- Colonne gauche : onglets, puis recettes ou sac
-	for i, id in { "Forge", "Experiment" } :: { Tab } do
+	local widths, x = { 106, 150, 108 }, 0
+	for i, id in { "Forge", "Experiment", "Reforge" } :: { Tab } do
 		tabButtons[id] = C.button({
 			text = string.upper(id),
 			color = Theme.Colors.Tile,
-			size = UDim2.fromOffset(if i == 1 then 150 else 214, 58),
-			position = UDim2.fromOffset(if i == 1 then 0 else 160, -6),
-			textSize = 24,
+			size = UDim2.fromOffset(widths[i], 58),
+			position = UDim2.fromOffset(x, -6),
+			textSize = 20,
 			onClick = function()
 				tab = id
+				ReforgePanel.reset()
 				SoundController.play("Collect")
 				leftList.CanvasPosition = Vector2.zero
 				refresh()
 			end,
 			parent = body,
 		})
+		x += widths[i] + 5
 	end
 	local left = C.section({ Size = UDim2.new(0, 374, 1, -62), Position = UDim2.fromOffset(0, 62), Parent = body })
 	leftTitle = C.title("", 24, Theme.Colors.Yellow, {

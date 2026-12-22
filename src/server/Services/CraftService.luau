@@ -107,6 +107,8 @@ local function nearWorkbench(player: Player): boolean
 	return false
 end
 
+CraftService.nearWorkbench = nearWorkbench -- aussi pour la reforge
+
 -- Nombre d'unités « porteuses » contenues dans une pile : 1 pour une ressource, et pour un intermédiaire
 -- la somme de ses porteurs (Lingot de cuivre = 3 cuivres, Acier léger = 3 fers + 3 cuivres = 6).
 -- Un intermédiaire Pur vaut ainsi le bonus de toutes les ressources Pures qu'il contient.
@@ -288,6 +290,7 @@ end
 -- Avec la Debris Dagger équipée, ou pendant la quête du premier secret : tout est rendu (et pas d'XP, sinon
 -- rater en boucle deviendrait la meilleure façon de monter de niveau).
 local function failCraft(player: Player, profile: DataService.Profile, ingredients: Ingredients): CraftResult
+	QuestService.event(player, profile, "Experiment")
 	local close = isClose(profile, ingredients.base)
 	remember(profile, ingredients.base)
 	local forgiven = QuestService.failedCraft(player, profile)
@@ -485,6 +488,10 @@ function CraftService.craft(player: Player, payload: unknown, wantedCount: unkno
 	xp = ProgressionService.grantXp(player, profile, "Blacksmith", xp)
 	result.xp = xp
 	QuestService.event(player, profile, "Forge", recipe.id, count)
+	local forged = result.rarity and Rarities.ById[result.rarity]
+	if forged and forged.index >= Rarities.ById.Rare.index then
+		QuestService.event(player, profile, "Rare", recipe.id)
+	end
 	print(
 		`[Craft] {player.Name} forge {result.itemName}{if result.rarity
 			then ` ({result.rarity}, chance {string.format("%.2f", result.luck or 1)}, traits : {if result.traits
