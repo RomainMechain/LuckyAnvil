@@ -123,6 +123,8 @@ Une partie des recettes n'est montrée nulle part : le joueur doit les trouver e
 - Parchemins d'indice achetables avec la monnaie du jeu
 - Un ingrédient correct dans une combinaison ratée fait briller l'établi (« tu es proche »)
 
+- Journal des expériences dans le livre : chaque essai raté est noté, et ceux qui ont fait briller l'établi sont mis en avant. Un essai cesse de briller quand le secret qu'il frôlait est trouvé.
+
 **Prestige de la découverte**
 
 - Annonce sur tout le serveur pour la première découverte : « Romain a découvert la Lame de Magma ! »
@@ -145,6 +147,8 @@ En plus de sa rareté, chaque objet forgé reçoit des traits tirés au hasard :
 - **Traits d'outils** : sur une pioche, les traits améliorent la récolte (vitesse, chance de nœud Ancien). La forge nourrit donc aussi la récolte.
 - **Traits liés aux ressources** : certaines ressources forcent ou favorisent un trait (le rubis favorise Brûlant), ce qui pousse à explorer les combinaisons
 - **Traits ultra-rares** : quelques traits à très faible chance (par exemple « Divin ») qui deviennent des objets de prestige et de trade
+
+Les traits se retirent au sort à l'enclume (onglet REFORGE), contre des pièces et des débris.
 
 Un objet peut être recyclé en débris ou en ressources, pour que les crafts ratés gardent un peu de valeur.
 

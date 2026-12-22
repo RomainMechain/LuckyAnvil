@@ -112,9 +112,17 @@ La série dure 7 jours. Le 2e jour est le plus fort, pour donner une vraie raiso
 
 Après le jour 7, la série recommence, et un badge « Fidèle » s'affiche dans la vitrine du joueur (pas encore codé). Un joueur qui a déjà la pioche reçoit 1 000 pièces à la place.
 
+## Défis du jour
+
+Trois tâches par joueur, renouvelées à minuit UTC : une de récolte, une de forge, une au village (`Config/Challenges`). Elles sont tirées selon le niveau de Mineur, pour ne jamais demander l'impossible.
+
+- **Chaque tâche** : 40 pièces + 6 par niveau (le plus haut des deux métiers)
+- **Coffre, quand les trois sont finies** : 120 pièces + 12 par niveau, 1 potion de chance mineure, 6 Débris, et 25 % de chances d'un parchemin d'indice
+
 ## Forge : malchance, maîtrise et recyclage
 
 - **Chaleur de l'enclume** : chaque objet forgé sans atteindre Épique ajoute 0,01 de chance au suivant (0,20 au maximum). Un Épique ou mieux la remet à zéro.
 - **Maîtrise** : la première fois qu'une recette sort dans une rareté, elle rapporte des pièces (5, 15, 40, 150, 600 puis 3 000 du Commun au Mythique).
 - **Recyclage** : un objet rend la moitié de ses ingrédients directs, plus 2 Débris et 2 de plus par rang de rareté.
+- **Reforge** : à l'enclume, les traits d'un objet se retirent au sort pour 40 pièces + 60 par rang de rareté, et 1 Débris + 1 par rang. Le nombre de traits ne change pas. Le joueur choisit ensuite entre les anciens et les nouveaux (le prix est payé dans les deux cas).
 - **Cloche de rappel** : retour au village après 3 s sans bouger, toutes les 45 s.

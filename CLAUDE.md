@@ -62,7 +62,7 @@ src/
 - `chance = 1 + 0.02 × niveau + bonus` ; `poids_i = base_i × chance^i` (Commun = 0 … Mythique = 5), puis normalisation. Plafond sur `chance` (à définir) pour garder le Mythique rare.
 - Contrôle : niveau 50 sans bonus → Mythique ≈ 1,6 % ; niveau 9 + Talisman (×1,24) → Mythique ≈ 0,25 %.
 - XP pour passer du niveau n à n+1 : `25 × n^1.5`.
-- XP de récolte : Bois/Pierre 5, Cuivre 8, Fer 15, Quartz 20, Argent 25 ; nœud Pur ×2, Ancien ×10 + Éclat ancien.
+- XP de récolte : Bois/Pierre 5, Cuivre 8, Fer 15, Quartz 20, Argent 25, × `Economy.Harvest.NodeXpMult` (1,5) ; nœud Pur ×2, Ancien ×10 + Éclat ancien.
 - XP de craft : somme de l'XP des ressources brutes × bonus de rareté (×1, ×1,5, ×2, ×3, ×5, ×10) ; intermédiaire = moitié ; échec = 5 XP ; 1re découverte = 200 + 25 × niveau requis.
 - Prix de vente : 1,5 × valeur des ressources × multiplicateur de rareté (×1, ×1,5, ×2,5, ×5, ×15, ×50) ; recettes cachées ×2.
 
@@ -108,7 +108,11 @@ src/
 - [x] Cartes d'annonce en file d'attente (`PopupController`) et bilan du filon ancien
 - [x] Confort : options, cloche de rappel (`PlayerToolsService`, `ToolsController`), recyclage, maîtrise, chaleur de l'enclume
 
-Outils de test : les commandes sont listées en tête de `src/server/Dev/DevTools.server.luau` (`!quest n`, `!secret n`, `!daily next`, `!event`…).
+- [x] Sac (`BagController`) et livre (`RecipeBookController`) refaits, morceaux communs dans `UI/Cards`, badges NEW (`client/Novelty`), objets protégés
+- [x] Nœuds plus longs, cassure par étapes et cœur caché (`HarvestService.tryReveal`), nuits d'étoiles filantes (`DayCycle.starfall`, `StarfallController`)
+- [x] Journal des expériences (`CraftService.journal`), reforge des traits (`ReforgeService`, `client/ReforgePanel`), défis du jour (`ChallengeService`, `Config/Challenges`)
+
+Outils de test : les commandes sont listées en tête de `src/server/Dev/DevTools.server.luau` (`!quest n`, `!secret n`, `!daily next`, `!event`, `!stars`, `!tasks done`…).
 
 **Premier jalon : miner un filon et forger une épée dans une scène de test.**
 
