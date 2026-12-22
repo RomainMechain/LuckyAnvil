@@ -34,7 +34,17 @@ Chaque ressource a une valeur d'XP. Le Mineur la gagne en récoltant, et le Forg
 | Quartz | 20 | ×2 | ×10 + Éclat ancien |
 | Argent | 25 | ×2 | ×10 + Éclat ancien |
 
-**Vitesse des pioches** (temps pour casser un nœud) : pierre 3 s, cuivre 2,2 s, fer 1,6 s, argent 1,2 s, Pioche ancienne 1 s. Le joueur met en moyenne 2 à 3 s de plus pour aller au nœud suivant.
+**Temps pour casser un nœud** (sans viser le point faible, combo compris). Les premières récoltes sont longues exprès : chaque nouvelle pioche doit se sentir.
+
+| Nœud | PV | Unités | Mains nues | Pierre | Cuivre | Fer | Argent | Ancienne |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Bois, Pierre | 12 | 1 | 4 à 5 s | 2,5 s | 1,7 s | 1,2 s | 0,8 s | 0,5 s |
+| Cuivre | 22 | 1 | 7 s | 4 s | 2,7 s | 1,8 s | 1,2 s | 0,8 s |
+| Fer | 60 | 2 | - | - | 6 s | 4 s | 2,7 s | 1,8 s |
+| Quartz | 80 | 2 | - | - | 8 s | 5,5 s | 3,6 s | 2,3 s |
+| Argent | 100 | 2 | - | - | 10 s | 6,5 s | 4,5 s | 3 s |
+
+La rareté de l'outil ajoute +20 % de dégâts par rang et le point faible +50 % sur le coup. Un nœud cassé à plusieurs récompense chaque joueur qui a fait au moins 20 % des dégâts.
 
 **Craft (XP de Forgeron)**
 

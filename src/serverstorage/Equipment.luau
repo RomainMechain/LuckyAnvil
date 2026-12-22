@@ -21,13 +21,13 @@ local function def(slot: Slot, damage: number): EquipmentDef
 end
 
 local ById: { [string]: EquipmentDef } = {
-	-- Pioches (anciennes valeurs de ToolPower)
+	-- Pioches : chaque métal se sent nettement (les PV des nœuds sont dans Config/Resources)
 	StonePickaxe = def("Pickaxe", 2),
 	CopperPickaxe = def("Pickaxe", 3),
-	IronPickaxe = def("Pickaxe", 4),
-	ProspectorsPickaxe = def("Pickaxe", 4),
-	SilverPickaxe = def("Pickaxe", 5),
-	AncientPickaxe = def("Pickaxe", 7),
+	IronPickaxe = def("Pickaxe", 4.5),
+	ProspectorsPickaxe = def("Pickaxe", 5),
+	SilverPickaxe = def("Pickaxe", 7),
+	AncientPickaxe = def("Pickaxe", 11),
 	-- Haches (bois)
 	CopperAxe = def("Axe", 4),
 	-- Armes

@@ -3,7 +3,8 @@
 -- devient un nœud récoltable, avec des PV (Config/Resources). Le joueur frappe avec son outil équipé (EquipmentService) :
 -- le client envoie seulement « je frappe ce nœud », et s'il vise le point faible (remote HarvestHit) ; le serveur vérifie la cadence,
 -- la distance, l'outil en main, l'accès à la zone et la place dans le sac, puis calcule les dégâts
--- (et le « LUCKY HIT »). Quand les PV tombent à 0, le joueur qui a donné le dernier coup récupère la ressource.
+-- (et le « LUCKY HIT »). Quand les PV tombent à 0, le joueur qui a donné le dernier coup récupère la ressource, ainsi que tous ceux
+-- qui ont fait une bonne part des dégâts (Economy.Harvest.ShareThreshold) : personne ne se fait voler un nœud.
 -- Les effets (éclats, chiffres, sons) sont joués par les clients à partir du remote HarvestFx.
 --
 -- À chaque apparition, le nœud tire sa variante (Normal, Pur, Ancien : Config/NodeVariants).
@@ -50,7 +51,7 @@ type Node = {
 	lastHit: number,
 	alive: boolean,
 	event: EventRules?, -- nœud d'événement partagé (AncientEventService)
-	contributions: { [Player]: number }, -- dégâts infligés par joueur (événement seulement)
+	contributions: { [Player]: number }, -- dégâts infligés par joueur depuis la dernière apparition
 	generation: number, -- incrémenté à chaque apparition : une réapparition programmée périmée est ignorée
 }
 
@@ -216,6 +217,7 @@ end
 local function spawnNode(node: Node, variant: NodeVariants.VariantDef?, luck: EquipmentService.GearEffects?)
 	node.generation += 1
 	node.alive = true
+	node.contributions = {}
 	setHp(node, node.maxHp)
 	applyVariant(node, variant or rollVariant(luck))
 	setVisible(node.instance, true)
@@ -228,7 +230,12 @@ local function spawnNode(node: Node, variant: NodeVariants.VariantDef?, luck: Eq
 	end
 end
 
--- Le nœud est cassé : le joueur reçoit la ressource et l'XP, le nœud disparaît puis réapparaît.
+local function yieldOf(resource: Resources.ResourceDef): number
+	return resource.yield or Economy.Harvest.YieldPerNode
+end
+
+-- Le nœud est cassé : chaque joueur qui y a bien contribué reçoit la ressource et l'XP, le nœud disparaît puis
+-- réapparaît.
 local function breakNode(player: Player, profile: DataService.Profile, node: Node)
 	node.alive = false
 	node.instance:SetAttribute("Alive", false)
@@ -237,21 +244,45 @@ local function breakNode(player: Player, profile: DataService.Profile, node: Nod
 
 	local variant = node.variant
 	local stackId = StackId.make(node.resource.id, variant.id)
-	local yield = Economy.Harvest.YieldPerNode
-	DataService.addStack(profile, stackId, yield)
-	if variant.shardDrop > 0 then
-		DataService.addStack(profile, "AncientShard", variant.shardDrop)
-	end
-	local xp = ProgressionService.grantXp(player, profile, "Miner", node.resource.harvestXp * variant.xpMult)
-
+	local yield = yieldOf(node.resource)
 	local name = StackId.displayName(stackId) or stackId
-	fxRemote:FireAllClients("Break", node.instance, player, {
-		name = name,
-		qty = yield,
-		xp = xp,
-		icon = CraftService.iconOf(node.resource.id),
-		color = variant.color,
-	})
+
+	local function reward(receiver: Player, receiverProfile: DataService.Profile): { [string]: any }
+		DataService.addStack(receiverProfile, stackId, yield)
+		if variant.shardDrop > 0 then
+			DataService.addStack(receiverProfile, "AncientShard", variant.shardDrop)
+		end
+		return {
+			name = name,
+			qty = yield,
+			xp = ProgressionService.grantXp(
+				receiver,
+				receiverProfile,
+				"Miner",
+				node.resource.harvestXp * variant.xpMult
+			),
+			icon = CraftService.iconOf(node.resource.id),
+			color = variant.color,
+		}
+	end
+
+	local infos: { [Player]: { [string]: any } } = { [player] = reward(player, profile) }
+	for helper, damage in node.contributions do
+		local helperProfile = DataService.get(helper)
+		if
+			helper ~= player
+			and helperProfile
+			and damage >= node.maxHp * Economy.Harvest.ShareThreshold
+			and DataService.bagUsed(helperProfile) + yield <= DataService.bagSize(helperProfile)
+		then
+			infos[helper] = reward(helper, helperProfile)
+		end
+	end
+	for _, viewer in Players:GetPlayers() do
+		-- chacun voit voler sa propre récompense ; les autres voient celle du joueur qui a cassé le nœud
+		local own = infos[viewer]
+		fxRemote:FireClient(viewer, "Break", node.instance, if own then viewer else player, own or infos[player])
+	end
 	if variant.id == "Ancient" then
 		AnnounceService.announce(`{player.DisplayName} found {name}!`, variant.color or Color3.new(1, 1, 1))
 	end
@@ -303,7 +334,7 @@ local function hit(player: Player, target: unknown, aimed: unknown)
 
 	-- 3. Place dans le sac
 	local event = node.event
-	if not event and DataService.bagUsed(profile) + Economy.Harvest.YieldPerNode > DataService.bagSize(profile) then
+	if not event and DataService.bagUsed(profile) + yieldOf(node.resource) > DataService.bagSize(profile) then
 		fxRemote:FireClient(player, "BagFull")
 		return
 	end
@@ -311,6 +342,7 @@ local function hit(player: Player, target: unknown, aimed: unknown)
 	-- 4. Dégâts : outil équipé adapté au nœud (hache sur le bois...), parfois un « LUCKY HIT »
 	if not event and now - node.lastHit > Economy.Harvest.HpResetSeconds then
 		setHp(node, node.maxHp) -- nœud entamé puis abandonné : il a récupéré
+		node.contributions = {}
 	end
 	node.lastHit = now
 	local weak = aimed == true
@@ -342,8 +374,8 @@ local function hit(player: Player, target: unknown, aimed: unknown)
 		combo = combo.count,
 	})
 
+	node.contributions[player] = (node.contributions[player] or 0) + damage
 	if event then
-		node.contributions[player] = (node.contributions[player] or 0) + damage
 		if node.hp <= 0 then
 			node.alive = false
 			node.instance:SetAttribute("Alive", false)
@@ -449,6 +481,11 @@ function HarvestService:Start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		combos[player] = nil
+		for _, node in nodes do
+			if not node.event then
+				node.contributions[player] = nil
+			end
+		end
 		lastWeakSpot[player] = nil
 	end)
 end

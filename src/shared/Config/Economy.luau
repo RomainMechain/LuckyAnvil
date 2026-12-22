@@ -5,11 +5,13 @@
 return table.freeze({
 	Harvest = table.freeze({
 		-- Nœuds Purs / Anciens : voir Config/NodeVariants.
-		YieldPerNode = 1, -- PROVISOIRE : ressources données par nœud, non défini dans les docs
+		YieldPerNode = 1, -- ressources données par nœud, sauf valeur propre (Config/Resources.yield)
+		-- Nœud cassé à plusieurs : chaque joueur qui a infligé au moins cette part des PV reçoit tout le butin
+		ShareThreshold = 0.2,
 		RespawnSeconds = 5, -- PROVISOIRE : « quelques secondes » dans les docs
 		-- Récolte par coups : chaque nœud a des PV (Config/Resources, champ hp) ; chaque coup retire les
 		-- dégâts de l'outil équipé (ServerStorage/Equipment). Temps de casse = ceil(hp / dégâts) × SwingInterval.
-		-- PROVISOIRE : réglé pour retrouver à peu près les anciens temps de casse (4 s à mains nues).
+		-- Repères : bois et pierre à mains nues 4 à 5 s ; argent avec la pioche en cuivre 10 s.
 		SwingInterval = 0.5, -- secondes entre deux coups, sans combo
 		-- Combo (Shared/Combo) : enchaîner les coups, même d'un nœud à l'autre, accélère la cadence
 		Combo = table.freeze({

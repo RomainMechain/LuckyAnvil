@@ -5,10 +5,10 @@ return table.freeze({
 	FirstDelay = 4 * 60, -- premier événement après l'ouverture du serveur
 	Period = 12 * 60,
 	Duration = 150, -- secondes pour le casser
-	Hp = 240,
-	HpPerExtraPlayer = 140,
+	Hp = 400,
+	HpPerExtraPlayer = 250,
 	Scale = 2.1,
-	MinDamage = 6, -- participation minimale pour être récompensé
+	MinDamage = 10, -- participation minimale pour être récompensé
 	ShardChance = 0.3, -- chance d'un Éclat ancien par participant ; sinon des ressources Pures
 	PureAmount = 3,
 	MinerXp = 80,
