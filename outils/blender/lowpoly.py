@@ -3,6 +3,7 @@
 Chaque modèle est construit en pièces nommées par couleur, puis exporté
 en FBX (une MeshPart par couleur) et rendu en PNG pour validation.
 """
+import os
 import random
 from math import radians, sin, cos, pi
 
@@ -59,6 +60,45 @@ PALETTE = {
     "Or":            ((1.0, 0.55, 0.05), 0.8, 0.25),
     "Ecran":         ((0.025, 0.015, 0.07), 0.0, 0.6),
     "Potion":        ((0.15, 0.85, 0.20), 0.0, 0.1),
+    # nature
+    "Feuillage_sombre": ((0.06, 0.26, 0.09), 0.0, 0.85),
+    "Sapin":         ((0.05, 0.25, 0.16), 0.0, 0.85),
+    "Sapin_clair":   ((0.12, 0.38, 0.22), 0.0, 0.85),
+    "Sapin_sombre":  ((0.025, 0.15, 0.10), 0.0, 0.85),
+    "Bouleau":       ((0.82, 0.79, 0.72), 0.0, 0.8),
+    "Bouleau_marque": ((0.08, 0.07, 0.07), 0.0, 0.8),
+    "Feuille_or":    ((0.85, 0.52, 0.08), 0.0, 0.8),
+    "Feuille_or_clair": ((1.0, 0.72, 0.18), 0.0, 0.8),
+    "Mousse":        ((0.20, 0.42, 0.10), 0.0, 0.95),
+    "Pierre_claire": ((0.58, 0.58, 0.60), 0.0, 0.85),
+    "Roche_ocre":    ((0.19, 0.10, 0.07), 0.0, 0.9),
+    "Roche_ocre_claire": ((0.36, 0.20, 0.14), 0.0, 0.9),
+    "Entaille":      ((0.88, 0.62, 0.32), 0.0, 0.7),
+    "Entaille_1":    ((0.88, 0.62, 0.32), 0.0, 0.7),
+    "Entaille_2":    ((0.95, 0.72, 0.42), 0.0, 0.7),
+    "Fissure_1":     ((0.02, 0.02, 0.025), 0.0, 0.95),
+    "Fissure_2":     ((0.02, 0.02, 0.025), 0.0, 0.95),
+    "Fleur_bleue":   ((0.20, 0.30, 0.90), 0.0, 0.8),
+    "Fleur_rose":    ((0.95, 0.35, 0.60), 0.0, 0.8),
+    "Fleur_blanche": ((0.95, 0.95, 0.92), 0.0, 0.8),
+    "Champi_lueur":  ((0.25, 0.65, 1.0), 0.0, 0.4),
+    # village et vie
+    "Paille":        ((0.80, 0.55, 0.16), 0.0, 0.95),
+    "Paille_sombre": ((0.55, 0.35, 0.09), 0.0, 0.95),
+    "Terre":         ((0.16, 0.09, 0.05), 0.0, 0.95),
+    "Tuile_bleue":   ((0.10, 0.22, 0.48), 0.0, 0.8),
+    "Tuile_rouge":   ((0.48, 0.07, 0.06), 0.0, 0.8),
+    "Tissu_bleu":    ((0.08, 0.20, 0.60), 0.0, 0.85),
+    "Tissu_vert":    ((0.08, 0.35, 0.14), 0.0, 0.85),
+    "Lampe":         ((1.0, 0.72, 0.30), 0.0, 0.3),
+    "Laine":         ((0.90, 0.88, 0.82), 0.0, 0.95),
+    "Plume":         ((0.88, 0.50, 0.22), 0.0, 0.9),
+    "Bec":           ((1.0, 0.50, 0.05), 0.0, 0.6),
+    "Oeil":          ((0.01, 0.01, 0.01), 0.0, 0.3),
+    "Peau_sombre":   ((0.10, 0.08, 0.08), 0.0, 0.8),
+    "Aile_gauche":   ((0.95, 0.45, 0.10), 0.0, 0.7),
+    "Aile_droite":   ((0.95, 0.45, 0.10), 0.0, 0.7),
+    "Legume":        ((0.92, 0.30, 0.03), 0.0, 0.7),
 }
 
 TRANSMISSIONS = {"Quartz": 0.7, "Eau": 0.6, "Vitre": 0.5, "Potion": 0.6}
@@ -66,7 +106,7 @@ TRANSMISSIONS = {"Quartz": 0.7, "Eau": 0.6, "Vitre": 0.5, "Potion": 0.6}
 EMISSIONS_CACHES = {"Turquoise": ((0.15, 1.0, 0.85), 4.0), "Coeur": ((1.0, 0.45, 0.75), 6.0),
                     "Lueur": ((0.35, 0.7, 1.0), 3.0), "Metal_chaud": ((1.0, 0.25, 0.05), 1.2)}
 
-EMISSIONS = {**EMISSIONS_CACHES, "Quartz": ((1.0, 0.30, 0.62), 0.3), "Argent_clair": ((0.9, 0.95, 1.0), 0.25), "Braises": ((1.0, 0.35, 0.05), 4.0), "Emplacements": ((1.0, 0.75, 0.3), 0.6)}
+EMISSIONS = {**EMISSIONS_CACHES, "Quartz": ((1.0, 0.30, 0.62), 0.3), "Argent_clair": ((0.9, 0.95, 1.0), 0.25), "Braises": ((1.0, 0.35, 0.05), 4.0), "Lampe": ((1.0, 0.65, 0.25), 3.0), "Champi_lueur": ((0.2, 0.6, 1.0), 3.0), "Emplacements": ((1.0, 0.75, 0.3), 0.6)}
 
 
 class Modele:
@@ -326,6 +366,156 @@ class Modele:
         bmesh.ops.bevel(bm, geom=list(bm.edges), offset=biseau, segments=1, affect="EDGES")
         return self.ajouter(bm, cle)
 
+    # ---------------------------------------------------------- formes organiques
+    def par_normale(self, bm, seuils, defaut):
+        """Répartit les faces d'une forme en plusieurs couleurs selon leur orientation : dessus éclairé,
+        dessous à l'ombre. seuils = [(z_min_de_la_normale, cle)], du plus haut au plus bas."""
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.normal_update()
+        groupes = {}
+        for f in bm.faces:
+            cle = next((c for z, c in seuils if f.normal.z >= z), defaut)
+            groupes.setdefault(cle, []).append([v.co.copy() for v in f.verts])
+        bm.free()
+        for cle, faces in groupes.items():
+            sous, cache = bmesh.new(), {}
+            for pts in faces:
+                vs = []
+                for co in pts:
+                    k = (round(co.x, 5), round(co.y, 5), round(co.z, 5))
+                    if k not in cache:
+                        cache[k] = sous.verts.new(co)
+                    vs.append(cache[k])
+                try:
+                    sous.faces.new(vs)
+                except ValueError:
+                    pass
+            self.ajouter_tel_quel(sous, cle)
+
+    def ajouter_tel_quel(self, bm, cle):
+        """Comme ajouter, sans recalculer les normales (surface ouverte : le sens est déjà bon)."""
+        me = bpy.data.meshes.new(cle)
+        bm.normal_update()
+        bm.to_mesh(me)
+        bm.free()
+        ob = bpy.data.objects.new(cle, me)
+        self.scene.collection.objects.link(ob)
+        me.materials.append(self.mat(cle))
+        self.objets.append(ob)
+        return ob
+
+    def feuillage(self, centre, rayon, echelle=(1, 1, 0.8), bruit=0.13, subdiv=2,
+                  cles=("Feuillage_clair", "Feuillage", "Feuillage_sombre")):
+        """Boule de feuillage bosselée : dessus clair, flancs, dessous sombre."""
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=subdiv, radius=rayon)
+        bosses = [(Vector((random.gauss(0, 1), random.gauss(0, 1), random.gauss(0, 1))).normalized(),
+                   random.uniform(0.5, 1)) for _ in range(7)]
+        for v in bm.verts:
+            n = v.co.normalized()
+            b = max(max(0.0, n.dot(d) - 0.55) * f for d, f in bosses)
+            v.co *= 1 + b * bruit * 3 + random.uniform(-bruit, bruit) * 0.4
+        bmesh.ops.scale(bm, vec=echelle, verts=bm.verts)
+        bmesh.ops.translate(bm, vec=centre, verts=bm.verts)
+        self.par_normale(bm, [(0.42, cles[0]), (-0.25, cles[1])], cles[2])
+
+    def tube(self, cle, points, rayons, seg=7, bruit=0.0, fermer=True):
+        """Tube continu le long d'une courbe (tronc, branche, racine, corde)."""
+        bm = bmesh.new()
+        pts = [Vector(p) for p in points]
+        anneaux = []
+        for i, (p, r) in enumerate(zip(pts, rayons)):
+            d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+            u = d.cross(Vector((0.0, 1.0, 0.0) if abs(d.y) < 0.9 else (1.0, 0.0, 0.0))).normalized()
+            w = d.cross(u)
+            anneaux.append([bm.verts.new(p + (u * cos(2 * pi * k / seg) + w * sin(2 * pi * k / seg))
+                                         * r * (1 + random.uniform(-bruit, bruit))) for k in range(seg)])
+        for a, b in zip(anneaux, anneaux[1:]):
+            for k in range(seg):
+                j = (k + 1) % seg
+                bm.faces.new((a[k], a[j], b[j], b[k]))
+        if fermer:
+            bm.faces.new(anneaux[0])
+            bm.faces.new(anneaux[-1])
+        return self.ajouter(bm, cle)
+
+    def roche(self, centre, echelle, n=22, biseau=0.05, sol=True,
+              cles=("Pierre_claire", "Pierre", "Pierre_sombre"), graine=None):
+        """Bloc de roche taillé : enveloppe convexe de points tirés sur un ellipsoïde aplati, arêtes
+        biseautées, dessus clair et flancs plus sombres. Renvoie un arbre de rayons (pour `fissures`)."""
+        from mathutils.bvhtree import BVHTree
+        alea = random.Random(graine) if graine is not None else random
+        bm = bmesh.new()
+        c, e = Vector(centre), Vector(echelle)
+        for _ in range(n):
+            d = Vector((alea.gauss(0, 1), alea.gauss(0, 1), alea.gauss(0, 1))).normalized()
+            k = alea.uniform(0.86, 1.06)
+            # « superellipse » : plus carré qu'une boule
+            d = Vector([(abs(x) ** 0.72) * (1 if x >= 0 else -1) for x in d]) * k
+            p = c + Vector((d.x * e.x, d.y * e.y, d.z * e.z))
+            if sol:
+                p.z = max(p.z, 0.0)
+            bm.verts.new(p)
+        res = bmesh.ops.convex_hull(bm, input=bm.verts)
+        bmesh.ops.delete(bm, geom=[g for g in res["geom_interior"] if isinstance(g, bmesh.types.BMVert)],
+                         context="VERTS")
+        bmesh.ops.dissolve_limit(bm, angle_limit=0.12, verts=bm.verts, edges=bm.edges)
+        if biseau:
+            # clamp_overlap + soudure : sans cela, les petites facettes produisent des aiguilles
+            bmesh.ops.bevel(bm, geom=list(bm.edges), offset=biseau, segments=1, affect="EDGES", clamp_overlap=True)
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=biseau * 0.4)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bvh = BVHTree.FromBMesh(bm)
+        self.par_normale(bm, [(0.62, cles[0]), (-0.2, cles[1])], cles[2])
+        return bvh
+
+    def fissures(self, cle, bvh, centre, n=3, largeur=0.05, longueur=1.3, graine=1):
+        """Fissures plaquées sur une roche : lignes brisées projetées sur sa surface."""
+        alea = random.Random(graine)
+        c = Vector(centre)
+        bm = bmesh.new()
+        for i in range(n):
+            az = 2 * pi * i / n + alea.uniform(-0.4, 0.4)
+            el = alea.uniform(0.7, 1.1)
+            pts = []
+            pas = 7
+            for k in range(pas + 1):
+                d = Vector((cos(az) * cos(el), sin(az) * cos(el), sin(el)))
+                loc, nor, _, _ = bvh.ray_cast(c + d * 20, -d)
+                if loc is not None:
+                    pts.append((loc + nor * 0.012, nor))
+                az += alea.uniform(-0.28, 0.28)
+                el -= longueur / pas * alea.uniform(0.7, 1.2)
+                if el < -0.1:
+                    break
+            for k in range(len(pts) - 1):
+                (p0, n0), (p1, n1) = pts[k], pts[k + 1]
+                d = (p1 - p0)
+                if d.length < 1e-4:
+                    continue
+                f0 = 1 - k / max(len(pts) - 1, 1)
+                f1 = 1 - (k + 1) / max(len(pts) - 1, 1)
+                w0 = d.cross(n0).normalized() * largeur * (0.35 + f0 * 0.65)
+                w1 = d.cross(n1).normalized() * largeur * (0.35 + f1 * 0.65) * (0.15 if k == len(pts) - 2 else 1)
+                e0, e1 = n0 * 0.02, n1 * 0.02
+                bas = [p0 - w0, p1 - w1, p1 + w1, p0 + w0]
+                haut = [p0 - w0 * 0.5 + e0, p1 - w1 * 0.5 + e1, p1 + w1 * 0.5 + e1, p0 + w0 * 0.5 + e0]
+                vb = [bm.verts.new(v) for v in bas]
+                vh = [bm.verts.new(v) for v in haut]
+                bm.faces.new(vh)
+                bm.faces.new((vb[0], vb[1], vh[1], vh[0]))
+                bm.faces.new((vb[2], vb[3], vh[3], vh[2]))
+        return self.ajouter(bm, cle)
+
+    def eclats_sur(self, bvh, centre, directions, faire):
+        """Appelle faire(point, normale, i) là où chaque direction perce la surface de la roche."""
+        c = Vector(centre)
+        for i, d in enumerate(directions):
+            d = Vector(d).normalized()
+            loc, nor, _, _ = bvh.ray_cast(c + d * 20, -d)
+            if loc is not None:
+                faire(loc, nor, i)
+
     # ---------------------------------------------------------- sortie
     def terminer(self, dossier, origine=(0, 0, 0), vue="outil"):
         """Regroupe par couleur, place l'origine, exporte et fait le rendu."""
@@ -372,7 +562,7 @@ def manche_detaille(m, bas, haut, z_cuir, r=0.085, cle="Manche", embout="Cuivre_
 
 
 # -------------------------------------------------------------------- rendu
-def rendu(objets, chemin, vue="outil", taille=700):
+def rendu(objets, chemin, vue="outil", taille=int(os.environ.get("RENDU_TAILLE", "700"))):
     scene = bpy.context.scene
     racine = bpy.data.objects.new("Racine", None)
     scene.collection.objects.link(racine)
@@ -430,7 +620,7 @@ def rendu(objets, chemin, vue="outil", taille=700):
 
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
-    scene.cycles.samples = 48
+    scene.cycles.samples = int(os.environ.get("RENDU_SAMPLES", "48"))
     scene.cycles.use_denoising = True
     scene.render.resolution_x = taille
     scene.render.resolution_y = taille

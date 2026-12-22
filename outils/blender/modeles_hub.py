@@ -15,103 +15,12 @@ from math import pi, cos, sin, atan2, degrees, sqrt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lowpoly import Modele
+from briques import (poutre, toit_deux_pans, pignon, tonneau, caisse, enclume, fiole, pile_de_pieces, fenetre,
+                     porte)
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = args[0] if args else os.path.join(os.path.dirname(__file__), "out")
-SEUL = args[1] if len(args) > 1 else None
-
-
-# ------------------------------------------------------------------ briques communes
-def poutre(m, cle, a, b, ep=0.22):
-    """Poutre de section carrée entre deux points (colombages, contreventements)."""
-    m.cylindre(cle, ep * 0.7, ep * 0.7, 0, None, seg=4, debut=a, fin=b)
-
-
-def toit_deux_pans(m, cle, longueur, profondeur, z_bas, hauteur, debord=0.35, ep=0.22, y0=0.0):
-    """Toit à deux pans, faîtage le long de X. Renvoie la hauteur du faîtage."""
-    demi = profondeur / 2 + debord
-    pente = degrees(atan2(hauteur, profondeur / 2))
-    long_pan = sqrt(demi ** 2 + (hauteur * demi / (profondeur / 2)) ** 2)
-    z_faite = z_bas + hauteur
-    for s in (-1, 1):
-        # centre du pan : à mi-chemin entre le faîtage et le bas du débord
-        cy = y0 + s * demi / 2
-        cz = z_faite - (hauteur * demi / (profondeur / 2)) / 2
-        m.boite(cle, (longueur + 2 * debord, long_pan, ep), (0, cy, cz + ep / 2), biseau=0.03,
-                rot_x=-s * pente)
-    # faîtage
-    m.boite(cle, (longueur + 2 * debord + 0.1, 0.32, 0.22), (0, y0, z_faite + ep), biseau=0.04)
-    return z_faite
-
-
-def pignon(m, cle, x, profondeur, z_bas, hauteur, ep=0.2, y0=0.0):
-    """Triangle de pignon (mur sous le toit) au bout x."""
-    pts = []
-    for dx in (-ep / 2, ep / 2):
-        pts += [(x + dx, y0 - profondeur / 2, z_bas), (x + dx, y0 + profondeur / 2, z_bas),
-                (x + dx, y0, z_bas + hauteur)]
-    m.convexe(cle, pts)
-
-
-def tonneau(m, pos, r=0.38, h=0.9):
-    x, y, z = pos
-    m.cylindre("Bois_sombre", r * 0.9, r * 0.9, h, (x, y, z + h / 2), seg=10)
-    m.cylindre("Bois_sombre", r, r, h * 0.55, (x, y, z + h / 2), seg=10)
-    for dz in (0.12, h - 0.12):
-        m.cylindre("Fer_sombre", r * 1.03, r * 1.03, 0.07, (x, y, z + dz), seg=10)
-
-
-def caisse(m, pos, t=0.7, rot=0.0):
-    x, y, z = pos
-    m.boite("Bois_clair", (t, t, t), (x, y, z + t / 2), biseau=0.03, rot_z=rot)
-    m.boite("Bois_sombre", (t * 1.02, t * 1.02, 0.1), (x, y, z + 0.08), rot_z=rot)
-    m.boite("Bois_sombre", (t * 1.02, t * 1.02, 0.1), (x, y, z + t - 0.08), rot_z=rot)
-
-
-def enclume(m, cle, pos, k=1.0):
-    """Petite enclume (même silhouette que celle de l'établi)."""
-    x, y, z = pos
-    m.boite(cle, (0.55 * k, 0.42 * k, 0.2 * k), (x, y, z + 0.1 * k), biseau=0.03 * k)
-    m.boite(cle, (0.3 * k, 0.25 * k, 0.25 * k), (x, y, z + 0.32 * k))
-    m.boite(cle, (0.85 * k, 0.38 * k, 0.22 * k), (x, y, z + 0.55 * k), biseau=0.03 * k)
-    m.cylindre(cle, 0.14 * k, 0.02 * k, 0, None, seg=6,
-               debut=(x + 0.42 * k, y, z + 0.57 * k), fin=(x + 0.85 * k, y, z + 0.6 * k))
-
-
-def fiole(m, pos, k=1.0, cle="Quartz"):
-    x, y, z = pos
-    m.cylindre(cle, 0.12 * k, 0.12 * k, 0.22 * k, (x, y, z + 0.11 * k), seg=8)
-    m.cylindre(cle, 0.05 * k, 0.05 * k, 0.12 * k, (x, y, z + 0.28 * k), seg=6)
-    m.cylindre("Bois_clair", 0.06 * k, 0.06 * k, 0.06 * k, (x, y, z + 0.37 * k), seg=6)
-
-
-def pile_de_pieces(m, pos, n=5):
-    x, y, z = pos
-    for i in range(n):
-        m.cylindre("Or", 0.13, 0.13, 0.04, (x + (i % 2) * 0.02, y, z + 0.02 + i * 0.045), seg=10)
-
-
-def fenetre(m, x, y, z, l=1.0, h=1.0, jardiniere=True):
-    """Fenêtre en façade (face -Y) : cadre, vitre, croisillons, jardinière fleurie."""
-    m.boite("Bois_sombre", (l + 0.2, 0.14, h + 0.2), (x, y, z), biseau=0.02)
-    m.boite("Vitre", (l, 0.16, h), (x, y - 0.01, z))
-    m.boite("Bois_sombre", (0.07, 0.2, h), (x, y - 0.02, z))
-    m.boite("Bois_sombre", (l, 0.2, 0.07), (x, y - 0.02, z))
-    if jardiniere:
-        m.boite("Bois_clair", (l + 0.15, 0.3, 0.22), (x, y - 0.2, z - h / 2 - 0.12), biseau=0.02)
-        for i in range(4):
-            fx = x - l / 2 + 0.15 + i * (l - 0.3) / 3
-            m.caillou("Feuillage", 0.13, (fx, y - 0.22, z - h / 2 + 0.02), bruit=0.1, sol=False)
-            m.caillou("Tissu" if i % 2 == 0 else "Toile_jaune", 0.06, (fx, y - 0.3, z - h / 2 + 0.1),
-                      bruit=0.05, sol=False)
-
-
-def porte(m, x, y, z_sol, l=1.2, h=2.0):
-    m.boite("Bois_clair", (l + 0.3, 0.16, h + 0.15), (x, y, z_sol + (h + 0.15) / 2), biseau=0.02)
-    m.boite("Bois_sombre", (l, 0.2, h), (x, y - 0.02, z_sol + h / 2), biseau=0.02)
-    for dx in (-l / 4, l / 4):
-        m.boite("Bande", (0.04, 0.22, h * 0.95), (x + dx, y - 0.03, z_sol + h / 2))
-    m.cylindre("Laiton", 0.06, 0.06, 0.08, (x + l * 0.32, y - 0.15, z_sol + h * 0.48), seg=6)
+SEULS = args[1:]
 
 
 # ------------------------------------------------------------------ forge
@@ -376,5 +285,5 @@ MODELES = {
 }
 
 for nom, f in MODELES.items():
-    if SEUL is None or SEUL == nom:
+    if not SEULS or nom in SEULS:
         f()

@@ -64,18 +64,28 @@ else
 	files=("$MODEL_DIR"/*.fbx)
 fi
 
-uploaded=0
-for fbx in "${files[@]}"; do
+# Envois en parallèle (4 à la fois) : chaque envoi écrit son résultat, les échecs sont listés à la fin
+send_one() {
+	local fbx="$1" name asset_id
 	name=$(basename "$fbx" .fbx)
-	if grep -q "^$name=" "$LOCK_FILE"; then
+	if asset_id=$(upload "$fbx" "LuckyAnvil_$name"); then
+		echo "$name=$asset_id" >> "$LOCK_FILE"
+		echo "  $name = $asset_id"
+	else
+		echo "ÉCHEC : $name (relance le script pour réessayer)" >&2
+	fi
+}
+
+before=$(wc -l < "$LOCK_FILE")
+for fbx in "${files[@]}"; do
+	if grep -q "^$(basename "$fbx" .fbx)=" "$LOCK_FILE"; then
 		continue
 	fi
-	echo "Envoi de $name.fbx..."
-	asset_id=$(upload "$fbx" "LuckyAnvil_$name")
-	echo "$name=$asset_id" >> "$LOCK_FILE"
-	echo "  $name = $asset_id"
-	uploaded=$((uploaded + 1))
+	while (($(jobs -rp | wc -l) >= 4)); do wait -n || true; done
+	send_one "$fbx" &
 done
+wait
+uploaded=$(($(wc -l < "$LOCK_FILE") - before))
 
 # Régénère le module à partir du fichier lock (trié par nom)
 {
