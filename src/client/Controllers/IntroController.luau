@@ -36,19 +36,19 @@ local function shots(): { Shot }
 		{
 			from = look(anvil + Vector3.new(80, 62, 120), anvil),
 			to = look(anvil + Vector3.new(20, 48, 104), anvil),
-			seconds = 5,
+			seconds = 4.5,
 			text = "Anvil Village was famous for one thing: its GREAT ANVIL, and the smith who mastered it.",
 		},
 		{
 			from = look(anvil + Vector3.new(0, 7, 30), anvil + Vector3.new(0, 4, 0)),
 			to = look(anvil + Vector3.new(0, 6.5, 15), anvil + Vector3.new(0, 4.4, 0)),
-			seconds = 6,
+			seconds = 5,
 			text = "The day Master Aldric vanished, its flame died. His recipe book was torn into 10 LOST PAGES.",
 		},
 		{
 			from = look(forge + toCenter * 30 + Vector3.new(0, 9, 10), forge + Vector3.new(0, 3, 0)),
 			to = look(forge + toCenter * 17 + Vector3.new(0, 5, 3), forge + Vector3.new(0, 3, 0)),
-			seconds = 6,
+			seconds = 4.5,
 			text = "You are the new apprentice. Forge, find the secret recipes... and relight the Great Anvil!",
 		},
 	}

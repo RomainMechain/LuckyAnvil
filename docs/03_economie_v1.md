@@ -121,6 +121,7 @@ Trois tâches par joueur, renouvelées à minuit UTC : une de récolte, une de f
 
 ## Forge : malchance, maîtrise et recyclage
 
+- **Premier objet garanti** : le tout premier objet à rareté forgé par un joueur est au moins Rare (`Economy.Craft.FirstItemRarity`). L'enclume l'annonce avant de forger.
 - **Chaleur de l'enclume** : chaque objet forgé sans atteindre Épique ajoute 0,01 de chance au suivant (0,20 au maximum). Un Épique ou mieux la remet à zéro.
 - **Maîtrise** : la première fois qu'une recette sort dans une rareté, elle rapporte des pièces (5, 15, 40, 150, 600 puis 3 000 du Commun au Mythique).
 - **Recyclage** : un objet rend la moitié de ses ingrédients directs, plus 2 Débris et 2 de plus par rang de rareté.

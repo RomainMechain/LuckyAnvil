@@ -58,6 +58,8 @@ return table.freeze({
 		-- « Tu es proche » : après un échec, l'établi brille si la combinaison contient au moins cette part des
 		-- ingrédients (type ET quantité) d'une recette cachée pas encore découverte. PROVISOIRE.
 		CloseHintThreshold = 0.5,
+		-- Tout premier objet forgé par un joueur : rareté minimale garantie, pour vivre un beau tirage dès le début
+		FirstItemRarity = "Rare",
 		MaxBatch = 20, -- intermédiaires forgés en une fois
 		-- « Chaleur de l'enclume » : chaque objet forgé sans atteindre Épique ajoute un peu de chance au suivant ;
 		-- un Épique (ou mieux) la remet à zéro. Personne ne reste malchanceux longtemps.

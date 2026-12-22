@@ -2,6 +2,8 @@
 -- TEST À PLUSIEURS JOUEURS, sans avoir besoin de personne : 3 joueurs simulés par Studio.
 -- Pour le lancer, Play arrêté, dans la barre de commande de Studio :
 --   print(game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(3, "Multi"))
+-- Et pour un nouveau joueur qui suit l'histoire jusqu'à sa première vente :
+--   print(game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "Tutorial"))
 -- Les joueurs simulés ont leur propre profil (UserId négatif) : ta sauvegarde n'est pas touchée.
 
 local CollectionService = game:GetService("CollectionService")
@@ -15,17 +17,23 @@ if not RunService:IsStudio() then
 	return
 end
 local StudioTestService = game:GetService("StudioTestService")
-if StudioTestService:GetTestArgs() ~= "Multi" then
+local mode = StudioTestService:GetTestArgs()
+if mode ~= "Multi" and mode ~= "Tutorial" then
 	return
 end
 
 local serverErrors: { string } = {}
+local tracked: { string } = {} -- mesures envoyées (TrackingService)
 LogService.MessageOut:Connect(function(message, kind)
+	if string.find(message, "[Track]", 1, true) == 1 then
+		table.insert(tracked, message)
+	end
 	if kind == Enum.MessageType.MessageError then
 		table.insert(serverErrors, message)
 	end
 end)
 
+local Quests = require(ServerStorage:WaitForChild("Quests"))
 local bot = Instance.new("RemoteFunction")
 bot.Name = "MultiBot"
 bot.Parent = ReplicatedStorage
@@ -161,6 +169,24 @@ local function run()
 		DataService.reset(player)
 	end
 	task.wait(4)
+
+	-- 1 bis. Un outil en main pour tout le monde, sinon la récolte est impossible (barre d'outils masquée)
+	local armed = untilTrue(6, function()
+		return EquipmentService.isHolding(a) and EquipmentService.isHolding(b) and EquipmentService.isHolding(c)
+	end)
+	local views = {}
+	for _, player in { a, b, c } do
+		local names = {}
+		for _, container in { player.Character :: Instance, player:FindFirstChildOfClass("Backpack") :: Instance } do
+			for _, child in container:GetChildren() do
+				if child:IsA("Tool") then
+					table.insert(names, `{child.Name} ({container.Name})`)
+				end
+			end
+		end
+		table.insert(views, `{player.Name} serveur [{table.concat(names, ", ")}] client {ask(player, "hands")}`)
+	end
+	check(armed, `un outil en main pour chacun : {table.concat(views, " / ")}`)
 
 	-- 2. Chacun ne voit que ses affaires
 	give(a, "!give Copper 3")
@@ -302,11 +328,149 @@ local function run()
 	end
 end
 
-local ok, err = pcall(run)
+-- Nouveau joueur : toute l'histoire du chapitre 1, dans l'ordre. Les trajets sont remplacés par des
+-- téléportations, et comptés à part (distance à vol d'oiseau, 20 % de détours).
+local function tutorial()
+	check(
+		untilTrue(40, function()
+			local player = Players:GetPlayers()[1]
+			return player ~= nil and ready(player)
+		end),
+		"joueur prêt"
+	)
+	local player = Players:GetPlayers()[1]
+	DataService.reset(player)
+	task.wait(3)
+	local character = player.Character :: Model
+	local started = os.clock()
+	local walked = 0
+	local function goTo(position: Vector3)
+		walked += (position - character:GetPivot().Position).Magnitude * 1.2
+		character:PivotTo(CFrame.new(position + Vector3.new(0, 3, 0)))
+		task.wait(0.6)
+	end
+	local function done(questId: string)
+		local passed = untilTrue(5, function()
+			local index = 0
+			for i, quest in Quests.List do
+				if quest.id == questId then
+					index = i
+				end
+			end
+			return profileOf(player).quest.index > index
+		end)
+		local walk = walked / (character:FindFirstChildOfClass("Humanoid") :: Humanoid).WalkSpeed
+		check(passed, string.format("%s : %.0f s de jeu + %.0f s de marche", questId, os.clock() - started, walk))
+	end
+	local function near(tag: string, distance: number): Vector3
+		local instance = CollectionService:GetTagged(tag)[1] :: PVInstance
+		local pivot = instance:GetPivot()
+		return pivot.Position + pivot.LookVector * distance
+	end
+	local function bram(): Vector3
+		for _, spot in CollectionService:GetTagged("NpcSpot") do
+			if spot:GetAttribute("NpcId") == "Bram" and spot:IsA("BasePart") then
+				return spot.Position + spot.CFrame.LookVector * 4
+			end
+		end
+		return near("Workbench", 7)
+	end
+	local function gather(resourceId: string, count: number)
+		for _ = 1, count do
+			local best: Model?, bestDistance = nil, math.huge
+			for _, node in CollectionService:GetTagged("HarvestNode") do
+				if
+					node:IsA("Model")
+					and node.PrimaryPart
+					and node:GetAttribute("Resource") == resourceId
+					and node:GetAttribute("Alive")
+				then
+					local distance = (node:GetPivot().Position - character:GetPivot().Position).Magnitude
+					if distance < bestDistance then
+						best, bestDistance = node, distance
+					end
+				end
+			end
+			assert(best, `aucun nœud {resourceId}`)
+			walked += bestDistance * 1.2
+			hitTogether(best, { player }, 40)
+		end
+	end
+
+	-- Prend les ressources normales, puis les Pures ou Anciennes trouvées en route
+	local function forge(wanted: { [string]: number }): any
+		local payload: { [string]: number } = {}
+		for id, qty in wanted do
+			local left = qty
+			for _, stackId in { id, `{id}_Pure`, `{id}_Ancient` } do
+				local used = math.min(left, stack(player, stackId))
+				if used > 0 then
+					payload[stackId] = used
+					left -= used
+				end
+			end
+		end
+		return ask(player, "invoke", "Craft", payload)
+	end
+
+	goTo(bram())
+	ask(player, "invoke", "Talk", "Bram")
+	done("MeetBram")
+	gather("Wood", 3)
+	done("FirstWood")
+	gather("Stone", 3)
+	done("FirstStone")
+	goTo(near("Workbench", 7))
+	forge({ Wood = 3 })
+	done("FirstHandle")
+	check(ask(player, "seen").state.firstItem == true, "le client annonce la première rareté garantie")
+	task.wait(1.2)
+	local result = forge({ Stone = 3, WoodenHandle = 1 })
+	local rarity = if result then result.rarity else nil
+	check(
+		rarity ~= nil and rarity ~= "Common" and rarity ~= "Uncommon",
+		`première rareté : {rarity} ({result and result.status})`
+	)
+	done("FirstPickaxe")
+	check(ask(player, "seen").state.firstItem == false, "la garantie ne sert qu'une fois")
+	goTo(bram())
+	task.wait(1)
+	ask(player, "invoke", "Talk", "Bram")
+	done("TheSecret")
+	goTo(near("Workbench", 7))
+	task.wait(1.2)
+	forge({ Debris = 10, WoodenHandle = 1 })
+	done("FirstSecret")
+	goTo(near("GreatAnvil", 14))
+	done("GreatAnvil")
+	gather("Stone", 1)
+	goTo(near("Merchant", 5))
+	local sold: { [string]: number } = {}
+	for _, id in { "Stone", "Stone_Pure" } do
+		sold[id] = if stack(player, id) > 0 then 1 else nil
+	end
+	ask(player, "invoke", "Sell", { stacks = sold })
+	done("FirstSale")
+	check(#serverErrors == 0, `erreurs serveur : {#serverErrors} {table.concat(serverErrors, " | ")}`)
+	local steps = 0
+	for _, message in tracked do
+		if string.find(message, "étape", 1, true) then
+			steps += 1
+		end
+	end
+	check(steps == 11, `mesures : {steps} étapes sur 11 (de l'arrivée à la première vente)`)
+	local errors = ask(player, "seen").errors
+	check(#errors == 0, `erreurs client : {table.concat(errors, " | ")}`)
+end
+
+local ok, err = pcall(if mode == "Tutorial" then tutorial else run)
 if not ok then
 	failures += 1
 	table.insert(report, `ARRÊT {err}`)
 	table.insert(report, `erreurs serveur : {table.concat(serverErrors, " | ")}`)
 end
 table.insert(report, 1, `[MultiTest] {failures} échec(s)`)
+if mode == "Tutorial" then
+	table.insert(report, table.concat(tracked, "\n"))
+end
 StudioTestService:EndTest(table.concat(report, "\n"))

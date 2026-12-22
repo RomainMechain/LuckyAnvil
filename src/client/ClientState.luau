@@ -3,7 +3,10 @@
 -- l'interface affiche ces données, et toute action passe par un remote vérifié par le serveur.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Settings = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Settings"))
+local Config = ReplicatedStorage:WaitForChild("Config")
+local Economy = require(Config:WaitForChild("Economy"))
+local Rarities = require(Config:WaitForChild("Rarities"))
+local Settings = require(Config:WaitForChild("Settings"))
 
 export type Stack = {
 	id: string, -- « Copper_Pure »
@@ -165,6 +168,7 @@ export type State = {
 	consumables: { Consumable },
 	luckBoost: LuckBoost?,
 	gearLuck: number, -- bonus de chance de l'équipement (Talisman)
+	firstItem: boolean, -- premier objet : rareté minimale garantie (Economy.Craft.FirstItemRarity)
 	rerollCommon: number, -- chance de relancer un tirage Commun (Talisman)
 	secretLuck: number, -- bonus permanent des pages retrouvées
 	heat: number, -- chance ajoutée par la chaleur de l'enclume
@@ -230,6 +234,16 @@ end
 function ClientState.steadyLuck(): number
 	local state = ClientState.current
 	return if state then state.gearLuck + state.secretLuck + state.heat else 0
+end
+
+-- Index de la rareté minimale garantie au prochain tirage (recette, premier objet du joueur)
+function ClientState.minRarity(recipeRarity: string?): number
+	local state = ClientState.current
+	local index = if recipeRarity then Rarities.ById[recipeRarity].index else 0
+	if state and state.firstItem then
+		index = math.max(index, Rarities.ById[Economy.Craft.FirstItemRarity].index)
+	end
+	return index
 end
 
 -- Recette suivie (bouton TRACK du livre) : devient l'objectif jusqu'à ce qu'elle soit forgée

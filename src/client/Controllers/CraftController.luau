@@ -177,8 +177,7 @@ local function refreshOdds(state: ClientState.State, ingredientBonus: number, no
 	local level = ClientState.level("Blacksmith")
 	local potionBonus, potionRemaining = ClientState.luckBoost()
 	local bonus = ingredientBonus + potionBonus + ClientState.steadyLuck()
-	local probabilities =
-		RarityRoll.odds(level, bonus, state.rerollCommon, if minRarity then Rarities.ById[minRarity].index else 0)
+	local probabilities = RarityRoll.odds(level, bonus, state.rerollCommon, ClientState.minRarity(minRarity))
 	for i, row in oddsRows do
 		local p = probabilities[i]
 		row.percent.Text = if noRarity
@@ -193,6 +192,13 @@ local function refreshOdds(state: ClientState.State, ingredientBonus: number, no
 		if value > 0.0001 then
 			table.insert(lines, string.format('%s<font color="#ffffff">  +%.2f</font>', name, value))
 		end
+	end
+	if state.firstItem then
+		local rarity = Rarities.ById[Economy.Craft.FirstItemRarity]
+		table.insert(
+			lines,
+			`<font color="#{rarity.color:ToHex()}">FIRST ITEM: {string.upper(rarity.name)} OR BETTER!</font>`
+		)
 	end
 	line(`Smith level {level}`, RarityRoll.luck(level, 0) - 1)
 	line("Ingredients", ingredientBonus)

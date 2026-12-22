@@ -174,6 +174,8 @@ Le jeu doit donner envie de revenir chaque jour et de montrer ses objets aux aut
 
 ## Monétisation
 
+**Règles Roblox sur le hasard payant** : la potion de chance vendue en Robux modifie un tirage. Le jeu doit donc afficher les chances exactes avant l'achat (fenêtre LUCK) et ne pas la vendre aux joueurs restreints (`PolicyService`). Ils peuvent toujours gagner des potions en jouant. Tout futur achat lié au hasard doit suivre la même règle (`random = true` dans `Config/Monetization`).
+
 Les achats font gagner du temps et du confort, sans bloquer le contenu : un joueur gratuit doit pouvoir tout découvrir, juste plus lentement.
 
 | Type | Offre | Effet |

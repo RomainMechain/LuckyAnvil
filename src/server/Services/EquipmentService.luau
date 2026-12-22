@@ -29,6 +29,7 @@ local TOOL_ATTRIBUTE = "LuckyTool" -- emplacement du Tool : Pickaxe, Axe, Weapon
 local UID_ATTRIBUTE = "ItemUid"
 local HANDS = "Hands"
 local TOOL_LENGTH: { [string]: number } = { Pickaxe = 4.2, Axe = 4.2, Weapon = 4.6 } -- studs
+local HANDS_CHECK = 0.5 -- secondes entre deux vérifications qu'un outil est bien en main
 local EQUIP_COOLDOWN = 0.3
 local EQUIP_BEST = "best" -- demande spéciale du remote Equip : le plus puissant dans chaque emplacement
 
@@ -485,6 +486,18 @@ function EquipmentService:Start()
 			refresh(player)
 		end)
 	end)
+	-- Filet de sécurité : si le profil est chargé avant l'apparition du personnage, Roblox vide le sac à dos juste
+	-- après CharacterAdded. La barre d'outils étant masquée, le joueur ne pourrait plus rien récolter.
+	while true do
+		task.wait(HANDS_CHECK)
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			if humanoid and humanoid.Health > 0 and not EquipmentService.isHolding(player) then
+				refresh(player)
+			end
+		end
+	end
 end
 
 return EquipmentService

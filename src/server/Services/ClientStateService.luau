@@ -242,6 +242,7 @@ local function buildView(profile: DataService.Profile)
 		luckBoost = luckBoost,
 		gearLuck = effects.luckBonus,
 		rerollCommon = effects.rerollCommon,
+		firstItem = CraftService.isFirstItem(profile),
 		secretLuck = DataService.secretBonuses(profile).luck,
 		heat = CraftService.heatBonus(profile),
 		effects = { swingSpeed = effects.swingSpeed, oreSense = effects.oreSense },

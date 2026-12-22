@@ -200,6 +200,9 @@ function ConfigValidator.run()
 			fail(`Equipment : {recipe.id} ({recipe.category}) n'a ni emplacement ni dégâts`)
 		end
 	end
+	if not Rarities.ById[Economy.Craft.FirstItemRarity] then
+		fail(`Economy.Craft.FirstItemRarity : rareté inconnue "{Economy.Craft.FirstItemRarity}"`)
+	end
 	if Economy.Harvest.BareHandsDamage <= 0 then
 		fail("Economy.Harvest.BareHandsDamage doit être positif")
 	end

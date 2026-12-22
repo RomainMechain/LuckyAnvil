@@ -62,6 +62,21 @@ local actions: { [string]: (...any) -> any } = {
 	seen = function()
 		return { announces = announces, popups = popups, breaks = breaks, errors = errors, state = state }
 	end,
+	-- Outils vus par le client : « main [Hands] sac [] »
+	hands = function()
+		local player = game:GetService("Players").LocalPlayer
+		local parts = {}
+		for label, container in { main = player.Character, sac = player:FindFirstChildOfClass("Backpack") } :: any do
+			local names = {}
+			for _, child in container:GetChildren() do
+				if child:IsA("Tool") then
+					table.insert(names, child.Name)
+				end
+			end
+			table.insert(parts, `{label} [{table.concat(names, ", ")}]`)
+		end
+		return table.concat(parts, " ")
+	end,
 	leave = function()
 		task.delay(0.2, function()
 			game:GetService("StudioTestService"):LeaveTest()

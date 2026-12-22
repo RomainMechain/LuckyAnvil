@@ -108,6 +108,11 @@ local function nearWorkbench(player: Player): boolean
 	return false
 end
 
+-- Le joueur n'a encore jamais forgé d'objet à rareté (les intermédiaires ne comptent pas)
+function CraftService.isFirstItem(profile: DataService.Profile): boolean
+	return next(profile.best) == nil
+end
+
 CraftService.nearWorkbench = nearWorkbench -- aussi pour la reforge
 
 -- Nombre d'unités « porteuses » contenues dans une pile : 1 pour une ressource, et pour un intermédiaire
@@ -435,6 +440,10 @@ function CraftService.craft(player: Player, payload: unknown, wantedCount: unkno
 		local minRarity = minRarityId and Rarities.ById[minRarityId]
 		if minRarity and rarity.index < minRarity.index then
 			rarity = minRarity
+		end
+		if CraftService.isFirstItem(profile) then
+			local gift = Rarities.ById[Economy.Craft.FirstItemRarity]
+			rarity = if rarity.index < gift.index then gift else rarity
 		end
 		-- Nombre de traits : imposé par la recette, sinon celui de la rareté (avec un minimum éventuel)
 		local own = recipe.effects

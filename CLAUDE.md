@@ -112,6 +112,12 @@ src/
 - [x] Nœuds plus longs, cassure par étapes et cœur caché (`HarvestService.tryReveal`), nuits d'étoiles filantes (`DayCycle.starfall`, `StarfallController`)
 - [x] Journal des expériences (`CraftService.journal`), reforge des traits (`ReforgeService`, `client/ReforgePanel`), défis du jour (`ChallengeService`, `Config/Challenges`)
 
+- [x] Luck Potion conforme aux règles Roblox : fenêtre LUCK avec chances exactes (`LuckController`, `RarityRoll.odds`), vente fermée aux joueurs restreints (`MonetizationService`, attribut `PaidLuckAllowed`)
+- [x] Mesures (`TrackingService`) : entonnoir des nouveaux joueurs, pièces, objets forgés, secrets. Ne jamais renuméroter les étapes après publication ; tout `DataService.addCoins` donne sa source
+- [x] Premières minutes resserrées (`serverstorage/Quests`) et premier objet Rare garanti (`Economy.Craft.FirstItemRarity`)
+
+Tests à plusieurs joueurs simulés, sans personne : `src/server/Dev/MultiTest.server.luau` (`"Multi"` à 3 joueurs, `"Tutorial"` pour un nouveau joueur), à lancer depuis la barre de commande. À relancer après tout changement de la récolte, de la forge, des quêtes ou du filon ancien.
+
 Outils de test : les commandes sont listées en tête de `src/server/Dev/DevTools.server.luau` (`!quest n`, `!secret n`, `!daily next`, `!event`, `!stars`, `!tasks done`…).
 
 **Premier jalon : miner un filon et forger une épée dans une scène de test.**
