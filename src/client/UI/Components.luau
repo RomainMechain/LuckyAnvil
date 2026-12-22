@@ -381,23 +381,31 @@ export type Window = {
 function C.window(options: WindowOptions): Window
 	local frame: Frame = C.new("Frame", {
 		Name = options.title,
-		BackgroundColor3 = Theme.Colors.Window,
+		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(options.size.X, options.size.Y),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Visible = false,
 		Parent = options.parent,
-	}, { C.corner(32), C.stroke(5) })
-	-- Ombre portée sous le panneau
+	})
+	-- Ombre portée puis panneau : deux enfants, car un enfant est toujours dessiné devant son parent
 	C.new("Frame", {
 		Name = "Shadow",
 		BackgroundColor3 = Theme.Colors.Overlay,
 		BackgroundTransparency = 0.3,
 		Size = UDim2.fromScale(1, 1),
 		Position = UDim2.fromOffset(0, 10),
-		ZIndex = 0,
+		ZIndex = -1,
 		Parent = frame,
 	}, { C.corner(32) })
+	C.new("Frame", {
+		Name = "Panel",
+		BackgroundColor3 = Theme.Colors.Window,
+		Active = true, -- un appui à côté d'un bouton ne ferme pas la fenêtre
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 0,
+		Parent = frame,
+	}, { C.corner(32), C.stroke(5) })
 
 	local banner = C.new("Frame", {
 		Name = "TitleBanner",

@@ -87,9 +87,9 @@ function ShopService.itemPrice(item: DataService.Item): number
 	return math.max(1, math.floor(price))
 end
 
--- Objet impossible à vendre : un objet équipé (il faut d'abord en équiper un autre).
+-- Objet impossible à vendre : équipé (il faut d'abord en équiper un autre) ou protégé par le joueur.
 function ShopService.isLocked(profile: DataService.Profile, item: DataService.Item): boolean
-	return EquipmentService.isEquipped(profile, item)
+	return item.protected == true or EquipmentService.isEquipped(profile, item)
 end
 
 -- Prix de la boutique pour ce joueur (nil = plus disponible).
@@ -181,7 +181,7 @@ function ShopService.sell(player: Player, payload: unknown): SellResult
 	for _, item in profile.items do
 		if uids[item.uid] then
 			if ShopService.isLocked(profile, item) then
-				return { ok = false, message = "You can't sell an item you're using." }
+				return { ok = false, message = "This item is equipped or protected." }
 			end
 			total += ShopService.itemPrice(item)
 			soldItems += 1

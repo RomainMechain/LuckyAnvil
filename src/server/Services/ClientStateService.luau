@@ -94,6 +94,22 @@ local function hintsView(profile: DataService.Profile)
 	return hints
 end
 
+-- Journal des essais ratés à l'enclume
+local function journalView(profile: DataService.Profile)
+	local tries = {}
+	for _, try in CraftService.journal(profile) do
+		local items = {}
+		for id, qty in try.base do
+			table.insert(items, { id = id, name = displayName(id), qty = qty, icon = CraftService.iconOf(id) })
+		end
+		table.sort(items, function(a, b)
+			return a.id < b.id
+		end)
+		table.insert(tries, { items = items, close = try.close })
+	end
+	return tries
+end
+
 local function buildView(profile: DataService.Profile)
 	local professions = {}
 	for id, progress in profile.professions do
@@ -141,6 +157,7 @@ local function buildView(profile: DataService.Profile)
 			equipped = EquipmentService.isEquipped(profile, item),
 			power = if recipe then recipe.power else nil,
 			salvageable = CraftService.salvageOf(item) ~= nil,
+			protected = item.protected == true,
 		})
 	end
 
@@ -231,6 +248,7 @@ local function buildView(profile: DataService.Profile)
 		shop = ShopService.offers(profile),
 		equipped = table.clone(profile.equipped), -- emplacement -> uid
 		hints = hintsView(profile),
+		journal = journalView(profile),
 		zones = table.clone(profile.zones),
 		orders = OrderService.view(profile),
 		book = {

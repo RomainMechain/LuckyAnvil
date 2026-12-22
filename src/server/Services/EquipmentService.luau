@@ -30,6 +30,7 @@ local UID_ATTRIBUTE = "ItemUid"
 local HANDS = "Hands"
 local TOOL_LENGTH: { [string]: number } = { Pickaxe = 4.2, Axe = 4.2, Weapon = 4.6 } -- studs
 local EQUIP_COOLDOWN = 0.3
+local EQUIP_BEST = "best" -- demande spéciale du remote Equip : le plus puissant dans chaque emplacement
 
 local EquipmentService = {}
 
@@ -180,20 +181,26 @@ function EquipmentService.isHolding(player: Player): boolean
 	return false
 end
 
+-- Objet le plus puissant possédé pour cet emplacement
+local function bestFor(profile: DataService.Profile, slot: Slot): DataService.Item?
+	local best, bestDamage = nil, -1
+	for _, item in profile.items do
+		if EquipmentService.slotOf(item.id) == slot then
+			local damage = EquipmentService.damageOf(item)
+			if damage > bestDamage then
+				best, bestDamage = item, damage
+			end
+		end
+	end
+	return best
+end
+
 -- Remplit les emplacements vides (ou dont l'objet n'existe plus) avec le meilleur objet possédé.
 local function autoFill(profile: DataService.Profile): boolean
 	local changed = false
 	for _, slot in Equipment.Slots do
 		if not EquipmentService.equippedItem(profile, slot) then
-			local best, bestDamage = nil, -1
-			for _, item in profile.items do
-				if EquipmentService.slotOf(item.id) == slot then
-					local damage = EquipmentService.damageOf(item)
-					if damage > bestDamage then
-						best, bestDamage = item, damage
-					end
-				end
-			end
+			local best = bestFor(profile, slot)
 			local wanted = if best then best.uid else nil
 			if profile.equipped[slot] ~= wanted then
 				profile.equipped[slot] = wanted
@@ -398,6 +405,22 @@ local function equip(player: Player, uid: unknown): { ok: boolean, message: stri
 	if not profile or typeof(uid) ~= "string" then
 		return { ok = false }
 	end
+	if uid == EQUIP_BEST then
+		local changed = 0
+		for _, slot in Equipment.Slots do
+			local best, current = bestFor(profile, slot), EquipmentService.equippedItem(profile, slot)
+			-- à dégâts égaux on garde l'objet du joueur
+			if best and (not current or EquipmentService.damageOf(best) > EquipmentService.damageOf(current)) then
+				profile.equipped[slot] = best.uid
+				changed += 1
+			end
+		end
+		if changed == 0 then
+			return { ok = false, message = "You already wear your strongest gear!" }
+		end
+		DataService.markDirty(profile)
+		return { ok = true, message = "Strongest gear equipped!" }
+	end
 	local item = findItem(profile, uid)
 	local slot = item and EquipmentService.slotOf(item.id)
 	if not item or not slot then
@@ -409,9 +432,29 @@ local function equip(player: Player, uid: unknown): { ok: boolean, message: stri
 	return { ok = true, message = `{recipe and recipe.name or "Item"} equipped!` }
 end
 
+-- Remote Protect : un objet protégé ne peut être ni vendu, ni recyclé. Renvoie le nouvel état.
+local function protect(player: Player, uid: unknown): { ok: boolean, protected: boolean? }
+	local now = os.clock()
+	local profile = DataService.get(player)
+	if not profile or typeof(uid) ~= "string" or now - (lastEquip[player] or 0) < EQUIP_COOLDOWN then
+		return { ok = false }
+	end
+	lastEquip[player] = now
+	local item = findItem(profile, uid)
+	if not item then
+		return { ok = false }
+	end
+	item.protected = if item.protected then nil else true
+	DataService.markDirty(profile)
+	return { ok = true, protected = item.protected == true }
+end
+
 function EquipmentService:Init()
-	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Equip") :: RemoteFunction
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local remote = remotes:WaitForChild("Equip") :: RemoteFunction
 	remote.OnServerInvoke = equip
+	local protectRemote = remotes:WaitForChild("Protect") :: RemoteFunction
+	protectRemote.OnServerInvoke = protect
 end
 
 function EquipmentService:Start()

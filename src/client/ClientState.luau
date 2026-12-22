@@ -26,12 +26,13 @@ export type Item = {
 	traits: { string },
 	icon: string?,
 	price: number, -- prix de vente chez le marchand
-	locked: boolean, -- objet équipé : invendable
+	locked: boolean, -- objet équipé ou protégé : invendable
 	slot: string?, -- Pickaxe, Axe, Weapon (nil : non équipable)
 	damage: number, -- dégâts par coup (base × rareté × traits)
 	equipped: boolean,
 	power: string?, -- pouvoir unique (objets cachés et exclusifs)
 	salvageable: boolean,
+	protected: boolean, -- protégé par le joueur (bouton PROTECT du sac)
 }
 
 export type Quest = {
@@ -127,6 +128,9 @@ export type Hint = {
 	slots: number, -- nombre de types d'ingrédients de la recette
 }
 
+-- Essai raté à l'enclume. close : proche d'une recette cachée encore inconnue
+export type Try = { items: { Ingredient }, close: boolean }
+
 export type Order = {
 	index: number,
 	id: string,
@@ -159,6 +163,7 @@ export type State = {
 	bag: { used: number, size: number }, -- unités de ressources et d'intermédiaires / capacité
 	shop: { BagUpgrade: number?, MinorLuckPotion: number, HintScroll: number }, -- prix de la boutique
 	hints: { Hint }, -- indices des parchemins (recettes cachées pas encore découvertes)
+	journal: { Try }, -- essais ratés, du plus récent au plus ancien
 	zones: { [string]: boolean }, -- zones débloquées
 	orders: { Order }, -- commandes du village
 	equipped: { [string]: string }, -- emplacement -> uid de l'objet équipé

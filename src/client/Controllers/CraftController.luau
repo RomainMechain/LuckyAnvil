@@ -143,6 +143,10 @@ local function statusOf(state: ClientState.State, entry: ClientState.BookEntry):
 	return if allocate(state, entry) then "Ready" else "Missing"
 end
 
+-- Utilisés aussi par le livre de recettes : une seule définition de « prêt », « manquant », « verrouillé »
+CraftController.statusOf = statusOf
+CraftController.owned = owned
+
 local STATUS_ORDER: { [Status]: number } = { Ready = 1, Missing = 2, Locked = 3 }
 
 -- ===== Chances =====
@@ -512,6 +516,30 @@ local function matchRecipe(state: ClientState.State): ClientState.BookEntry?
 	return nil
 end
 
+-- La combinaison posée a-t-elle déjà échoué ? (journal des essais, tenu par le serveur)
+local function triedBefore(state: ClientState.State): ClientState.Try?
+	local base: { [string]: number } = {}
+	local count = 0
+	for _, slot in slots do
+		local stack = ClientState.stack(slot.id)
+		local id = if stack then stack.baseId else slot.id
+		if not base[id] then
+			count += 1
+		end
+		base[id] = (base[id] or 0) + slot.qty
+	end
+	for _, try in state.journal do
+		local same = count > 0 and #try.items == count
+		for _, ingredient in try.items do
+			same = same and base[ingredient.id] == ingredient.qty
+		end
+		if same then
+			return try
+		end
+	end
+	return nil
+end
+
 local function refreshExperiment(state: ClientState.State): (number, boolean)
 	clampSlots()
 	local stacks = table.clone(state.stacks)
@@ -632,11 +660,17 @@ local function refreshExperiment(state: ClientState.State): (number, boolean)
 	end
 
 	local known = if #slots > 0 then matchRecipe(state) else nil
+	local tried = if known then nil else triedBefore(state)
 	local message, color
 	if closeHint then
 		message, color = "The anvil glows... you are CLOSE to a secret recipe!", Theme.Colors.Teal
 	elseif known then
 		message, color = `You already know this one: {known.name}`, Theme.Colors.Text
+	elseif tried then
+		message = if tried.close
+			then "Already tried: it GLOWED. Change just one thing!"
+			else "Already tried: nothing happened."
+		color = if tried.close then Theme.Colors.Teal else Theme.Colors.Orange
 	elseif #slots == 0 then
 		message, color = "Tap items in your bag to put them on the anvil", Theme.Colors.TextDim
 	else

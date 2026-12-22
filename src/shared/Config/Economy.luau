@@ -61,6 +61,7 @@ return table.freeze({
 		MaxBatch = 20, -- intermédiaires forgés en une fois
 		-- « Chaleur de l'enclume » : chaque objet forgé sans atteindre Épique ajoute un peu de chance au suivant ;
 		-- un Épique (ou mieux) la remet à zéro. Personne ne reste malchanceux longtemps.
+		JournalSize = 30, -- essais ratés gardés dans le journal
 		HeatPerCraft = 0.01,
 		HeatMax = 0.2,
 		-- Maîtrise : pièces offertes la première fois qu'une recette sort dans une nouvelle rareté (Commun → Mythique)

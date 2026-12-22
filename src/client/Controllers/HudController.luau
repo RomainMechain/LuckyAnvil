@@ -17,7 +17,12 @@ local Monetization = require(ReplicatedStorage:WaitForChild("Config"):WaitForChi
 
 local UiIcons = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UiIcons"))
 
+local Novelty = require(script.Parent.Parent:WaitForChild("Novelty"))
+
 local HudController = {}
+
+-- Pastilles rouges des boutons BAG et RECIPES (nouveautés pas encore regardées)
+local badges: { [string]: { frame: Frame, label: TextLabel } } = {}
 
 type ProfessionRow = { level: TextLabel, fill: Frame, icon: Frame }
 
@@ -129,6 +134,37 @@ local function sideButton(parent: Instance, order: number, text: string, icon: s
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = face,
 	})
+	local badge = C.new("Frame", {
+		Name = "Badge",
+		BackgroundColor3 = Theme.Colors.Red,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.fromOffset(34, 34),
+		Visible = false,
+		ZIndex = 5,
+		Parent = container,
+	}, { C.corner(999), C.stroke(3) })
+	badges[window] = {
+		frame = badge,
+		label = C.title("", 20, Theme.Colors.Text, {
+			Size = UDim2.fromScale(1, 1),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			ZIndex = 6,
+			Parent = badge,
+		}),
+	}
+end
+
+local function refreshBadges()
+	local counts = {
+		Bag = Novelty.count("item:") + Novelty.count("boost:"),
+		Recipes = Novelty.count("recipe:") + Novelty.count("hint:"),
+	}
+	for window, badge in badges do
+		local count = counts[window] or 0
+		badge.frame.Visible = count > 0
+		badge.label.Text = if count > 9 then "9+" else tostring(count)
+	end
 end
 
 local function build()
@@ -382,6 +418,7 @@ end
 
 function HudController:Start()
 	ClientState.onChanged(refresh)
+	Novelty.onChanged(refreshBadges)
 	refreshPass()
 	Players.LocalPlayer:GetAttributeChangedSignal(`Pass_{DOUBLE_XP.key}`):Connect(refreshPass)
 	while true do

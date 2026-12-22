@@ -256,11 +256,40 @@ local function isClose(profile: DataService.Profile, base: { [string]: number })
 	return false
 end
 
+-- Journal des essais ratés : le plus récent d'abord, sans doublon
+local function remember(profile: DataService.Profile, base: { [string]: number })
+	local signature = Recipes.signature(base)
+	for index, old in profile.journal do
+		if Recipes.signature(old) == signature then
+			table.remove(profile.journal, index)
+			break
+		end
+	end
+	table.insert(profile.journal, 1, table.clone(base))
+	while #profile.journal > Economy.Craft.JournalSize do
+		table.remove(profile.journal)
+	end
+	DataService.markDirty(profile)
+end
+
+-- Vue du journal. « Proche » est recalculé : un essai cesse de briller quand le secret qu'il frôlait est trouvé.
+-- Le client n'apprend rien de plus qu'en refaisant l'essai.
+function CraftService.journal(profile: DataService.Profile): { { base: { [string]: number }, close: boolean } }
+	local tries = {}
+	for _, base in profile.journal do
+		if not Recipes.BySignature[Recipes.signature(base)] then
+			table.insert(tries, { base = base, close = isClose(profile, base) })
+		end
+	end
+	return tries
+end
+
 -- Combinaison inconnue : tout est consommé, la moitié est rendue, plus 1 Débris par emplacement utilisé.
 -- Avec la Debris Dagger équipée, ou pendant la quête du premier secret : tout est rendu (et pas d'XP, sinon
 -- rater en boucle deviendrait la meilleure façon de monter de niveau).
 local function failCraft(player: Player, profile: DataService.Profile, ingredients: Ingredients): CraftResult
 	local close = isClose(profile, ingredients.base)
+	remember(profile, ingredients.base)
 	local forgiven = QuestService.failedCraft(player, profile)
 	if forgiven or EquipmentService.effects(profile).fullRefund then
 		return {
@@ -506,6 +535,9 @@ local function salvage(player: Player, uid: unknown): { ok: boolean, message: st
 			end
 			if EquipmentService.isEquipped(profile, item) then
 				return { ok = false, message = "Unequip it first." }
+			end
+			if item.protected then
+				return { ok = false, message = "This item is protected." }
 			end
 			local total = 0
 			for _, qty in back do

@@ -67,6 +67,15 @@
         "Recall": {
           "$className": "RemoteFunction"
         },
+        "Protect": {
+          "$className": "RemoteFunction"
+        },
+        "Reforge": {
+          "$className": "RemoteFunction"
+        },
+        "ClaimChest": {
+          "$className": "RemoteFunction"
+        },
         "SaveSettings": {
           "$className": "RemoteEvent"
         }

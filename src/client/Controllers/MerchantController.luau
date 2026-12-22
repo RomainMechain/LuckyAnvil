@@ -280,7 +280,7 @@ refresh = function()
 				icon = item.icon,
 				name = item.name,
 				colorKey = item.category,
-				count = if item.locked then "IN USE" else nil,
+				count = if item.equipped then "IN USE" elseif item.locked then "SAFE" else nil,
 				borderColor = if selected then Theme.Colors.Yellow else nil,
 				bottomBar = Theme.rarityColor(item.rarity),
 				layoutOrder = i,
@@ -303,7 +303,10 @@ refresh = function()
 					function()
 						sell({ items = { item.uid } })
 					end,
-					if item.locked then "This item is equipped. Equip another one first!" else nil
+					if item.equipped
+						then "This item is equipped. Equip another one first!"
+						elseif item.locked then "This item is protected. Open your bag to unlock it."
+						else nil
 				)
 			end
 		end

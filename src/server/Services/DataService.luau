@@ -31,6 +31,7 @@ export type Item = {
 	id: string, -- id de la recette / de l'objet
 	rarity: string, -- id de Config/Rarities
 	traits: { string }, -- ids de Config/Traits
+	protected: boolean?, -- protégé par le joueur : ni vente, ni recyclage
 }
 
 export type LuckBoost = {
@@ -86,6 +87,7 @@ export type Profile = {
 	quest: QuestProgress, -- histoire (QuestService)
 	best: { [string]: number }, -- maîtrise : meilleure rareté obtenue par recette (index de Config/Rarities)
 	heat: number, -- chaleur de l'enclume : objets forgés depuis le dernier Épique
+	journal: { { [string]: number } }, -- essais ratés à l'enclume (types de base et quantités), les plus récents d'abord
 	worldFirsts: number, -- recettes cachées que ce joueur a trouvées avant tout le monde
 	settings: Settings.Settings,
 }
@@ -114,6 +116,7 @@ local function makeTemplate(): Profile
 		quest = { index = 1, count = 0, fails = 0, started = false },
 		best = {},
 		heat = 0,
+		journal = {},
 		worldFirsts = 0,
 		settings = table.clone(Settings.Default),
 	}
