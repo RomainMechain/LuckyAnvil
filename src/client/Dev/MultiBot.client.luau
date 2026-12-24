@@ -25,6 +25,7 @@ local state: any = nil
 local announces: { string } = {}
 local popups: { { kind: string, data: any } } = {}
 local breaks = 0
+local depthsEvents: { [string]: number } = {} -- messages des Profondeurs reçus, par type
 (remotes:WaitForChild("StateUpdated") :: RemoteEvent).OnClientEvent:Connect(function(view)
 	state = view
 end);
@@ -33,6 +34,9 @@ end);
 end);
 (remotes:WaitForChild("Popup") :: RemoteEvent).OnClientEvent:Connect(function(kind, data)
 	table.insert(popups, { kind = kind, data = data })
+end);
+(remotes:WaitForChild("DepthsEvent") :: RemoteEvent).OnClientEvent:Connect(function(kind)
+	depthsEvents[kind] = (depthsEvents[kind] or 0) + 1
 end);
 (remotes:WaitForChild("HarvestFx") :: RemoteEvent).OnClientEvent:Connect(function(kind)
 	if kind == "Break" then
@@ -61,6 +65,16 @@ local actions: { [string]: (...any) -> any } = {
 	end,
 	seen = function()
 		return { announces = announces, popups = popups, breaks = breaks, errors = errors, state = state }
+	end,
+	-- Maintient un ProximityPrompt jusqu'au bout, comme le ferait la touche E
+	prompt = function(prompt: ProximityPrompt)
+		prompt:InputHoldBegin()
+		task.wait(prompt.HoldDuration + 0.2)
+		prompt:InputHoldEnd()
+		return true
+	end,
+	depths = function()
+		return depthsEvents
 	end,
 	-- Outils vus par le client : « main [Hands] sac [] »
 	hands = function()

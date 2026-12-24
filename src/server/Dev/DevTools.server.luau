@@ -18,10 +18,13 @@
 --       !tasks [done]                nouveaux défis du jour, ou les trois finis
 --       !stars                       passe à la prochaine nuit d'étoiles filantes
 --       !event                       lance l'événement « filon ancien »
+--       !depths <étage> [salle]      descend dans les Profondeurs, sans lanterne (salle : Vein, Guardian, Mystery, Treasure, Mural, Trap)
+--       !oil <0..1>                  huile de la lanterne pendant une expédition
 --       !bag <niveau>                niveau d'agrandissement du sac (ex. !bag 3)
 --       !quest <n>                   passe à la quête n° n (1 = début de l'histoire)
 --       !secret <n>                  découvre les n premières recettes cachées (0 : les oublie toutes)
 --       !reset                       remet le profil à zéro (sauvegardé)
+--  Essayer sans toucher à sa sauvegarde : attribut MockProfiles = true sur ServerStorage avant Play (DataService).
 --  Aussi sans chat : game.ServerStorage.DevCommand:Invoke("!give CopperPickaxe")
 
 local Players = game:GetService("Players")
@@ -37,6 +40,7 @@ local DataService = require(Services:WaitForChild("DataService"))
 local ProgressionService = require(Services:WaitForChild("ProgressionService"))
 local CraftService = require(Services:WaitForChild("CraftService"))
 local AncientEventService = require(Services:WaitForChild("AncientEventService"))
+local DepthsService = require(Services:WaitForChild("DepthsService"))
 local ChallengeService = require(Services:WaitForChild("ChallengeService"))
 local HarvestService = require(Services:WaitForChild("HarvestService"))
 local DailyRewardService = require(Services:WaitForChild("DailyRewardService"))
@@ -213,6 +217,18 @@ local function onChat(player: Player, message: string)
 				break
 			end
 		end
+	elseif command == "!depths" then
+		local kind: any = if table.find({ "Vein", "Guardian", "Mystery" }, args[3]) then args[3] else nil
+		local mystery = if table.find({ "Treasure", "Mural", "Trap" }, args[3]) then args[3] else nil
+		player:SetAttribute("DevMystery", mystery)
+		if mystery then
+			kind = "Mystery"
+		end
+		if not DepthsService.start(player, 1, math.max(1, tonumber(args[2]) or 1), kind) then
+			warn("[DevTools] !depths : déjà en bas, ou personnage pas prêt")
+		end
+	elseif command == "!oil" then
+		DepthsService.setOil(player, tonumber(args[2]) or 1)
 	elseif command == "!event" then
 		-- Lance tout de suite l'événement « filon ancien »
 		print(`[DevTools] Filon ancien : {AncientEventService.run() or "déjà en cours ou pas de place"}`)

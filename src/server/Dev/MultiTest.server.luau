@@ -4,6 +4,8 @@
 --   print(game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(3, "Multi"))
 -- Et pour un nouveau joueur qui suit l'histoire jusqu'à sa première vente :
 --   print(game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "Tutorial"))
+-- Et pour les Profondeurs (descente, portes, gardien, lanterne éteinte) :
+--   print(game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1, "Depths"))
 -- Les joueurs simulés ont leur propre profil (UserId négatif) : ta sauvegarde n'est pas touchée.
 
 local CollectionService = game:GetService("CollectionService")
@@ -18,7 +20,7 @@ if not RunService:IsStudio() then
 end
 local StudioTestService = game:GetService("StudioTestService")
 local mode = StudioTestService:GetTestArgs()
-if mode ~= "Multi" and mode ~= "Tutorial" then
+if mode ~= "Multi" and mode ~= "Tutorial" and mode ~= "Depths" then
 	return
 end
 
@@ -34,6 +36,7 @@ LogService.MessageOut:Connect(function(message, kind)
 end)
 
 local Quests = require(ServerStorage:WaitForChild("Quests"))
+local Depths = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Depths"))
 local bot = Instance.new("RemoteFunction")
 bot.Name = "MultiBot"
 bot.Parent = ReplicatedStorage
@@ -483,7 +486,245 @@ local function tutorial()
 	check(#errors == 0, `erreurs client : {table.concat(errors, " | ")}`)
 end
 
-local ok, err = pcall(if mode == "Tutorial" then tutorial else run)
+-- Les Profondeurs, du puits au retour : chaque fin possible, et ce que le joueur garde
+local function depths()
+	check(
+		untilTrue(40, function()
+			local player = Players:GetPlayers()[1]
+			return player ~= nil and ready(player)
+		end),
+		"joueur prêt"
+	)
+	local player = Players:GetPlayers()[1]
+	DataService.reset(player)
+	task.wait(2)
+	local lantern = Depths.LanternId
+
+	local function floor(): number?
+		return player:GetAttribute("DepthsFloor") :: number?
+	end
+	local function oil(): number
+		return (player:GetAttribute("DepthsOil") :: number?) or -1
+	end
+	local function room(): Model?
+		return workspace:FindFirstChild("DepthsRoom") :: Model?
+	end
+	local function satchel(): number
+		local total = 0
+		for _, qty in profileOf(player).depths.satchel do
+			total += qty
+		end
+		return total
+	end
+	local function bag(): number
+		return DataService.bagUsed(profileOf(player))
+	end
+	local function moveTo(frame: CFrame)
+		(player.Character :: Model):PivotTo(frame)
+	end
+	local function promptOf(action: string): ProximityPrompt?
+		local current = room()
+		for _, descendant in if current then current:GetDescendants() else {} do
+			if descendant:IsA("ProximityPrompt") and descendant.ActionText == action then
+				return descendant
+			end
+		end
+		return nil
+	end
+	local function use(prompt: ProximityPrompt)
+		-- devant l'objet : un prompt hors de l'écran ne s'active pas
+		moveTo((prompt.Parent :: BasePart).CFrame * CFrame.new(0, 0, -6))
+		task.wait(0.8)
+		ask(player, "prompt", prompt)
+	end
+	local function climb(): boolean
+		local rope = promptOf("Climb up")
+		if not rope then
+			return false
+		end
+		local lamp = rope.Parent :: BasePart
+		moveTo(CFrame.new(lamp.Position - Vector3.new(0, 3, 0)))
+		task.wait(0.8)
+		ask(player, "prompt", rope)
+		return untilTrue(6, function()
+			return floor() == nil
+		end)
+	end
+
+	-- 1. Entrée
+	check(bag() == 0, "sac vide au départ")
+	give(player, "!level Miner 3")
+	check(
+		untilTrue(4, function()
+			return stack(player, lantern) == 1
+		end),
+		"Bram offre la première lanterne au niveau 3"
+	)
+	local far = ask(player, "invoke", "DepthsAction", lantern)
+	check(far.ok == false and stack(player, lantern) == 1, `refusé loin du puits ({far.message})`)
+	local entrance = workspace:WaitForChild("DepthsEntrance", 5) :: BasePart
+	check(entrance ~= nil, `puits trouvé en {entrance.Position}`)
+	moveTo(entrance.CFrame * CFrame.new(9, 0, 0))
+	task.wait(1.2)
+	check(ask(player, "invoke", "DepthsAction", "Wood").ok == false, "refusé sans lanterne")
+	task.wait(1.1)
+	local entered = ask(player, "invoke", "DepthsAction", lantern)
+	check(entered.ok == true and stack(player, lantern) == 0, "la descente consomme la lanterne")
+	check(
+		untilTrue(8, function()
+			return floor() == 1
+		end),
+		"premier étage atteint"
+	)
+	check((player.Character :: Model):FindFirstChild("DepthsLantern") ~= nil, "lanterne en main")
+	check(ask(player, "invoke", "Recall").ok == false, "la cloche de rappel est refusée en bas")
+	task.wait(Depths.MinRoomSeconds + 1)
+	check(oil() < 1 and oil() > 0.95, `l'huile baisse ({oil()})`)
+
+	-- 2. Récolte dans la sacoche
+	local first = room() :: Model
+	local ores = {}
+	for _, node in first:GetChildren() do
+		if CollectionService:HasTag(node, "HarvestNode") then
+			table.insert(ores, node)
+		end
+	end
+	check(#ores == Depths.Nodes.First, `{#ores} nœuds au premier étage`)
+	hitTogether(ores[1] :: Model, { player }, 40)
+	check(satchel() > 0 and bag() == 0, `récolte dans la sacoche ({satchel()}), sac intact`)
+
+	local function throughDoor(from: Model, kind: string)
+		for _, child in from:GetChildren() do
+			if CollectionService:HasTag(child, "DepthsDoor") and child:GetAttribute("Kind") == kind then
+				moveTo((child :: Model):GetPivot() * CFrame.new(0, 3.5, 4))
+				return
+			end
+		end
+		check(false, `porte {kind} absente`)
+	end
+	throughDoor(first, "Vein")
+	task.wait(1)
+	check(floor() == 1, "porte fermée tant que la salle n'est pas gagnée")
+	for i = 2, Depths.GateNodes do
+		hitTogether(ores[i] :: Model, { player }, 40)
+	end
+	task.wait(0.3)
+	-- 3. Porte : le joueur passe sous une arche
+	throughDoor(first, "Vein")
+	check(
+		untilTrue(8, function()
+			return floor() == 2
+		end),
+		"la porte mène à l'étage 2"
+	)
+	task.wait(0.5)
+	check(first.Parent == nil, "l'ancienne salle est supprimée")
+	local character = player.Character :: Model
+	local height = character:GetPivot().Position.Y - (room() :: Model):GetPivot().Position.Y
+	check(height > 2 and height < 12, `le joueur est posé au sol ({math.floor(height * 10) / 10})`)
+
+	-- 4. Remonter garde tout
+	local found = satchel()
+	check(climb(), "la corde ramène au village")
+	task.wait(0.5)
+	check(bag() == found and satchel() == 0, `tout le butin est gardé ({bag()} sur {found})`)
+	local depthsData = profileOf(player).depths
+	check(depthsData.best == 2 and profileOf(player).coins >= Depths.RecordCoins * 3, "record et pièces du record")
+	check((character:GetPivot().Position - entrance.Position).Magnitude < 30, "retour près du puits")
+	check(room() == nil and character:FindFirstChild("DepthsLantern") == nil, "salle et lanterne rangées")
+
+	-- 5. Gardien : portes fermées, coups qui coûtent de l'huile, puis victoire
+	task.wait(1)
+	give(player, "!give IronSword Rare")
+	give(player, "!depths 3 Guardian")
+	check(
+		untilTrue(8, function()
+			return floor() == 3
+		end),
+		"salle du gardien"
+	)
+	local arena = room() :: Model
+	local guardian = arena:WaitForChild("Guardian", 5) :: Model
+	check(guardian ~= nil and guardian:GetAttribute("Hp") ~= nil, `gardien, {guardian:GetAttribute("Hp")} PV`)
+	local rope = promptOf("Climb up")
+	check(rope ~= nil and not rope.Enabled, "corde hors d'atteinte pendant le combat")
+	hitTogether(guardian, { player }, 9)
+	local seen = ask(player, "depths")
+	check((seen.Telegraph or 0) >= 2, `{seen.Telegraph} attaques annoncées`)
+	check((seen.Struck or 0) >= 1, `immobile, le joueur est touché ({seen.Struck or 0} fois, huile {oil()})`)
+	hitTogether(guardian, { player }, 60)
+	check(not guardian:GetAttribute("Alive"), "gardien vaincu")
+	task.wait(0.3)
+	check(rope ~= nil and rope.Enabled and satchel() >= Depths.Guardian.OreMin, `butin du gardien ({satchel()})`)
+
+	-- 6. Lanterne éteinte : la moitié du butin, rien de plus
+	local before, half = bag(), math.ceil(satchel() / 2)
+	give(player, "!oil 0")
+	check(
+		untilTrue(8, function()
+			return floor() == nil
+		end),
+		"lanterne éteinte : fin de l'expédition"
+	)
+	check(bag() - before == half, `la moitié est gardée ({bag() - before} sur {half} attendus)`)
+
+	-- 7. Les trois mystères
+	for _, mystery in { "Treasure", "Mural", "Trap" } do
+		task.wait(1)
+		give(player, `!depths 4 {mystery}`)
+		untilTrue(8, function()
+			return floor() == 4
+		end)
+		task.wait(1)
+		local prompt = promptOf(if mystery == "Mural" then "Study" else "Open")
+		check(prompt ~= nil, `{mystery} : objet au centre de la salle`)
+		if prompt then
+			local key = if mystery == "Mural" then "Mural" else "Chest"
+			local already = ask(player, "depths")[key] or 0
+			use(prompt)
+			check(
+				untilTrue(16, function()
+					return (ask(player, "depths")[key] or 0) > already
+				end),
+				`{mystery} : récompense reçue (sacoche {satchel()})`
+			)
+		end
+		if mystery ~= "Trap" then
+			-- la salle est gagnée : une porte s'ouvre, et ce n'est jamais un second Mystère
+			local current = room() :: Model
+			local opened, mysteries = 0, 0
+			for _, child in current:GetChildren() do
+				if CollectionService:HasTag(child, "DepthsDoor") then
+					opened += if child:GetAttribute("Open") then 1 else 0
+					mysteries += if child:GetAttribute("Kind") == "Mystery" then 1 else 0
+				end
+			end
+			check(opened == 3 and mysteries == 0, `{mystery} : {opened} portes ouvertes, {mysteries} Mystère`)
+		end
+		check(climb(), `{mystery} : retour au village`)
+	end
+	check(next(profileOf(player).hints) ~= nil, "la fresque ajoute une énigme au livre")
+
+	-- 8. Mort pendant une expédition : on ne reste pas bloqué
+	task.wait(1)
+	give(player, "!depths 2")
+	untilTrue(8, function()
+		return floor() == 2
+	end)
+	local humanoid = (player.Character :: Model):FindFirstChildOfClass("Humanoid") :: Humanoid
+	humanoid.Health = 0
+	check(
+		untilTrue(12, function()
+			return floor() == nil and room() == nil and player.Character ~= nil and player.Character ~= character
+		end),
+		"mort : expédition finie, réapparition"
+	)
+	check(#serverErrors == 0, `erreurs serveur : {#serverErrors} {table.concat(serverErrors, " | ")}`)
+	local errors = ask(player, "seen").errors
+	check(#errors == 0, `erreurs client : {table.concat(errors, " | ")}`)
+end
+
+local ok, err = pcall(if mode == "Tutorial" then tutorial elseif mode == "Depths" then depths else run)
 if not ok then
 	failures += 1
 	table.insert(report, `ARRÊT {err}`)
