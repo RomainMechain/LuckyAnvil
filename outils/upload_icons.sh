@@ -65,6 +65,7 @@ declare -A ITEM_IDS=(
 	[PetitePotion]=MinorLuckPotion
 	[PotionDeChance]=LuckPotion
 	[Parchemin]=HintScroll
+	[LanterneMineur]=MinersLantern
 	# Interface (UiIcons.luau)
 	[Piece]=Coin
 	[Trefle]=Clover
@@ -75,9 +76,11 @@ declare -A ITEM_IDS=(
 	[Quete]=Quest
 	[Enclume]=Anvil
 	[Sac]=Bag
+	[Coffre]=Chest
+	[Gardien]=Guardian
 )
 # Icônes affichées aussi par le client, hors inventaire : copiées dans UiIcons.luau sous un second nom
-declare -A UI_COPIES=([PetitePotion]=Potion [Parchemin]=Scroll)
+declare -A UI_COPIES=([PetitePotion]=Potion [Parchemin]=Scroll [LanterneMineur]=Lantern)
 
 if [[ ! -s "$KEY_FILE" ]]; then
 	echo "Clé introuvable : crée $KEY_FILE avec ta clé Open Cloud." >&2

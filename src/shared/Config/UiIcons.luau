@@ -14,4 +14,8 @@ return table.freeze({
 	Bag = "rbxassetid://123880261234063",
 	Potion = "rbxassetid://103509554182696",
 	Scroll = "rbxassetid://95387391607749",
+	-- Les Profondeurs
+	Lantern = "rbxassetid://96302702724146",
+	Chest = "rbxassetid://114401904512259",
+	Guardian = "rbxassetid://101908927553019",
 })
