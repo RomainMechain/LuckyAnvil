@@ -158,6 +158,12 @@ local function onHit(node: Instance, hitter: Player, info: HarvestEffects.HitInf
 	HarvestEffects.hit(node, hitter, info)
 end
 
+-- Dans les Profondeurs, la récolte va dans la sacoche de l'expédition : le sac ne compte pas
+local function bagIsFull(): boolean
+	local state = ClientState.current
+	return state ~= nil and state.bag.used >= state.bag.size and not player:GetAttribute("DepthsFloor")
+end
+
 local function onBagFull()
 	if os.clock() - lastBagWarning < 2 then
 		return
@@ -186,8 +192,12 @@ local function humanoidOf(): Humanoid?
 	return character and character:FindFirstChildOfClass("Humanoid")
 end
 
--- Emplacement à utiliser sur ce nœud : hache pour le bois, pioche pour le reste (sinon pioche, sinon mains)
+-- Emplacement à utiliser sur ce nœud : arme contre un gardien, hache pour le bois, pioche pour le reste (sinon
+-- pioche, sinon mains)
 local function slotFor(node: Instance): string
+	if node:GetAttribute("Guardian") and tools.Weapon then
+		return "Weapon"
+	end
 	local resource = Resources[node:GetAttribute("Resource") :: string]
 	if resource and resource.hitKind == "Wood" and tools.Axe then
 		return "Axe"
@@ -369,8 +379,7 @@ local function swing()
 		task.wait(SWING)
 		return
 	end
-	local state = ClientState.current
-	if state and state.bag.used >= state.bag.size then
+	if bagIsFull() then
 		onBagFull()
 		task.wait(SWING)
 		return
@@ -519,8 +528,7 @@ local function buildTargetGui()
 end
 
 local function hintText(): string
-	local state = ClientState.current
-	if state and state.bag.used >= state.bag.size then
+	if bagIsFull() then
 		return "BAG FULL - sell at the hub"
 	end
 	if hasHitOnce then

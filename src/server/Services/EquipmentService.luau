@@ -16,6 +16,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
 local Economy = require(Config:WaitForChild("Economy"))
+local Depths = require(Config:WaitForChild("Depths"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Traits = require(Config:WaitForChild("Traits"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
@@ -166,6 +167,18 @@ function EquipmentService.harvestDamage(profile: DataService.Profile, hitKind: s
 		return EquipmentService.damageOf(pickaxe), "Pickaxe"
 	end
 	return Economy.Harvest.BareHandsDamage, HANDS
+end
+
+-- Dégâts d'un coup d'arme (gardien des Profondeurs) ; sans arme, la pioche fait la moitié.
+function EquipmentService.weaponDamage(profile: DataService.Profile): number
+	local weapon = EquipmentService.equippedItem(profile, "Weapon")
+	if weapon then
+		return EquipmentService.damageOf(weapon)
+	end
+	return math.max(
+		Economy.Harvest.BareHandsDamage,
+		EquipmentService.harvestDamage(profile, "Stone") * Depths.Guardian.PickaxeFactor
+	)
 end
 
 -- Un de nos Tools est-il en main ?

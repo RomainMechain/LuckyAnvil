@@ -86,7 +86,7 @@ end
 
 -- Pousse le nœud dans cette direction (à plat, normalisée)
 local function push(node: Instance, direction: Vector3, strength: number)
-	if node:IsA("Model") then
+	if node:IsA("Model") and not node:GetAttribute("Guardian") then -- le gardien est animé par DepthsController
 		local motion = motionOf(node)
 		motion.velocity += direction * strength * (if motion.tree then 1.1 else 2.6)
 	end
@@ -724,6 +724,24 @@ local function fellTree(node: Model, away: Vector3, color: Color3)
 	end
 end
 
+-- La roche explose (nœud cassé, gardien vaincu)
+function HarvestEffects.shatter(node: Instance)
+	local anchor = anchorOf(node)
+	if not anchor then
+		return
+	end
+	local center, color = anchor.Position, mainColor(node)
+	chunks(node, center)
+	burst(center, color, 22, 32, 0.8)
+	dustPuff(center - Vector3.new(0, anchor.Size.Y / 2 - 0.5, 0), color, 16, 7)
+end
+
+-- Morceaux réutilisés par les effets des Profondeurs
+HarvestEffects.dust = dustPuff
+HarvestEffects.sparkle = sparkle
+HarvestEffects.floatingText = floatingText
+HarvestEffects.collect = collect
+
 function HarvestEffects.broke(node: Instance, breaker: Player, info: BreakInfo)
 	local anchor = anchorOf(node)
 	if not anchor then
@@ -740,9 +758,7 @@ function HarvestEffects.broke(node: Instance, breaker: Player, info: BreakInfo)
 			task.spawn(fellTree, node, away, color)
 			burst(center, color, 14, 24, 0.7)
 		else
-			chunks(node, center)
-			burst(center, color, 22, 32, 0.8)
-			dustPuff(center - Vector3.new(0, anchor.Size.Y / 2 - 0.5, 0), color, 16, 7)
+			HarvestEffects.shatter(node)
 		end
 		if info.color then
 			sparkle(center, info.color)

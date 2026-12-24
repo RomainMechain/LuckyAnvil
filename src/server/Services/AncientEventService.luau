@@ -188,7 +188,8 @@ function AncientEventService.run(): string?
 
 	vein.Parent = workspace
 	beam.Parent = workspace
-	HarvestService.addEventNode(vein, {
+	HarvestService.addSpecialNode(vein, {
+		variant = "Ancient",
 		hp = Rules.Hp + Rules.HpPerExtraPlayer * math.max(0, #Players:GetPlayers() - 1),
 		onBroken = function(breaker, contributions)
 			-- Classement par dégâts : tout le monde est récompensé, le podium gagne un bonus
