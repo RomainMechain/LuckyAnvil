@@ -94,4 +94,15 @@ Ces modèles sont plus simples, mais chaque minerai doit se reconnaître au prem
 
 Le turquoise lumineux est réservé à tout ce qui est « ancien » : le joueur apprend vite que cette couleur veut dire rareté.
 
+**Les Profondeurs** (`modeles_profondeurs.py`)
+
+| Modèle | Apparence |
+| --- | --- |
+| Gardien (corps et bras) | Golem trapu en roche fissurée, casque et ceinture de bronze, enclume et yeux turquoise ; ses bras sont un modèle à part, animé par le jeu |
+| Porte | Arche de pierre taillée à clé de bronze ; la lueur derrière dit ce qui attend : or (filon), rouge (gardien), violet (mystère) |
+| Coffre (bas et couvercle) | Coffre cerclé de bronze, tas d'or et cristaux à l'intérieur |
+| Fresque | Dalle noire gravée d'une enclume, d'un marteau et d'étoiles turquoise |
+| Colonnes | Fûts de pierre cerclés de bronze, entière ou brisée |
+| Lanterne du mineur | Cage de cuivre, socle de bois, flamme derrière la vitre ; portée à la main gauche |
+
 **Décor principal** : l'établi est un plan de travail en bois massif avec une enclume et un petit four à côté. Ses 3 emplacements sont marqués par des cercles gravés qui s'allument quand on y pose un ingrédient.

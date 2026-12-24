@@ -9,7 +9,7 @@ Jeu Roblox (mobile d'abord) : le joueur récolte des ressources de plus en plus 
 | Fichier | Contenu |
 | --- | --- |
 | `docs/01_game_design.md` | Concept, boucle, zones, métiers, formule de rareté, recettes cachées, traits, social, monétisation, architecture, périmètre V1 |
-| `docs/02_recettes_v1.md` | Règles de l'établi, 8 ressources, 20 recettes connues, 10 recettes cachées avec indices |
+| `docs/02_recettes_v1.md` | Règles de l'établi, 8 ressources, 21 recettes connues, 10 recettes cachées avec indices |
 | `docs/03_economie_v1.md` | Courbe d'XP, XP par action, prix de vente, dépenses en pièces, récompense quotidienne |
 | `docs/04_direction_artistique.md` | Style visuel, rareté visuelle, fiche de chaque modèle |
 | `docs/05_couleurs_et_materiaux.md` | Couleur RVB et matériau Roblox de chaque pièce de modèle |
@@ -116,7 +116,11 @@ src/
 - [x] Mesures (`TrackingService`) : entonnoir des nouveaux joueurs, pièces, objets forgés, secrets. Ne jamais renuméroter les étapes après publication ; tout `DataService.addCoins` donne sa source
 - [x] Premières minutes resserrées (`serverstorage/Quests`) et premier objet Rare garanti (`Economy.Craft.FirstItemRarity`)
 
-Tests à plusieurs joueurs simulés, sans personne : `src/server/Dev/MultiTest.server.luau` (`"Multi"` à 3 joueurs, `"Tutorial"` pour un nouveau joueur), à lancer depuis la barre de commande. À relancer après tout changement de la récolte, de la forge, des quêtes ou du filon ancien.
+- [x] Les Profondeurs, expédition sous le vieux puits : `DepthsService` (déroulement), `serverstorage/DepthsRooms` (salles), `Shared/DepthsLayout` et `Shared/DepthsRules` (plans et règles, fonctions pures), `Config/Depths`, `DepthsController` et `client/DepthsFx`. Jamais de Robux dans ce mode
+
+Tests à plusieurs joueurs simulés, sans personne : `src/server/Dev/MultiTest.server.luau` (`"Multi"` à 3 joueurs, `"Tutorial"` pour un nouveau joueur, `"Depths"` pour les Profondeurs), à lancer depuis la barre de commande. À relancer après tout changement de la récolte, de la forge, des quêtes ou du filon ancien.
+
+Essayer soi-même sans toucher à sa sauvegarde : attribut `MockProfiles` = true sur ServerStorage avant Play (à retirer ensuite). Le profil est alors vierge et jamais enregistré ; le classement de Studio est séparé du vrai.
 
 Outils de test : les commandes sont listées en tête de `src/server/Dev/DevTools.server.luau` (`!quest n`, `!secret n`, `!daily next`, `!event`, `!stars`, `!tasks done`…).
 

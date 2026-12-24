@@ -52,6 +52,29 @@ Le monde est découpé en 5 zones, chacune avec des ressources plus rares que la
 
 Les nœuds réapparaissent après quelques secondes. Les nœuds Anciens sont partagés : le premier qui les mine les récupère, ce qui crée de petites courses entre joueurs.
 
+## Les Profondeurs
+
+Expédition en solo de 3 à 5 minutes, sous le vieux puits du village. Elle s'ouvre au niveau 3 de Mineur et sert à deux choses : casser la routine de la récolte par une suite de choix risqués, et donner un rôle aux armes forgées.
+
+**Déroulement**
+
+1. Le joueur descend avec une **lanterne du mineur** (2 cuivres + 2 bois à l'enclume), consommée à chaque descente. Bram offre la première. Une lanterne Pure ou Ancienne dure plus longtemps.
+2. L'huile baisse sans arrêt, et de plus en plus vite en profondeur. Chaque étage est une salle différente à chaque descente.
+3. Les portes sont fermées à l'arrivée. On les ouvre en cassant 3 nœuds, en brisant le gardien, ou en ouvrant le coffre (ou en étudiant la fresque) : descendre se mérite, courir tout droit ne sert à rien.
+4. Au bout de la salle, trois portes : **Filon** (beaucoup de minerai, son nom est écrit sur la porte), **Gardien** (le meilleur butin et de l'huile, mais il se défend), **Mystère** (coffre, piège, ou fresque avec l'énigme d'une recette cachée). Jamais deux Mystères de suite : un second filon remplace la porte.
+5. À côté des portes, une corde, toujours accessible sauf pendant un combat ou un éboulement : remonter, c'est **garder tout** le butin.
+6. Si la lanterne s'éteint, le joueur **perd la moitié du butin de l'expédition, jamais ce qu'il avait avant**. Mourir ou quitter le jeu compte comme une lanterne éteinte.
+
+**Le gardien** : une statue de pierre qui ne craint que l'arme équipée (sans arme, la pioche fait la moitié des dégâts). Il annonce ses coups par des zones rouges au sol. Être touché renverse de l'huile : pas de points de vie, pas de mort. C'est un obstacle de récolte, pas un combat : le jeu reste centré sur la découverte et la chance.
+
+**Trois ambiances** : grottes naturelles (étages 1 et 2), cavernes de cristal (3 à 5), puis les ruines de Maître Aldric (6 et plus).
+
+**Le butin** va dans une sacoche à part et n'entre dans le sac qu'au retour, même au-delà de sa taille. Le record de profondeur est sauvegardé et rapporte des pièces à chaque nouvel étage atteint.
+
+**Pas de Robux ici** : ni lanterne payante, ni seconde chance payante. Payer pour ne pas perdre serait vécu comme un piège.
+
+**Plus tard** : classement mondial de profondeur, objet exclusif des grands fonds, expéditions entre amis.
+
 ## Métiers et progression
 
 Chaque métier a son propre niveau, de 1 à 100. Monter un métier augmente la chance d'obtenir de la rareté dans ce métier.
@@ -239,7 +262,7 @@ La V1 doit être petite mais complète : on publie vite, on mesure la rétention
 
 - [ ] 2 zones : Prairie et Mine profonde
 - [ ] 2 métiers : Mineur et Forgeron
-- [ ] Environ 30 recettes, dont 10 cachées
+- [ ] Environ 30 recettes, dont 10 cachées (31 avec la lanterne du mineur)
 - [ ] Les 6 raretés et les traits de base
 - [ ] Nœuds Purs et Anciens
 - [ ] Livre de recettes et annonces de découverte

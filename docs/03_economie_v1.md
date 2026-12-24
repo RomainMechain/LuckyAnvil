@@ -119,6 +119,29 @@ Trois tâches par joueur, renouvelées à minuit UTC : une de récolte, une de f
 - **Chaque tâche** : 40 pièces + 6 par niveau (le plus haut des deux métiers)
 - **Coffre, quand les trois sont finies** : 120 pièces + 12 par niveau, 1 potion de chance mineure, 6 Débris, et 25 % de chances d'un parchemin d'indice
 
+## Les Profondeurs
+
+Toutes les valeurs sont dans `Config/Depths` et sont provisoires, à ajuster avec les mesures `Expedition` et `ExpeditionSeconds`.
+
+| Réglage | Valeur |
+| --- | --- |
+| Lanterne normale | 240 s au premier étage ; Pure ×1,2 ; Ancienne ×1,5 |
+| Consommation | +12 % par étage |
+| Coup du gardien ou rocher reçu | −12 % d'huile |
+| Gardien vaincu, coffre ouvert | +20 % et +15 % d'huile |
+| Minerai | cuivre (étages 1 et 2), fer, quartz et cuivre (3 à 5), argent, quartz et fer (6 et plus) |
+| Unités par nœud | +1 à partir de l'étage 4, +2 à partir de l'étage 8 |
+| Nœuds Purs, Anciens | chance × (1 + 0,4 × étage), × (1 + 0,5 × étage) |
+| PV du gardien | 90 + 45 × étage |
+| Butin du gardien | 6 à 8 minerais dont 3 Purs, 40 + 10 × étage XP, Éclat ancien dans 5 % + 2 % par étage des cas |
+| Coffre | 4 + étage minerais, 25 + 15 × étage pièces ; moitié si c'était un piège |
+| Mystère | 45 % trésor, 30 % fresque, 25 % piège |
+| Ouverture des portes | 3 nœuds cassés (salle « filon ») |
+| Record | 25 × étage pièces pour chaque étage jamais atteint |
+| Lanterne éteinte | la moitié du butin est gardée, arrondie en faveur du joueur |
+
+Les nœuds des Profondeurs donnent l'XP de Mineur habituelle et comptent pour les quêtes et les défis. Ils ignorent la condition d'accès à la Mine profonde : un joueur de niveau 3 peut donc rapporter un peu de fer avant le niveau 10, mais les recettes en fer demandent toujours Forgeron 8.
+
 ## Forge : malchance, maîtrise et recyclage
 
 - **Premier objet garanti** : le tout premier objet à rareté forgé par un joueur est au moins Rare (`Economy.Craft.FirstItemRarity`). L'enclume l'annonce avant de forger.
