@@ -13,14 +13,16 @@
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
 
 local Professions = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Professions"))
 local Economy = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Economy"))
 local Settings = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Settings"))
 local Secrets = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Secrets"))
 local Rarities = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Rarities"))
-local Recipes = require(game:GetService("ServerStorage"):WaitForChild("Recipes"))
+local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local ProfileStore = require(ServerScriptService:WaitForChild("Packages"):WaitForChild("ProfileStore"))
 local TrackingService = require(script.Parent:WaitForChild("TrackingService"))
 
@@ -67,6 +69,16 @@ export type ChallengeState = {
 -- Noms d'Enum.AnalyticsEconomyTransactionType
 export type CoinKind = "Gameplay" | "TimedReward" | "Shop"
 
+-- Les Profondeurs. Le butin en cours est dans le profil : si le joueur quitte (ou si le serveur s'arrête) pendant une
+-- expédition, il en retrouve la moitié à son retour, comme quand la lanterne s'éteint.
+export type DepthsProgress = {
+	best: number, -- étage le plus profond
+	runs: number, -- expéditions terminées
+	gift: boolean, -- première lanterne offerte
+	satchel: { [string]: number },
+	coins: number, -- pièces trouvées pendant l'expédition en cours
+}
+
 export type Order = {
 	id: string, -- ressource, intermédiaire ou objet demandé
 	qty: number,
@@ -99,6 +111,7 @@ export type Profile = {
 	heat: number, -- chaleur de l'enclume : objets forgés depuis le dernier Épique
 	journal: { { [string]: number } }, -- essais ratés à l'enclume (types de base et quantités), les plus récents d'abord
 	challenges: ChallengeState, -- défis du jour (ChallengeService)
+	depths: DepthsProgress, -- expéditions (DepthsService)
 	worldFirsts: number, -- recettes cachées que ce joueur a trouvées avant tout le monde
 	settings: Settings.Settings,
 }
@@ -129,12 +142,17 @@ local function makeTemplate(): Profile
 		heat = 0,
 		journal = {},
 		challenges = { day = 0, tasks = {}, claimed = false },
+		depths = { best = 0, runs = 0, gift = false, satchel = {}, coins = 0 },
 		worldFirsts = 0,
 		settings = table.clone(Settings.Default),
 	}
 end
 
-local playerStore = ProfileStore.New(STORE_NAME, makeTemplate())
+local realStore = ProfileStore.New(STORE_NAME, makeTemplate())
+-- Essais dans Studio sans toucher à sa sauvegarde : poser l'attribut MockProfiles = true sur ServerStorage avant Play.
+-- Chaque partie commence alors avec un profil vierge, jamais enregistré.
+local mock = RunService:IsStudio() and ServerStorage:GetAttribute("MockProfiles") == true
+local playerStore = if mock then realStore.Mock else realStore
 
 local DataService = {}
 
@@ -202,7 +220,11 @@ local function loadProfile(player: Player)
 	if player.Parent == Players then
 		sessions[player] = session
 		owners[session.Data] = player
-		print(`[Data] Profil de {player.Name} chargé ({ProfileStore.DataStoreState})`)
+		print(
+			`[Data] Profil de {player.Name} chargé ({if mock
+				then "essai, non sauvegardé"
+				else ProfileStore.DataStoreState})`
+		)
 		DataService.markDirty(session.Data) -- première vue envoyée au client
 	else
 		session:EndSession() -- parti pendant le chargement

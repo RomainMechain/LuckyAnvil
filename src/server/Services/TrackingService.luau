@@ -2,7 +2,8 @@
 -- Mesures anonymes envoyées à Roblox (AnalyticsService), à lire sur le Creator Hub → Analytics :
 --   Funnel  : où les nouveaux joueurs abandonnent (étapes de l'histoire, dans l'ordre) ;
 --   Economy : d'où viennent les pièces et où elles partent ;
---   Custom  : ItemForged, SecretFound, Experiment, NodeBroken, VeinBroken, QuestSeconds.
+--   Custom  : ItemForged, SecretFound, Experiment, NodeBroken, VeinBroken, QuestSeconds, Expedition,
+--             ExpeditionSeconds.
 -- Roblox compte déjà les visites, la durée de jeu, le retour des joueurs et les ventes : rien à refaire ici.
 --
 -- Ne dépend d'aucun service : les autres l'appellent. Une mesure ratée ne doit jamais gêner le jeu (pcall).
@@ -138,6 +139,12 @@ end
 
 function TrackingService.veinBroken(player: Player, participants: number)
 	custom(player, "VeinBroken", participants, `Players - {participants}`)
+end
+
+-- Expédition dans les Profondeurs : étage atteint, et comment elle s'est finie (Climb ou Dark)
+function TrackingService.expedition(player: Player, floor: number, reason: string, seconds: number, level: number)
+	custom(player, "Expedition", floor, `End - {reason}`, levelField(level))
+	custom(player, "ExpeditionSeconds", math.floor(seconds + 0.5), `Floor - {floor}`)
 end
 
 -- amount > 0 : gagné ; < 0 : dépensé. kind : nom d'une valeur d'Enum.AnalyticsEconomyTransactionType.

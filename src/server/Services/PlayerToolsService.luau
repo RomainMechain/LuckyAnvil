@@ -32,6 +32,9 @@ end
 
 -- Attend la fin du sort : la réponse arrive au client quand le joueur est au village (ou que c'est annulé)
 local function recall(player: Player): { ok: boolean, message: string?, cooldown: number? }
+	if player:GetAttribute("DepthsFloor") then
+		return { ok = false, message = "The bell can't be heard down here! Find a rope." }
+	end
 	local now = os.clock()
 	local wait = (readyAt[player] or 0) - now
 	if wait > 0 then

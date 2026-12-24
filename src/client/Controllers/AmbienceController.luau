@@ -36,18 +36,24 @@ local GOLDEN = rgb(255, 190, 130) -- teinte de l'aube et du crépuscule
 local CAVE = { ambient = rgb(62, 56, 84), brightness = 0.6, exposure = -0.7 }
 
 local underground = false
+
+-- Ambiance propre à un lieu (Profondeurs) ; nil : celle de la caverne ou de la surface
+export type Mood = { ambient: Color3, brightness: number, exposure: number, tint: Color3 }
+local mood: Mood? = nil
+
 local glowing: { [BasePart]: { color: Color3, material: Enum.Material, transparency: number } } = {}
 
 local function updateLighting(clock: number, dark: number)
 	Lighting.ClockTime = clock
 	local grade = Lighting:FindFirstChildWhichIsA("ColorCorrectionEffect")
 	if underground then
-		Lighting.Ambient = CAVE.ambient
-		Lighting.OutdoorAmbient = CAVE.ambient
-		Lighting.Brightness = CAVE.brightness
-		Lighting.ExposureCompensation = CAVE.exposure
+		local look: any = mood or CAVE
+		Lighting.Ambient = look.ambient
+		Lighting.OutdoorAmbient = look.ambient
+		Lighting.Brightness = look.brightness
+		Lighting.ExposureCompensation = look.exposure
 		if grade then
-			grade.TintColor = Color3.new(1, 1, 1)
+			grade.TintColor = look.tint or Color3.new(1, 1, 1)
 		end
 		return
 	end
@@ -59,6 +65,10 @@ local function updateLighting(clock: number, dark: number)
 		local golden = 1 - math.abs(dark - 0.5) * 2 -- maximal au milieu de la transition
 		grade.TintColor = Color3.new(1, 1, 1):Lerp(GOLDEN, golden * 0.35)
 	end
+end
+
+function AmbienceController.setMood(value: Mood?)
+	mood = value
 end
 
 -- Fenêtres : une maison sur quatre dort déjà
@@ -486,9 +496,9 @@ local function showTitle(place: World.Place)
 end
 
 local function updatePlace(position: Vector3)
-	if UIController.anyOpen() then
-		titleHolder.Visible = false -- ne pas passer par-dessus la fenêtre
-		return -- le titre attendra que la fenêtre soit fermée
+	if UIController.anyOpen() or UIController.isBusy() then
+		titleHolder.Visible = false -- ne pas passer par-dessus la fenêtre ou la scène
+		return -- le titre attendra qu'elle soit fermée
 	end
 	local place = AmbienceController.placeAt(position)
 	local id = if place then place.id else nil

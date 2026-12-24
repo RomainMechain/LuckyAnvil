@@ -4,6 +4,7 @@
 -- par session si une récompense attend, mais jamais pendant les premières quêtes.
 -- Le serveur décide de tout (remote ClaimDaily) ; le client ne fait qu'afficher et décompter.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -413,6 +414,10 @@ function DailyRewardController:Start()
 		if available then
 			task.delay(1.5, function()
 				UIController.waitIdle()
+				while Players.LocalPlayer:GetAttribute("DepthsFloor") do
+					task.wait(2) -- jamais pendant une expédition : l'huile brûle
+				end
+				UIController.waitIdle() -- le bilan de l'expédition
 				if not UIController.anyOpen() then
 					UIController.open(WINDOW)
 				end

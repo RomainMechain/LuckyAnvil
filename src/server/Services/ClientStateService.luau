@@ -256,6 +256,7 @@ local function buildView(profile: DataService.Profile)
 		hints = hintsView(profile),
 		journal = journalView(profile),
 		challenges = ChallengeService.view(profile),
+		depths = { best = profile.depths.best, runs = profile.depths.runs },
 		zones = table.clone(profile.zones),
 		orders = OrderService.view(profile),
 		book = {

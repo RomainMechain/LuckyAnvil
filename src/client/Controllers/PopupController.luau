@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
 local Professions = require(Config:WaitForChild("Professions"))
+local Depths = require(Config:WaitForChild("Depths"))
 local Zones = require(Config:WaitForChild("Zones"))
 local UiIcons = require(Config:WaitForChild("UiIcons"))
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -384,6 +385,8 @@ local function levelCard(state: ClientState.State, professionId: string, old: nu
 		local mine = Zones.DeepMine
 		if old < mine.requiredMinerLevel and new >= mine.requiredMinerLevel then
 			subtitle = "You can now enter the Deep Mine with a Copper Pickaxe!"
+		elseif old < Depths.RequiredMinerLevel and new >= Depths.RequiredMinerLevel then
+			subtitle = "The old well is open: the Depths are waiting!"
 		elseif new < mine.requiredMinerLevel then
 			subtitle = `The Deep Mine opens at level {mine.requiredMinerLevel}`
 		else

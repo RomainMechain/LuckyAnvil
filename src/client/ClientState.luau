@@ -181,6 +181,7 @@ export type State = {
 	shop: { BagUpgrade: number?, MinorLuckPotion: number, HintScroll: number }, -- prix de la boutique
 	hints: { Hint }, -- indices des parchemins (recettes cachées pas encore découvertes)
 	challenges: ChallengesView,
+	depths: { best: number, runs: number }, -- expéditions dans les Profondeurs
 	journal: { Try }, -- essais ratés, du plus récent au plus ancien
 	zones: { [string]: boolean }, -- zones débloquées
 	orders: { Order }, -- commandes du village
