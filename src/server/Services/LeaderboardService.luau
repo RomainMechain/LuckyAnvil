@@ -8,13 +8,15 @@
 local CollectionService = game:GetService("CollectionService")
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 
 local BOARD_TAG = "RecordsBoard"
-local STORE_NAME = "TotalLevel_v1"
+-- Studio a son propre classement : un essai ne doit jamais remplacer le vrai score d'un joueur
+local STORE_NAME = if RunService:IsStudio() then "TotalLevel_Studio" else "TotalLevel_v1"
 local REFRESH_INTERVAL = 60 -- secondes : écriture des scores modifiés, puis lecture du top mondial
 local TOP_SIZE = 10
 
@@ -123,7 +125,7 @@ local function readTop()
 	local entries = {}
 	for _, entry in (pages :: DataStorePages):GetCurrentPage() do
 		local userId = tonumber(entry.key)
-		if userId then
+		if userId and userId > 0 then -- négatif : joueur simulé par un ancien test
 			table.insert(entries, { name = nameOf(userId), score = entry.value :: number })
 		end
 	end

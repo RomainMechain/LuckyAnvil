@@ -20,6 +20,7 @@
     },
     "ReplicatedStorage": {
       "$path": "src/shared",
+      "$ignoreUnknownInstances": true,
       "Remotes": {
         "$className": "Folder",
         "Craft": {
@@ -35,6 +36,12 @@
           "$className": "RemoteFunction"
         },
         "StateUpdated": {
+          "$className": "RemoteEvent"
+        },
+        "DepthsAction": {
+          "$className": "RemoteFunction"
+        },
+        "DepthsEvent": {
           "$className": "RemoteEvent"
         },
         "HarvestHit": {

@@ -7,6 +7,8 @@
 --   require(game.ServerStorage.Tools.MapBuilder).build()        -- première génération (environ une minute)
 --   require(game.ServerStorage.Tools.MapBuilder).build(true)    -- tout effacer et regénérer
 --   require(game.ServerStorage.Tools.MapBuilder).prepareTools() -- outils en main (ServerStorage.ToolModels)
+--   require(game.ServerStorage.Tools.MapBuilder).prepareModels({ "GardienCorps" }) -- modèles posés en jeu
+--   require(game.ServerStorage.Tools.MapBuilder).prepareWorldModels() -- habitants et animaux, s'ils ont disparu
 -- Puis File → Save (ou Publish) pour garder la map.
 --
 -- Les services du jeu ne connaissent pas la map : ils trouvent tout par tags :
@@ -254,6 +256,15 @@ local function template(name: string): Model?
 	model:ScaleTo(FBX_UNIT)
 	model.Parent = folderOfModels
 	return model
+end
+
+-- Ajoute des modèles à ServerStorage.Models sans toucher à la map : ceux que le jeu pose lui-même (Profondeurs).
+function MapBuilder.prepareModels(names: { string })
+	for _, name in names do
+		local model = template(name)
+		print(`[MapBuilder] {name} : {if model then "prêt" else "ABSENT"}`)
+	end
+	print("[MapBuilder] Pense à sauvegarder la place.")
 end
 
 -- Charge en parallèle tous les modèles cités par le plan
@@ -1231,7 +1242,7 @@ end
 local FORGE_HAMMER = "MarteauDeForge" -- scène de forge (client)
 local ANIMALS = { "Poule1", "Poule2", "Mouton", "Chat", "Papillon", "Oiseau" }
 
-local function prepareWorldModels()
+function MapBuilder.prepareWorldModels()
 	local previous = ReplicatedStorage:FindFirstChild("WorldModels")
 	if previous then
 		previous:Destroy()
@@ -1390,7 +1401,7 @@ function MapBuilder.populate()
 		{ "panneaux", placeSignpost },
 		{ "mine", placeMine },
 		{ "habitants", placeNpcSpots },
-		{ "modèles animés", prepareWorldModels },
+		{ "modèles animés", MapBuilder.prepareWorldModels },
 		{ "nœuds", placeNodes },
 		{ "végétation", placeDecor },
 		{ "caverne", placeCaveDecor },
