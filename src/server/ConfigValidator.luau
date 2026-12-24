@@ -17,6 +17,7 @@ local Challenges = require(Config:WaitForChild("Challenges"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local Equipment = require(ServerStorage:WaitForChild("Equipment"))
 local Quests = require(ServerStorage:WaitForChild("Quests"))
+local Depths = require(Config:WaitForChild("Depths"))
 local Secrets = require(Config:WaitForChild("Secrets"))
 
 local MAX_SLOTS = 3
@@ -249,6 +250,39 @@ function ConfigValidator.run()
 	end
 	if not Consumables.ById[Challenges.ChestPotion] then
 		fail(`Challenges : potion du coffre inconnue "{Challenges.ChestPotion}"`)
+	end
+
+	-- Profondeurs : lanterne forgeable, minerais récoltables, étages dans l'ordre
+	local lantern = Recipes.ById[Depths.LanternId]
+	if not lantern or lantern.hidden then
+		fail(`Depths.LanternId : "{Depths.LanternId}" doit être une recette connue`)
+	end
+	local function harvestable(id: string)
+		local resource = Resources[id]
+		if not resource or not resource.hp then
+			fail(`Depths : "{id}" n'est pas une ressource récoltable`)
+		end
+	end
+	harvestable(Depths.FillerOre)
+	for _, step in Depths.Ores do
+		for _, ore in step.list do
+			harvestable(ore.id)
+		end
+	end
+	for name, steps in { Themes = Depths.Themes, Ores = Depths.Ores, Attacks = Depths.Attacks } :: { [string]: any } do
+		if steps[1].fromFloor ~= 1 then
+			fail(`Depths.{name} : la première ligne doit commencer à l'étage 1`)
+		end
+		for i = 2, #steps do
+			if steps[i].fromFloor < steps[i - 1].fromFloor then
+				fail(`Depths.{name} : lignes à ranger par étage croissant`)
+			end
+		end
+	end
+	for variant in NodeVariants do
+		if not Depths.LanternOil[variant] then
+			fail(`Depths.LanternOil : variante {variant} absente`)
+		end
 	end
 
 	if #errors > 0 then

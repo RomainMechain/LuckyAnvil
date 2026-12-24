@@ -54,7 +54,7 @@ export type Recipe = {
 }
 
 local Recipes: { Recipe } = {
-	-- ===== Recettes connues (20) =====
+	-- ===== Recettes connues (21) =====
 	-- Intermédiaires : pas de rareté ni de traits
 	{
 		id = "WoodenHandle",
@@ -113,6 +113,17 @@ local Recipes: { Recipe } = {
 		hidden = false,
 		description = "They say it is used in secret recipes...",
 		model = "QuartzTaille",
+	},
+	{ -- une par descente dans les Profondeurs (Config/Depths) ; sa variante fait durer l'huile
+		id = "MinersLantern",
+		name = "Miner's Lantern",
+		category = "Intermediate",
+		ingredients = { Copper = 2, Wood = 2 },
+		variantSources = { "Copper" },
+		minLevel = 1,
+		hidden = false,
+		description = "Lights one trip into the Depths, down the old village well.",
+		model = "LanterneMineur",
 	},
 	-- Outils
 	{

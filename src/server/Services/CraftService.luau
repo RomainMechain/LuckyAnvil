@@ -482,7 +482,7 @@ function CraftService.craft(player: Player, payload: unknown, wantedCount: unkno
 		end
 	end
 
-	-- Première fois que le joueur réussit cette recette : elle compte dans « Discovered x / 30 » du livre.
+	-- Première fois que le joueur réussit cette recette : elle compte dans « Discovered x / 31 » du livre.
 	-- Pour une recette cachée, c'est une découverte : bonus d'XP et annonce à tout le serveur.
 	if not profile.discovered[recipe.id] then
 		profile.discovered[recipe.id] = true

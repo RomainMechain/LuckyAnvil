@@ -1,6 +1,6 @@
 # Recettes V1
 
-La V1 compte 30 recettes : 20 connues dès le départ et 10 cachées, toutes faites par le Forgeron à partir des ressources de la Prairie et de la Mine profonde.
+Le jeu compte 31 recettes : 21 connues dès le départ (dont la lanterne, ajoutée avec les Profondeurs) et 10 cachées, toutes faites par le Forgeron à partir des ressources de la Prairie et de la Mine profonde.
 
 ## Règles de l'établi
 
@@ -32,7 +32,7 @@ L'accès à la Mine profonde demande une pioche en cuivre et Mineur niveau 10 : 
 
 ## Recettes connues
 
-Ces 20 recettes sont visibles dans le livre dès le départ. Elles forment la progression normale : Prairie (bois, pierre, cuivre), puis Mine profonde (fer, argent).
+Ces 21 recettes sont visibles dans le livre dès le départ. Elles forment la progression normale : Prairie (bois, pierre, cuivre), puis Mine profonde (fer, argent).
 
 | # | Recette | Catégorie | Ingrédients | Forgeron min. | Effet |
 | --- | --- | --- | --- | --- | --- |
@@ -56,6 +56,7 @@ Ces 20 recettes sont visibles dans le livre dès le départ. Elles forment la pr
 | 18 | Hache de guerre en fer | Arme | Lingot de fer ×3 + Manche ×2 | 12 | Gros dégâts, lente |
 | 19 | Bouclier en fer | Arme | Lingot de fer ×3 + Bois ×2 | 12 | Bonne défense |
 | 20 | Épée en argent | Arme | Lingot d'argent ×2 + Manche ×1 | 18 | Meilleure arme connue de la V1 |
+| 21 | Lanterne du mineur | Intermédiaire | Cuivre ×2 + Bois ×2 | 1 | Une descente dans les Profondeurs ; Pure : +20 % d'huile, Ancienne : +50 % |
 
 ## Recettes cachées
 
