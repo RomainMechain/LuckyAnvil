@@ -118,6 +118,8 @@ src/
 
 - [x] Les Profondeurs, expédition sous le vieux puits : `DepthsService` (déroulement), `serverstorage/DepthsRooms` (salles), `Shared/DepthsLayout` et `Shared/DepthsRules` (plans et règles, fonctions pures), `Config/Depths`, `DepthsController` et `client/DepthsFx`. Jamais de Robux dans ce mode
 
+- [x] Jouer entre amis : bouton INVITE (`FriendsController`) et bonus d'XP par ami présent (`FriendService`, `Economy.Friends`), jamais de bonus de chance
+
 Tests à plusieurs joueurs simulés, sans personne : `src/server/Dev/MultiTest.server.luau` (`"Multi"` à 3 joueurs, `"Tutorial"` pour un nouveau joueur, `"Depths"` pour les Profondeurs), à lancer depuis la barre de commande. À relancer après tout changement de la récolte, de la forge, des quêtes ou du filon ancien.
 
 Essayer soi-même sans toucher à sa sauvegarde : attribut `MockProfiles` = true sur ServerStorage avant Play (à retirer ensuite). Le profil est alors vierge et jamais enregistré ; le classement de Studio est séparé du vrai.

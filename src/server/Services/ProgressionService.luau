@@ -20,6 +20,7 @@ local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
 local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
+local FriendService = require(script.Parent:WaitForChild("FriendService"))
 local MonetizationService = require(script.Parent:WaitForChild("MonetizationService"))
 
 local GATE_TAG = "ZoneGate"
@@ -73,7 +74,7 @@ function ProgressionService.addXp(
 	return gained
 end
 
--- XP gagnée en jouant (récolte, craft) : applique les multiplicateurs (gamepass 2× XP) puis l'ajoute.
+-- XP gagnée en jouant (récolte, craft) : applique les multiplicateurs (gamepass 2× XP, amis présents) puis l'ajoute.
 -- addXp, lui, ajoute l'XP brute (outils de développement). Renvoie l'XP réellement gagnée, pour l'affichage.
 function ProgressionService.grantXp(
 	player: Player,
@@ -81,11 +82,11 @@ function ProgressionService.grantXp(
 	professionId: string,
 	baseAmount: number
 ): number
-	local amount = baseAmount * MonetizationService.xpMultiplier(player)
+	local amount = baseAmount * MonetizationService.xpMultiplier(player) * FriendService.xpMultiplier(player)
 	if professionId == "Blacksmith" then
 		amount *= 1 + EquipmentService.effects(profile).blacksmithXpBonus -- Smith's Hammer
-		amount = math.floor(amount * 10 + 0.5) / 10
 	end
+	amount = math.floor(amount * 10 + 0.5) / 10
 	ProgressionService.addXp(player, profile, professionId, amount)
 	return amount
 end

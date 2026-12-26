@@ -52,6 +52,8 @@ Comme les nœuds sont longs à casser, l'XP de Mineur du premier tableau est mul
 
 La rareté de l'outil ajoute +20 % de dégâts par rang et le point faible +50 % sur le coup. Un nœud cassé à plusieurs récompense chaque joueur qui a fait au moins 20 % des dégâts.
 
+**Entre amis** : chaque ami présent sur le serveur ajoute 10 % à toute l'XP gagnée en jouant, 30 % au plus (`Economy.Friends`). Se cumule avec le gamepass 2× XP.
+
 **Craft (XP de Forgeron)**
 
 - **Objet final** : somme de l'XP des ressources brutes qu'il contient × bonus de rareté

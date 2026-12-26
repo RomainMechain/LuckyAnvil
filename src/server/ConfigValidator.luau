@@ -204,6 +204,9 @@ function ConfigValidator.run()
 	if not Rarities.ById[Economy.Craft.FirstItemRarity] then
 		fail(`Economy.Craft.FirstItemRarity : rareté inconnue "{Economy.Craft.FirstItemRarity}"`)
 	end
+	if Economy.Friends.XpPerFriend <= 0 or Economy.Friends.MaxFriends < 1 then
+		fail("Economy.Friends : bonus et nombre d'amis doivent être positifs")
+	end
 	if Economy.Harvest.BareHandsDamage <= 0 then
 		fail("Economy.Harvest.BareHandsDamage doit être positif")
 	end

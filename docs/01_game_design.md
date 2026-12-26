@@ -181,6 +181,7 @@ Le jeu doit donner envie de revenir chaque jour et de montrer ses objets aux aut
 
 **Social**
 
+- **Jouer entre amis** : bouton INVITE du HUD, et +10 % d'XP par ami présent sur le serveur (30 % au plus), pour chacun d'eux. Le bonus ne touche jamais la chance, dont les valeurs affichées doivent rester exactes
 - **Échanges** entre joueurs (ressources, objets, avec une fenêtre de confirmation des deux côtés)
 - **Vitrine** : chaque joueur a un présentoir dans le hub où il expose ses meilleurs objets, visible par tout le serveur
 - **Annonces serveur** pour les crafts Légendaires, Mythiques et les premières découvertes

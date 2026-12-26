@@ -99,6 +99,9 @@ return table.freeze({
 		ExtraShowcaseSlot = 1500,
 	}),
 
+	-- Jouer entre amis (FriendService) : XP en plus par ami présent sur le serveur, pour chacun des deux. PROVISOIRE.
+	Friends = table.freeze({ XpPerFriend = 0.1, MaxFriends = 3 }),
+
 	-- Cloche de rappel : retour au village
 	Recall = table.freeze({ CastSeconds = 3, CooldownSeconds = 45, MaxMove = 4 }),
 
