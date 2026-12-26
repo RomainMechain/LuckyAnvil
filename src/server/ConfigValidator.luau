@@ -18,6 +18,7 @@ local Recipes = require(ServerStorage:WaitForChild("Recipes"))
 local Equipment = require(ServerStorage:WaitForChild("Equipment"))
 local Quests = require(ServerStorage:WaitForChild("Quests"))
 local Depths = require(Config:WaitForChild("Depths"))
+local Badges = require(Config:WaitForChild("Badges"))
 local Secrets = require(Config:WaitForChild("Secrets"))
 
 local MAX_SLOTS = 3
@@ -203,6 +204,23 @@ function ConfigValidator.run()
 	end
 	if not Rarities.ById[Economy.Craft.FirstItemRarity] then
 		fail(`Economy.Craft.FirstItemRarity : rareté inconnue "{Economy.Craft.FirstItemRarity}"`)
+	end
+	local badgeIds: { [string]: boolean } = {}
+	for _, badge in Badges.List do
+		local goal = badge.goal
+		if badgeIds[badge.id] then
+			fail(`Badges : id en double "{badge.id}"`)
+		end
+		badgeIds[badge.id] = true
+		if goal.kind == "Rarity" and not Rarities.ById[goal.rarity] then
+			fail(`Badges {badge.id} : rareté inconnue "{goal.rarity}"`)
+		elseif goal.kind == "Zone" and not Zones[goal.zone] then
+			fail(`Badges {badge.id} : zone inconnue "{goal.zone}"`)
+		elseif goal.kind == "Secrets" and goal.count > #Recipes.Hidden then
+			fail(`Badges {badge.id} : plus de recettes que le jeu n'en cache`)
+		elseif goal.kind == "Streak" and goal.days > #Economy.DailyRewards then
+			fail(`Badges {badge.id} : la série de cadeaux s'arrête avant`)
+		end
 	end
 	if Economy.Friends.XpPerFriend <= 0 or Economy.Friends.MaxFriends < 1 then
 		fail("Economy.Friends : bonus et nombre d'amis doivent être positifs")

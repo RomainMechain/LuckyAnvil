@@ -112,6 +112,7 @@ export type Profile = {
 	journal: { { [string]: number } }, -- essais ratés à l'enclume (types de base et quantités), les plus récents d'abord
 	challenges: ChallengeState, -- défis du jour (ChallengeService)
 	depths: DepthsProgress, -- expéditions (DepthsService)
+	badges: { [string]: boolean }, -- badges Roblox déjà donnés (AchievementService)
 	worldFirsts: number, -- recettes cachées que ce joueur a trouvées avant tout le monde
 	settings: Settings.Settings,
 }
@@ -143,6 +144,7 @@ local function makeTemplate(): Profile
 		journal = {},
 		challenges = { day = 0, tasks = {}, claimed = false },
 		depths = { best = 0, runs = 0, gift = false, satchel = {}, coins = 0 },
+		badges = {},
 		worldFirsts = 0,
 		settings = table.clone(Settings.Default),
 	}

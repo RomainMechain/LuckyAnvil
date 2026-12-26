@@ -13,6 +13,7 @@
 --       !daily next|skip|reset       simule le jour suivant, un jour raté, ou efface la série
 --       !pass DoubleXp on|off        simule la possession d'un gamepass
 --       !friends <n>                 simule n amis présents sur le serveur (bonus d'XP)
+--       !badges                      liste les badges Roblox mérités (Studio ne les donne pas vraiment)
 --       !buy LuckPotion              simule l'achat d'un dev product
 --       !tp hub|mine|cave            téléporte au hub, devant la mine ou dans la caverne
 --       !time <0..24>                règle l'heure du jeu (ex. !time 21)
@@ -45,6 +46,7 @@ local DepthsService = require(Services:WaitForChild("DepthsService"))
 local ChallengeService = require(Services:WaitForChild("ChallengeService"))
 local HarvestService = require(Services:WaitForChild("HarvestService"))
 local DailyRewardService = require(Services:WaitForChild("DailyRewardService"))
+local AchievementService = require(Services:WaitForChild("AchievementService"))
 local FriendService = require(Services:WaitForChild("FriendService"))
 local MonetizationService = require(Services:WaitForChild("MonetizationService"))
 local Monetization = require(game:GetService("ReplicatedStorage"):WaitForChild("Config"):WaitForChild("Monetization"))
@@ -174,6 +176,8 @@ local function onChat(player: Player, message: string)
 	elseif command == "!friends" then
 		FriendService.simulate(player, tonumber(args[2]) or 1)
 		print(`[DevTools] XP entre amis : ×{FriendService.xpMultiplier(player)}`)
+	elseif command == "!badges" then
+		print(`[DevTools] Badges mérités : {table.concat(AchievementService.earnedList(profile), ", ")}`)
 	elseif command == "!buy" then
 		-- Simule l'achat d'un dev product (sans Robux ni ProcessReceipt) : !buy LuckPotion
 		local product = (Monetization.Products :: any)[args[2] or ""]

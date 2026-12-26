@@ -181,6 +181,7 @@ Le jeu doit donner envie de revenir chaque jour et de montrer ses objets aux aut
 
 **Social**
 
+- **Badges Roblox** (`Config/Badges`, donnés par `AchievementService`) : First Spark (premier objet forgé), A Lost Page (première recette cachée), Deep Miner (Mine profonde ouverte), Into the Dark (étage 5 des Profondeurs), MYTHIC! et Legendary Smith (premier objet de cette rareté), Loyal Apprentice (7 jours de cadeau de suite), Keeper of the Great Anvil (les 10 recettes cachées). Publics : ni leur nom, ni leur image ne montre une recette cachée
 - **Jouer entre amis** : bouton INVITE du HUD, et +10 % d'XP par ami présent sur le serveur (30 % au plus), pour chacun d'eux. Le bonus ne touche jamais la chance, dont les valeurs affichées doivent rester exactes
 - **Échanges** entre joueurs (ressources, objets, avec une fenêtre de confirmation des deux côtés)
 - **Vitrine** : chaque joueur a un présentoir dans le hub où il expose ses meilleurs objets, visible par tout le serveur
