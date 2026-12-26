@@ -3,7 +3,6 @@
 -- Règles Roblox sur les objets payants liés au hasard : l'effet doit être chiffré AVANT l'achat, et l'achat fermé
 -- aux joueurs restreints (attribut PaidLuckAllowed, posé par MonetizationService). Pour eux, la potion se gagne en jouant.
 
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
@@ -16,6 +15,7 @@ local UI = script.Parent.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
 local C = require(UI:WaitForChild("Components"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
+local RobuxStore = require(script.Parent.Parent:WaitForChild("RobuxStore"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 
 local WINDOW = "Luck"
@@ -31,16 +31,6 @@ local withLuck: TextLabel
 local buyButton: Frame
 local buyFace: TextButton
 local note: TextLabel
-local asking = false
-
-local function allowed(): boolean
-	return Players.LocalPlayer:GetAttribute("PaidLuckAllowed") == true
-end
-
--- La potion n'apporte rien si la chance est déjà au plafond sans elle : on ne la vend pas
-local function useful(): boolean
-	return RarityRoll.luck(ClientState.level("Blacksmith"), ClientState.steadyLuck()) < Rarities.Luck.Max
-end
 
 local function refresh()
 	local state = ClientState.current
@@ -60,28 +50,19 @@ local function refresh()
 		row.with.Text = RarityRoll.formatExact(with[i])
 	end
 
-	local canBuy = allowed() and useful()
-	C.setButtonColor(buyButton, if canBuy then Theme.Colors.Green else Theme.Colors.Tile)
-	buyFace.Text = if not allowed() then "NOT AVAILABLE" elseif not useful() then "MAX LUCK" else "GET POTION"
-	note.Text = if not allowed()
+	local status = RobuxStore.status("Products", PRODUCT.key)
+	local price = RobuxStore.price("Products", PRODUCT.key)
+	C.setButtonColor(buyButton, if status == "Buy" then Theme.Colors.Yellow else Theme.Colors.Tile)
+	buyFace.Text = if status == "Restricted"
+		then "NOT AVAILABLE"
+		elseif status == "Maxed" then "MAX LUCK"
+		elseif status == "Soon" then "COMING SOON"
+		elseif price then `{RobuxStore.Robux} {price.now}`
+		else "GET POTION"
+	note.Text = if status == "Restricted"
 		then "This item can't be sold to your account. You can still earn potions: Daily Gifts, story and daily chest!"
 		elseif active == POTION_LUCK then "A potion is active: another one adds 15 minutes."
 		else "You can also earn potions for free: Daily Gifts, story and daily chest!"
-end
-
-local function buy()
-	if asking or not allowed() or not useful() then
-		return
-	end
-	asking = true
-	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BuyRobux") :: RemoteFunction
-	local ok, prompted = pcall(function()
-		return remote:InvokeServer(PRODUCT.key)
-	end)
-	asking = false
-	if not ok or prompted ~= true then
-		UIController.toast("Not available right now, try again later.", Theme.Colors.Orange)
-	end
 end
 
 local function column(parent: Instance, text: string, x: number, y: number, size: number, color: Color3): TextLabel
@@ -112,7 +93,7 @@ local function build()
 		AnchorPoint = Vector2.new(0.5, 0),
 		Parent = card,
 	})
-	C.icon(icon, UiIcons.Potion, POTION.name, POTION.id)
+	C.icon(icon, UiIcons.BigPotion, POTION.name, POTION.id)
 	C.title(string.upper(POTION.name), 30, Theme.Colors.Text, {
 		Size = UDim2.new(1, -20, 0, 36),
 		Position = UDim2.fromOffset(10, 160),
@@ -145,7 +126,9 @@ local function build()
 		size = UDim2.new(1, -40, 0, 76),
 		position = UDim2.new(0, 20, 1, -96),
 		textSize = 30,
-		onClick = buy,
+		onClick = function()
+			RobuxStore.buy("Products", PRODUCT.key)
+		end,
 		parent = card,
 	})
 
@@ -202,7 +185,7 @@ function LuckController:Start()
 		end
 	end
 	ClientState.onChanged(refreshIfOpen)
-	Players.LocalPlayer:GetAttributeChangedSignal("PaidLuckAllowed"):Connect(refreshIfOpen)
+	RobuxStore.onChanged(refreshIfOpen)
 end
 
 return LuckController

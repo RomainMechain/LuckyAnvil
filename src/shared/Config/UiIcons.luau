@@ -18,4 +18,12 @@ return table.freeze({
 	Lantern = "rbxassetid://96302702724146",
 	Chest = "rbxassetid://114401904512259",
 	Guardian = "rbxassetid://101908927553019",
+	-- Lucky Shop
+	Shop = "rbxassetid://108593384806952",
+	DoubleXp = "rbxassetid://82712458313424",
+	BigPotion = "rbxassetid://102995237718866",
+	-- Textures blanches, à teinter avec ImageColor3
+	Rays = "rbxassetid://123171793077194",
+	Glow = "rbxassetid://93275983996446",
+	Sparkle = "rbxassetid://126238259902095",
 })

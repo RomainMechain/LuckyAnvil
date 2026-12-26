@@ -201,6 +201,8 @@ Le jeu doit donner envie de revenir chaque jour et de montrer ses objets aux aut
 
 **Règles Roblox sur le hasard payant** : la potion de chance vendue en Robux modifie un tirage. Le jeu doit donc afficher les chances exactes avant l'achat (fenêtre LUCK) et ne pas la vendre aux joueurs restreints (`PolicyService`). Ils peuvent toujours gagner des potions en jouant. Tout futur achat lié au hasard doit suivre la même règle (`random = true` dans `Config/Monetization`).
 
+**Boutique Robux** (fenêtre LUCKY SHOP, bouton SHOP du HUD et du magasin général) : une étagère qui défile de côté, une carte par article. Les cartes convainquent avec de vrais chiffres (course d'XP, chances du joueur avec et sans potion), sans fausse promotion ni faux compte à rebours. Le prix affiché vient toujours de Roblox. Pour ajouter un article : le créer sur le Creator Hub, puis `Config/Monetization` (id, effet), puis `Config/LuckyShop` (sa carte).
+
 Les achats font gagner du temps et du confort, sans bloquer le contenu : un joueur gratuit doit pouvoir tout découvrir, juste plus lentement.
 
 | Type | Offre | Effet |

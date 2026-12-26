@@ -19,6 +19,9 @@ local Equipment = require(ServerStorage:WaitForChild("Equipment"))
 local Quests = require(ServerStorage:WaitForChild("Quests"))
 local Depths = require(Config:WaitForChild("Depths"))
 local Badges = require(Config:WaitForChild("Badges"))
+local LuckyShop = require(Config:WaitForChild("LuckyShop"))
+local Monetization = require(Config:WaitForChild("Monetization"))
+local UiIcons = require(Config:WaitForChild("UiIcons"))
 local Secrets = require(Config:WaitForChild("Secrets"))
 
 local MAX_SLOTS = 3
@@ -204,6 +207,17 @@ function ConfigValidator.run()
 	end
 	if not Rarities.ById[Economy.Craft.FirstItemRarity] then
 		fail(`Economy.Craft.FirstItemRarity : rareté inconnue "{Economy.Craft.FirstItemRarity}"`)
+	end
+	for _, entry in LuckyShop.List do
+		local item = (Monetization :: any)[entry.kind][entry.key]
+		if not item then
+			fail(`LuckyShop : {entry.kind}.{entry.key} n'existe pas dans Monetization`)
+		elseif item.random and (entry.proof ~= "Odds" or not entry.wide) then
+			fail(`LuckyShop {entry.key} : un article lié au hasard doit afficher ses chances`)
+		end
+		if not (UiIcons :: any)[entry.icon] then
+			fail(`LuckyShop {entry.key} : icône inconnue`)
+		end
 	end
 	local badgeIds: { [string]: boolean } = {}
 	for _, badge in Badges.List do

@@ -16,8 +16,6 @@ local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ConsumableService = require(script.Parent:WaitForChild("ConsumableService"))
 
-local PASS_COLOR = Color3.fromHex("#ffbf1f")
-local PRODUCT_COLOR = Color3.fromHex("#44d354")
 local MAX_RECEIPTS = 50 -- achats gardés dans le profil (Roblox ne rejoue que les achats récents)
 
 local MonetizationService = {}
@@ -129,7 +127,7 @@ end
 local function grantProduct(player: Player, profile: DataService.Profile, product: Monetization.Product)
 	if product.consumable then
 		local message = ConsumableService.grantAndUse(profile, product.consumable)
-		AnnounceService.tell(player, `Thanks! {message}`, PRODUCT_COLOR)
+		AnnounceService.popup(player, "Purchase", { key = product.key, message = message })
 	end
 	print(`[Monetization] {player.Name} achète {product.key}`)
 end
@@ -198,7 +196,7 @@ function MonetizationService:Init()
 			local pass = passById(passId)
 			if purchased and pass then
 				MonetizationService.setPass(player, pass, true)
-				AnnounceService.tell(player, `Thanks! {pass.name} is now active.`, PASS_COLOR)
+				AnnounceService.popup(player, "Purchase", { key = pass.key })
 				print(`[Monetization] {player.Name} achète {pass.key}`)
 			end
 		end

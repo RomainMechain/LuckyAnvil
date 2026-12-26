@@ -166,6 +166,18 @@ local function build()
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = body,
 	})
+	C.button({
+		text = "LUCKY SHOP",
+		color = Theme.Colors.Yellow,
+		size = UDim2.fromOffset(210, 54),
+		position = UDim2.fromScale(1, 0),
+		anchor = Vector2.new(1, 0),
+		textSize = 24,
+		onClick = function()
+			UIController.open("LuckyShop")
+		end,
+		parent = body,
+	})
 	cards = C.new("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 1, -64),

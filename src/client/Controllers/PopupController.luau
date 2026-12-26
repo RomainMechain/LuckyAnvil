@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Config = ReplicatedStorage:WaitForChild("Config")
 local Professions = require(Config:WaitForChild("Professions"))
 local Depths = require(Config:WaitForChild("Depths"))
+local LuckyShop = require(Config:WaitForChild("LuckyShop"))
 local Zones = require(Config:WaitForChild("Zones"))
 local UiIcons = require(Config:WaitForChild("UiIcons"))
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -498,6 +499,19 @@ local HANDLERS: { [string]: (any) -> () } = {
 				icon = UiIcons.Anvil,
 				sound = "LevelUp",
 				hold = 4.5,
+			})
+		end
+	end,
+	Purchase = function(data)
+		local entry = LuckyShop.ByKey[data.key]
+		if entry then
+			PopupController.card({
+				title = "THANK YOU!",
+				subtitle = if data.message then `{data.message} {entry.thanks}` else entry.thanks,
+				color = entry.light,
+				icon = (UiIcons :: any)[entry.icon],
+				sound = "LevelUp",
+				hold = 5,
 			})
 		end
 	end,

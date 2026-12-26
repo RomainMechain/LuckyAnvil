@@ -78,6 +78,13 @@ declare -A ITEM_IDS=(
 	[Sac]=Bag
 	[Coffre]=Chest
 	[Gardien]=Guardian
+	# Lucky Shop (640x640) et ses textures (outils/textures_ui.py)
+	[Boutique]=Shop
+	[DoubleXp]=DoubleXp
+	[GrandePotion]=BigPotion
+	[Rayons]=Rays
+	[Halo]=Glow
+	[Scintille]=Sparkle
 )
 # Icônes affichées aussi par le client, hors inventaire : copiées dans UiIcons.luau sous un second nom
 declare -A UI_COPIES=([PetitePotion]=Potion [Parchemin]=Scroll [LanterneMineur]=Lantern)

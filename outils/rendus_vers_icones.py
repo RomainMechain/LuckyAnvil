@@ -76,14 +76,14 @@ def detourer(im):
     return sortie
 
 
-def cadrer(im):
+def cadrer(im, taille=TAILLE):
     boite = im.getbbox()
     objet = im.crop(boite)
-    utile = round(TAILLE * (1 - 2 * MARGE))
+    utile = round(taille * (1 - 2 * MARGE))
     echelle = utile / max(objet.size)
     objet = objet.resize((max(1, round(objet.width * echelle)), max(1, round(objet.height * echelle))), Image.LANCZOS)
-    icone = Image.new("RGBA", (TAILLE, TAILLE), (0, 0, 0, 0))
-    icone.paste(objet, ((TAILLE - objet.width) // 2, (TAILLE - objet.height) // 2), objet)
+    icone = Image.new("RGBA", (taille, taille), (0, 0, 0, 0))
+    icone.paste(objet, ((taille - objet.width) // 2, (taille - objet.height) // 2), objet)
     return icone
 
 

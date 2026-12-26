@@ -7,6 +7,7 @@
 -- Fenêtres : une seule ouverte à la fois (établi, livre, sac), avec un fond assombri qui la ferme au clic.
 -- Notifications : bandeau en haut pour les annonces du serveur, petits messages en bas pour le joueur.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -160,6 +161,7 @@ function UIController.close()
 	end
 	openWindow = nil
 	UIController.layers().overlay.Visible = false
+	GuiService.TouchControlsEnabled = true
 	for _, listener in windowListeners do
 		task.spawn(listener, nil)
 	end
@@ -175,6 +177,8 @@ function UIController.open(name: string)
 	end
 	openWindow = name
 	UIController.layers().overlay.Visible = true
+	-- Sur téléphone, le bouton de saut de Roblox passe devant les fenêtres et prendrait les appuis à leur place
+	GuiService.TouchControlsEnabled = false
 	if window.onOpen then
 		window.onOpen()
 	end

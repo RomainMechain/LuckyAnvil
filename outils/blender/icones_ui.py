@@ -179,7 +179,63 @@ def icone_enclume():
     return fini(m)
 
 
+def texte(m, cle, mot, ep, y, bord=0.0, k=2.0):
+    """Mot en relief dans la police des titres (Luckiest Guy), centré, debout face à la caméra."""
+    import bmesh
+    import bpy
+    from mathutils import Matrix
+    courbe = bpy.data.curves.new(mot, "FONT")
+    courbe.body = mot
+    courbe.font = bpy.data.fonts.load(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                   "../../assets/identite/LuckiestGuy-Regular.ttf"))
+    courbe.align_x, courbe.align_y = "CENTER", "CENTER"
+    courbe.size, courbe.extrude, courbe.offset = k, ep / 2, bord
+    courbe.bevel_depth, courbe.bevel_resolution = 0.04, 1
+    ob = bpy.data.objects.new(mot, courbe)
+    m.scene.collection.objects.link(ob)
+    bpy.context.view_layer.update()
+    bm = bmesh.new()
+    bm.from_mesh(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh())
+    bmesh.ops.transform(bm, matrix=Matrix.Translation((0, y, 0)) @ Matrix.Rotation(pi / 2, 4, "X"), verts=bm.verts)
+    bpy.data.objects.remove(ob)
+    return m.ajouter(bm, cle)
+
+
+def double_xp():
+    """« 2X » blanc cerné de violet devant une étoile dorée : le gamepass XP ×2."""
+    m = Modele("DoubleXp")
+    etoile = []
+    for k in range(10):
+        r = 1.8 if k % 2 == 0 else 1.08
+        etoile.append((r * sin(k * pi / 5), r * cos(k * pi / 5) + 0.12))
+    m.contour_extrude("Bronze", [(x * 1.1, (z - 0.12) * 1.1 + 0.12) for x, z in etoile], 0.3, y=0.45)
+    m.contour_extrude("Or", etoile, 0.4, y=0.3)
+    texte(m, "Tuile_violette", "2X", 0.36, 0.0, bord=0.13, k=3.1)
+    texte(m, "Fleur_blanche", "2X", 0.34, -0.28, k=3.1)
+    return fini(m)
+
+
+def boutique():
+    """Échoppe à auvent rayé, le symbole des boutiques Roblox."""
+    m = Modele("Boutique")
+    m.boite("Enduit", (2.3, 1.0, 1.5), (0, 0.1, 0.75), biseau=0.05)
+    m.boite("Bois_sombre", (2.5, 1.2, 0.2), (0, 0.1, 0.1), biseau=0.04)
+    m.boite("Bois_sombre", (0.66, 0.1, 1.12), (-0.62, -0.42, 0.72), biseau=0.03)
+    m.boite("Vitre", (0.98, 0.1, 0.66), (0.46, -0.42, 0.9), biseau=0.02)
+    m.boite("Bois_sombre", (1.16, 0.18, 0.12), (0.46, -0.45, 0.52), biseau=0.02)
+    # auvent : bandes inclinées terminées par des festons
+    n, l = 6, 0.48
+    for k in range(n):
+        x = (k - (n - 1) / 2) * l
+        cle = "Tuile_rouge" if k % 2 == 0 else "Fleur_blanche"
+        m.convexe(cle, [(x + s * l / 2 * e, y, z) for s in (-1, 1)
+                        for y, z, e in ((0.3, 2.3, 0.86), (0.3, 1.6, 0.86), (-0.95, 1.55, 1.0), (-0.95, 1.4, 1.0))])
+        m.cylindre(cle, l / 2, l / 2, 0, None, seg=16, debut=(x, -0.97, 1.42), fin=(x, -0.83, 1.42))
+    return fini(m)
+
+
 MODELES = {
+    "DoubleXp": double_xp, "Boutique": boutique,
     "PetitePotion": petite_potion, "PotionDeChance": grande_potion, "Parchemin": parchemin, "Sac": sac,
     "Piece": piece, "Trefle": icone_trefle, "Cadeau": cadeau, "Livre": livre, "Engrenage": engrenage,
     "Cloche": cloche, "Quete": quete, "Enclume": icone_enclume,
