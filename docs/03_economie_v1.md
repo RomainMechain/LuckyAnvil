@@ -96,7 +96,7 @@ Les pièces doivent toujours avoir un usage, sinon elles perdent leur intérêt.
 | Emplacement de vitrine en plus | 1 500 | Exposer un objet de plus dans le hub |
 | Cosmétiques de forge (effets d'étincelles, couleurs) | 3 000 à 15 000 | Purement visuel, pour les joueurs avancés |
 
-La potion de chance mineure (en pièces) est plus faible et plus courte que la potion vendue en Robux (×2 pendant 15 min) : le joueur gratuit goûte à l'effet, le joueur payant a la meilleure version.
+La potion de chance mineure (en pièces) est plus faible et plus courte que la potion vendue en Robux (+0,25 de chance pendant 15 min) : le joueur gratuit goûte à l'effet, le joueur payant a la meilleure version.
 
 ## Récompense quotidienne
 

@@ -4,6 +4,7 @@
 -- les attributs DepthsFloor, DepthsOil et DepthsMaxOil du joueur, et les messages du remote DepthsEvent.
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,9 +19,11 @@ local UI = script.Parent.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
 local C = require(UI:WaitForChild("Components"))
 local Cards = require(UI:WaitForChild("Cards"))
+local Flair = require(UI:WaitForChild("Flair"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local DepthsFx = require(script.Parent.Parent:WaitForChild("DepthsFx"))
 local CameraFeel = require(script.Parent.Parent:WaitForChild("CameraFeel"))
+local RobuxStore = require(script.Parent.Parent:WaitForChild("RobuxStore"))
 local AmbienceController = require(script.Parent:WaitForChild("AmbienceController"))
 local PopupController = require(script.Parent:WaitForChild("PopupController"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
@@ -58,6 +61,7 @@ local MOODS: { [string]: AmbienceController.Mood } = {
 local player = Players.LocalPlayer
 local actionRemote: RemoteFunction
 local eventRemote: RemoteEvent
+local relightRemote: RemoteFunction
 
 local DepthsController = {}
 
@@ -549,7 +553,205 @@ local function setCurtainText(title: string, color: Color3, subtitle: string, su
 	fadeText(curtainSub, 0, 0.15)
 end
 
+-- ===== Lanterne éteinte : remonter ou rallumer =====
+-- Les deux choix ont la même taille et disent exactement ce qu'on garde. Pas de compte à rebours : tout est en pause.
+
+local offer: Frame? = nil
+local refreshOffer: (() -> ())? = nil
+
+local function closeOffer()
+	if offer then
+		offer:Destroy()
+		offer, refreshOffer = nil, nil
+		UIController.setBusy(BUSY, false)
+		GuiService.TouchControlsEnabled = true
+	end
+end
+
+local function choicePanel(parent: Instance, x: number, icon: string, title: string, text: string, color: Color3): Frame
+	local box: Frame = C.new("Frame", {
+		BackgroundColor3 = Theme.Colors.Section,
+		Size = UDim2.fromOffset(400, 268),
+		Position = UDim2.fromOffset(x, 206),
+		Parent = parent,
+	}, { C.corner(24), C.stroke(4, color) })
+	local holder = C.new("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(92, 92),
+		Position = UDim2.fromOffset(14, 10),
+		Parent = box,
+	})
+	C.icon(holder, icon, title)
+	C.title(title, 30, color, {
+		Size = UDim2.new(1, -124, 0, 92),
+		Position = UDim2.fromOffset(114, 10),
+		TextWrapped = true,
+		Parent = box,
+	})
+	C.label({
+		Text = text,
+		TextSize = 21,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		Size = UDim2.new(1, -36, 0, 54),
+		Position = UDim2.fromOffset(18, 106),
+		Parent = box,
+	})
+	return box
+end
+
+local function showOffer(data: any)
+	closeOffer()
+	UIController.close()
+	UIController.setBusy(BUSY, true)
+	GuiService.TouchControlsEnabled = false -- le bouton de saut passerait devant
+	local shade: Frame = C.new("Frame", {
+		Name = "DepthsOffer",
+		BackgroundColor3 = Theme.Colors.Overlay,
+		BackgroundTransparency = 0.3,
+		Active = true,
+		Position = UDim2.fromOffset(-200, -200), -- déborde : couvre aussi les bords d'un téléphone à encoche
+		Size = UDim2.new(1, 400, 1, 400),
+		Parent = UIController.layers().popups,
+	})
+	offer = shade
+	local frame = C.new("Frame", {
+		BackgroundColor3 = Theme.Colors.Window,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(880, 502),
+		Parent = shade,
+	}, { C.corner(32), C.stroke(6, Theme.Colors.Orange) })
+	local scale: UIScale = C.new("UIScale", { Scale = 0.6, Parent = frame })
+	C.title("YOUR LANTERN WENT OUT", 46, Theme.Colors.Orange, {
+		Size = UDim2.new(1, -40, 0, 54),
+		Position = UDim2.fromOffset(20, 16),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = frame,
+	})
+	-- Ce qui est en jeu
+	local loot = C.new("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -40, 0, 78),
+		Position = UDim2.fromOffset(20, 78),
+		Parent = frame,
+	}, { C.list(Enum.FillDirection.Horizontal, 10, { HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+	for i, item in data.loot do
+		if i <= 9 then
+			C.tile({
+				size = UDim2.fromOffset(74, 74),
+				icon = item.icon,
+				name = item.name,
+				count = tostring(item.qty),
+				borderColor = item.color,
+				layoutOrder = i,
+				parent = loot,
+			})
+		end
+	end
+	C.label({
+		Text = `Floor {data.floor} · {if data.count > 0
+			then `{data.count} items in your satchel`
+			else "your satchel is empty"} · the expedition is paused, take your time`,
+		TextSize = 20,
+		TextColor3 = Theme.Colors.TextDim,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Size = UDim2.new(1, -40, 0, 28),
+		Position = UDim2.fromOffset(20, 166),
+		Parent = frame,
+	})
+
+	local asked = false
+	local function answer(useFlask: boolean)
+		if asked then
+			return
+		end
+		asked = true
+		local ok, accepted = pcall(relightRemote.InvokeServer, relightRemote, useFlask)
+		asked = false
+		if not ok or not accepted then
+			SoundController.play("Error")
+		end
+	end
+
+	local buttonSize, buttonPosition = UDim2.new(1, -36, 0, 86), UDim2.new(0, 18, 1, -100)
+	local up = choicePanel(
+		frame,
+		28,
+		UiIcons.Bag,
+		"CLIMB BACK UP",
+		if data.count > 0
+			then `You keep {data.kept} of your {data.count} items. The others stay in the dark.`
+			else "Your satchel is empty: you have nothing to lose.",
+		Theme.Colors.Green
+	)
+	C.button({
+		text = "GO UP",
+		color = Theme.Colors.Green,
+		size = buttonSize,
+		position = buttonPosition,
+		textSize = 36,
+		depth = 8,
+		onClick = function()
+			answer(false)
+		end,
+		parent = up,
+	})
+
+	local seconds = DepthsRules.secondsLeft(Depths.Flask.Oil, data.floor)
+	local relit = choicePanel(
+		frame,
+		452,
+		UiIcons.OilFlask,
+		"RELIGHT IT HERE",
+		`{if data.count > 0 then "Keep everything" else "Keep exploring"}, with {ClientState.formatDuration(seconds)} more of light. Once per trip.`,
+		Theme.Colors.Yellow
+	)
+	local button, face = C.button({
+		color = Theme.Colors.Yellow,
+		size = buttonSize,
+		position = buttonPosition,
+		depth = 8,
+		onClick = function()
+			if data.flasks > 0 then
+				answer(true)
+			else
+				RobuxStore.buy("Products", Depths.Flask.Id)
+			end
+		end,
+		parent = relit,
+	})
+	local label = C.title("", 36, Theme.Colors.Text, {
+		Size = UDim2.fromScale(1, 1),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		Parent = face,
+	})
+	refreshOffer = function()
+		if data.flasks > 0 then
+			label.Text = `USE A FLASK ({data.flasks})`
+			return
+		end
+		local price = RobuxStore.price("Products", Depths.Flask.Id)
+		local buyable = RobuxStore.status("Products", Depths.Flask.Id) == "Buy"
+		C.setButtonColor(button, if buyable then Theme.Colors.Yellow else Theme.Colors.Tile)
+		label.Text = if not buyable
+			then "NOT AVAILABLE"
+			elseif price then `{RobuxStore.Robux} {price.now}`
+			else "GET A FLASK"
+	end
+	if refreshOffer then
+		refreshOffer()
+	end
+	TweenService:Create(
+		scale,
+		TweenInfo.new(if Flair.still() then 0 else 0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Scale = 1 }
+	):Play()
+	SoundController.play("Bell", nil, nil, 0.7)
+end
+
 local function closeCurtain(dark: boolean)
+	closeOffer()
 	curtain.Visible = true
 	UIController.close()
 	setCurtainText("", Theme.Colors.Text, "", Theme.Colors.Text)
@@ -595,8 +797,8 @@ local function showRecap(data: any)
 		BackgroundColor3 = Theme.Colors.Overlay,
 		BackgroundTransparency = 0.45,
 		Active = true,
-		Position = UDim2.fromOffset(0, -100),
-		Size = UDim2.new(1, 0, 1, 200),
+		Position = UDim2.fromOffset(-200, -200), -- déborde : couvre aussi les bords d'un téléphone à encoche
+		Size = UDim2.new(1, 400, 1, 400),
 		Parent = UIController.layers().popups,
 	})
 	local frame = C.new("Frame", {
@@ -664,6 +866,9 @@ local function showRecap(data: any)
 	end
 	if data.recordCoins > 0 then
 		table.insert(lines, `<font color="#2fe0c8">NEW RECORD! +{data.recordCoins} coins</font>`)
+	end
+	if data.flasks > 0 then
+		table.insert(lines, `<font color="#ff9f43">+{data.flasks} Oil Flask</font>`)
 	end
 	if data.lostCount > 0 then
 		table.insert(
@@ -764,6 +969,13 @@ local HANDLERS: { [string]: (data: any) -> () } = {
 		local root = rootPart()
 		DepthsFx.knockback(Vector3.new(data.x, if root then root.Position.Y else 0, data.z))
 	end,
+	LightsOut = showOffer,
+	Relit = function()
+		closeOffer()
+		warned = false
+		SoundController.play("Reveal")
+		UIController.toast("Your lantern burns again! Find the rope in time.", Theme.Colors.Yellow)
+	end,
 	GuardianDown = function(data)
 		local model = data.guardian
 		local root = rootPart()
@@ -839,7 +1051,7 @@ local function updateRun()
 	oilFill.BackgroundColor3 = if low then Theme.Colors.Red else Theme.Colors.Orange
 	oilLabel.Text = ClientState.formatDuration(DepthsRules.secondsLeft(oil, floor))
 	oilScale.Scale = if low then 1 + math.abs(math.sin(os.clock() * 5)) * 0.14 else 1
-	if low and not warned then
+	if low and oil > 0 and not warned and not offer then
 		warned = true
 		SoundController.play("Bell")
 		UIController.toast("Your lantern is dying! Find the rope.", Theme.Colors.Red)
@@ -905,6 +1117,7 @@ function DepthsController:Init()
 	local remotes = ReplicatedStorage:WaitForChild("Remotes")
 	actionRemote = remotes:WaitForChild("DepthsAction") :: RemoteFunction
 	eventRemote = remotes:WaitForChild("DepthsEvent") :: RemoteEvent
+	relightRemote = remotes:WaitForChild("DepthsRelight") :: RemoteFunction
 	buildWindow()
 	buildHud()
 	buildCurtain()
@@ -926,6 +1139,11 @@ function DepthsController:Start()
 	ClientState.onChanged(function()
 		if UIController.isOpen(WINDOW) then
 			refreshWindow()
+		end
+	end)
+	RobuxStore.onChanged(function()
+		if refreshOffer then
+			refreshOffer()
 		end
 	end)
 	CollectionService:GetInstanceAddedSignal("DepthsEntrance"):Connect(setupEntrance)

@@ -76,6 +76,19 @@ local List: { Entry } = {
 		proof = "Odds",
 		thanks = "Everyone here is luckier, and they know it's thanks to you!",
 	},
+	{
+		kind = "Products",
+		key = "OilFlask",
+		title = "OIL\nFLASK",
+		pitch = "Lantern out in the Depths? Relight it on the spot and keep all your loot. Once per trip.",
+		ribbon = "DEPTHS",
+		icon = "OilFlask",
+		sparkle = Color3.fromHex("#ffe9a0"),
+		light = Color3.fromHex("#6d7bd1"),
+		dark = Color3.fromHex("#1f1a4d"),
+		wide = false,
+		thanks = "It relights your lantern in the Depths, once per trip.",
+	},
 }
 
 local ByKey: { [string]: Entry } = {}

@@ -72,6 +72,15 @@ return function(check: Check)
 	-- Record
 	check(DepthsRules.recordCoins(0, 2) == Depths.RecordCoins * 3, "Profondeurs : pièces des étages 1 et 2")
 	check(DepthsRules.recordCoins(4, 3) == 0, "Profondeurs : rien sans nouveau record")
+	check(DepthsRules.recordFlasks(0, 4) == 0, "Profondeurs : pas de fiole avant l'étage 5")
+	check(DepthsRules.recordFlasks(4, 5) == 1, "Profondeurs : une fiole au record de l'étage 5")
+	check(DepthsRules.recordFlasks(5, 9) == 0, "Profondeurs : la même fiole n'est pas redonnée")
+	check(DepthsRules.recordFlasks(3, 11) == 2, "Profondeurs : deux paliers d'un coup")
+	check(DepthsRules.recordFlasks(12, 6) == 0, "Profondeurs : rien sans record")
+	check(
+		DepthsRules.secondsLeft(Depths.Flask.Oil, 10) > 45,
+		"Profondeurs : une fiole laisse le temps de remonter, même en bas"
+	)
 
 	-- Tirages
 	local pures = { 0, 0 }

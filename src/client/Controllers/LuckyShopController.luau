@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
 local Consumables = require(Config:WaitForChild("Consumables"))
+local Depths = require(Config:WaitForChild("Depths"))
 local LuckyShop = require(Config:WaitForChild("LuckyShop"))
 local Monetization = require(Config:WaitForChild("Monetization"))
 local Rarities = require(Config:WaitForChild("Rarities"))
@@ -356,6 +357,10 @@ local function pitchOf(card: Card, status: RobuxStore.Status): string
 			local minutes = product.serverLuck.seconds // 60
 			return `Active for {ClientState.formatDuration(remaining)}, thanks to {by}! Another one adds {minutes} minutes.`
 		end
+	end
+	-- Honnête avant l'achat : la fiole ne sert à rien tant que les Profondeurs sont fermées
+	if entry.key == Depths.Flask.Id and ClientState.level("Miner") < Depths.RequiredMinerLevel then
+		return `{entry.pitch} The Depths open at Miner level {Depths.RequiredMinerLevel}.`
 	end
 	local potion = product and product.consumable and Consumables.ById[product.consumable]
 	if potion and potion.durationSeconds then

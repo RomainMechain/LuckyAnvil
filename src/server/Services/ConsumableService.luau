@@ -73,7 +73,7 @@ function ConsumableService.use(player: Player, id: unknown): UseResult
 		return { status = "NotOwned" }
 	end
 	if not consumable.usable then
-		return { status = "NotUsable", message = `{consumable.name}: coming soon!` }
+		return { status = "NotUsable", message = "Keep it for the Depths: it relights your lantern." }
 	end
 
 	local message = `{consumable.name} activated!`
@@ -94,8 +94,8 @@ function ConsumableService.use(player: Player, id: unknown): UseResult
 end
 
 -- Donne un consommable acheté : une potion est bue tout de suite ; si une potion plus forte est déjà active,
--- elle va dans le sac (rien n'est perdu). Renvoie le message à afficher au joueur.
-function ConsumableService.grantAndUse(profile: DataService.Profile, id: string): string
+-- elle va dans le sac (rien n'est perdu). Renvoie le message à afficher au joueur, s'il y en a un.
+function ConsumableService.grantAndUse(profile: DataService.Profile, id: string): string?
 	local consumable = Consumables.ById[id]
 	assert(consumable, `Consommable inconnu : {id}`)
 	if consumable.kind == "LuckPotion" and consumable.usable then
@@ -105,6 +105,9 @@ function ConsumableService.grantAndUse(profile: DataService.Profile, id: string)
 		end
 	end
 	DataService.addConsumable(profile, id, 1)
+	if consumable.kind == "OilFlask" then
+		return nil -- achetée en pleine expédition, elle sert aussitôt : « ajoutée au sac » serait faux
+	end
 	return `{consumable.name} added to your bag.`
 end
 

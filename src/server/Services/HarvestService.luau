@@ -45,6 +45,7 @@ export type Rules = {
 	hp: number?, -- PV propres (sinon ceux de la ressource)
 	variant: string?, -- variante imposée (sinon tirage)
 	owner: Player?, -- nœud privé : lui seul le frappe et en voit les effets, sans condition de zone ni de sac
+	frozen: (() -> boolean)?, -- nœud privé : vrai tant que les coups ne comptent pas (expédition en pause)
 	weapon: boolean?, -- se frappe avec l'arme (gardien)
 	extraYield: number?, -- unités en plus
 	store: ((id: string, qty: number) -> ())?, -- où va la récolte (sac du joueur par défaut)
@@ -378,7 +379,7 @@ end
 local function allowed(player: Player, profile: DataService.Profile, node: Node): (boolean, boolean)
 	local rules = node.rules
 	if rules and rules.owner then
-		return rules.owner == player, true
+		return rules.owner == player and not (rules.frozen and rules.frozen()), true
 	end
 	local zoneId = node.resource.zone
 	return not zoneId or ProgressionService.hasZoneAccess(profile, zoneId),

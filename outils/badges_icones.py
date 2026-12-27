@@ -1,4 +1,5 @@
-"""Images des badges Roblox (assets/badges/, 512x512), à partir des icônes de assets/icones_ui/.
+"""Images des badges (assets/badges/) et des articles de la boutique (assets/boutique/) pour le Creator Hub, en 512x512,
+à partir des icônes de assets/icones_ui/.
 
 Roblox recadre l'image en cercle : tout l'important tient dans l'anneau. Les noms de fichiers sont les ids de
 src/shared/Config/Badges.luau. Aucune recette cachée ne doit apparaître ici : les badges sont publics.
@@ -25,6 +26,13 @@ BADGES = {
     "Legendary": ("HacheDeGuerreEnFer", "#ffe38a", "#c96a00", 335, 0),
     "Loyal": ("Cadeau", "#c6ffb0", "#2fa83f", 315, 0),
     "GreatAnvil": ("Enclume", "#c9fff6", "#12a99b", 335, 0),
+}
+
+# Articles en Robux, aux couleurs de leur carte (src/shared/Config/LuckyShop.luau)
+ARTICLES = {
+    "BigBag": ("GrandSac", "#ffc46b", "#e0601a", 335, 0),
+    "ServerLuck": ("ChanceServeur", "#ffb3e6", "#7a22b8", 335, 0),
+    "OilFlask": ("Huile", "#9aa6f0", "#1f1a4d", 325, 0),
 }
 
 # Métal teinté de la couleur de rareté, comme les objets forgés en jeu
@@ -88,7 +96,8 @@ def teinter(objet, couleur):
 
 
 def badge(nom):
-    icone, clair, bord, taille, angle = BADGES[nom]
+    dossier = "badges" if nom in BADGES else "boutique"
+    icone, clair, bord, taille, angle = (BADGES | ARTICLES)[nom]
     n = TAILLE * K
     c = n // 2
     im = fond(rvb(clair), rvb(bord))
@@ -118,10 +127,10 @@ def badge(nom):
     d.ellipse((-K, -K, n + K, n + K), outline=NUIT, width=20 * K)
     r = c - 18 * K
     d.ellipse((c - r, c - r, c + r, c + r), outline=rvb(clair), width=7 * K)
-    im.resize((TAILLE, TAILLE), Image.LANCZOS).save(f"assets/badges/{nom}.png", optimize=True)
-    print("badge :", nom)
+    im.resize((TAILLE, TAILLE), Image.LANCZOS).save(f"assets/{dossier}/{nom}.png", optimize=True)
+    print(dossier, ":", nom)
 
 
 if __name__ == "__main__":
-    for nom in sys.argv[1:] or BADGES:
+    for nom in sys.argv[1:] or BADGES | ARTICLES:
         badge(nom)

@@ -14,10 +14,10 @@ export type Consumable = {
 	id: string,
 	name: string,
 	description: string,
-	kind: "LuckPotion" | "HintScroll",
+	kind: "LuckPotion" | "HintScroll" | "OilFlask",
 	luckBonus: number?, -- LuckPotion
 	durationSeconds: number?, -- LuckPotion
-	usable: boolean, -- false : se garde dans le sac, effet codé plus tard
+	usable: boolean, -- false : se garde dans le sac et sert ailleurs (fiole d'huile : dans les Profondeurs)
 }
 
 local list: { Consumable } = {
@@ -45,6 +45,13 @@ local list: { Consumable } = {
 		description = "Reveals one ingredient of a secret recipe. Check your Recipe Book!",
 		kind = "HintScroll",
 		usable = true,
+	},
+	{
+		id = "OilFlask",
+		name = "Oil Flask",
+		description = "Lantern out in the Depths? Relight it on the spot and keep all your loot. Once per trip.",
+		kind = "OilFlask",
+		usable = false,
 	},
 }
 

@@ -5,6 +5,7 @@
 -- au bout, trois portes (filon, gardien, mystère) et une corde. L'huile baisse sans arrêt, plus vite en bas.
 --   Remonter par la corde : tout le butin est gardé.
 --   Lanterne éteinte, mort ou déconnexion : la moitié du butin est perdue, jamais ce que le joueur avait avant.
+--   Lanterne éteinte avec une fiole d'huile (gagnée ou achetée) : le joueur peut la rallumer sur place, une fois.
 -- Le butin attend dans le profil (profile.depths.satchel) et n'entre dans le sac qu'à la fin.
 --
 -- Le client ne décide rien : il demande à descendre (remote DepthsAction), le serveur suit sa position pour les portes
@@ -21,6 +22,7 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Depths = require(Config:WaitForChild("Depths"))
 local Economy = require(Config:WaitForChild("Economy"))
+local Monetization = require(Config:WaitForChild("Monetization"))
 local Resources = require(Config:WaitForChild("Resources"))
 local Villagers = require(Config:WaitForChild("Villagers"))
 local DepthsLayout = require(Shared:WaitForChild("DepthsLayout"))
@@ -48,6 +50,7 @@ local ENTRANCE_TAG = "DepthsEntrance"
 local WELL_SEARCH = 60
 local ANNOUNCE_FLOOR = 5 -- record personnel annoncé dans le chat à partir de cet étage
 local RECORD_COLOR = Color3.fromRGB(110, 235, 225)
+local FLASK = Depths.Flask.Id
 
 type Run = {
 	player: Player,
@@ -65,6 +68,8 @@ type Run = {
 	over: boolean,
 	room: DepthsRooms.Room?,
 	safeUntil: number, -- après un coup
+	refills: number, -- fioles d'huile utilisées
+	choice: { ends: number, buying: boolean }?, -- lanterne éteinte : tout est en pause, le joueur choisit
 	lantern: Model?,
 	connections: { RBXScriptConnection },
 }
@@ -241,6 +246,10 @@ local function finish(run: Run, reason: "Climb" | "Dark")
 	end
 	run.over = true
 	local player, profile = run.player, run.profile
+	if run.choice then
+		run.choice = nil
+		TrackingService.relightChoice(player, run.floor, "Climb")
+	end
 	local seconds = os.clock() - run.startedAt
 	local kept, lost, coins = settle(profile, reason == "Climb")
 	local previous = profile.depths.best
@@ -250,6 +259,10 @@ local function finish(run: Run, reason: "Climb" | "Dark")
 	profile.depths.runs += 1
 	if recordCoins > 0 then
 		DataService.addCoins(profile, recordCoins, "Gameplay", "DepthsRecord")
+	end
+	local flasks = DepthsRules.recordFlasks(previous, run.floor)
+	if flasks > 0 then
+		DataService.addConsumable(profile, FLASK, flasks)
 	end
 	DataService.markDirty(profile)
 	TrackingService.expedition(player, run.floor, reason, seconds, ProgressionService.getLevel(profile, "Miner"))
@@ -277,6 +290,7 @@ local function finish(run: Run, reason: "Climb" | "Dark")
 		best = profile.depths.best,
 		record = record,
 		recordCoins = recordCoins,
+		flasks = flasks,
 		seconds = seconds,
 		kept = lootView(kept),
 		lostCount = DepthsRules.count(lost),
@@ -286,6 +300,58 @@ local function finish(run: Run, reason: "Climb" | "Dark")
 		AnnounceService.chat(`{player.DisplayName} reached floor {run.floor} of the Depths!`, RECORD_COLOR)
 	end
 	print(`[Profondeurs] {player.Name} : {reason}, étage {run.floor}, {math.floor(seconds)} s`)
+end
+
+-- ===== Lanterne éteinte : rallumer ou remonter =====
+-- Le choix est en pause : ni coups, ni récolte, ni portes. Une fiole achetée passe toujours par le sac du joueur
+-- (ConsumableService) : si l'achat arrive trop tard, elle y reste pour la prochaine descente.
+
+local function flasksOf(run: Run): number
+	return DataService.getConsumable(run.profile, FLASK)
+end
+
+local function canRelight(run: Run): boolean
+	if run.refills >= Depths.Flask.PerRun or not rootOf(run.player) then
+		return false
+	end
+	-- Sans fiole, l'achat n'est proposé que s'il y a quelque chose à sauver
+	return flasksOf(run) > 0 or (Monetization.Products.OilFlask.id ~= 0 and next(run.profile.depths.satchel) ~= nil)
+end
+
+local function offerRelight(run: Run)
+	local flasks = flasksOf(run)
+	run.busy = true
+	run.choice = { ends = os.clock() + Depths.Flask.ChoiceSeconds, buying = flasks == 0 }
+	local satchel = run.profile.depths.satchel
+	send(run, "LightsOut", {
+		floor = run.floor,
+		loot = lootView(satchel),
+		count = DepthsRules.count(satchel),
+		kept = DepthsRules.count(DepthsRules.keepHalf(satchel, valueOf)),
+		flasks = flasks,
+	})
+end
+
+local function relight(run: Run)
+	local choice = run.choice
+	if not choice or run.over or flasksOf(run) < 1 then
+		return
+	end
+	DataService.addConsumable(run.profile, FLASK, -1)
+	run.refills += 1
+	run.choice = nil
+	run.busy = false
+	run.safeUntil = os.clock() + Depths.Flask.Grace
+	setOil(run, Depths.Flask.Oil)
+	TrackingService.relightChoice(run.player, run.floor, if choice.buying then "Bought" else "Owned")
+	send(run, "Relit")
+	print(`[Profondeurs] {run.player.Name} rallume sa lanterne, étage {run.floor}`)
+end
+
+local function waitChoice(run: Run)
+	while run.choice and not run.over do
+		task.wait(TICK)
+	end
 end
 
 -- ===== Dangers : zones annoncées au sol =====
@@ -366,6 +432,7 @@ local function guardianLoop(run: Run, room: DepthsRooms.Room, guardian: Model)
 	local previous: string? = nil
 	task.wait(Depths.Guardian.FirstAttack)
 	while active(run, room) and guardian:GetAttribute("Alive") do
+		waitChoice(run)
 		local root = rootOf(run.player)
 		if root then
 			local attack = DepthsRules.pickAttack(floor, previous, nextNumber)
@@ -409,6 +476,9 @@ local function setupGuardian(run: Run, room: DepthsRooms.Room)
 	HarvestService.addSpecialNode(guardian, {
 		hp = DepthsRules.guardianHp(run.floor),
 		owner = run.player,
+		frozen = function()
+			return run.choice ~= nil
+		end,
 		weapon = true,
 		variant = "Normal",
 		onBroken = function()
@@ -452,6 +522,7 @@ local function rockfall(run: Run, room: DepthsRooms.Room, chest: Model)
 	end
 	task.wait(0.8)
 	for _ = 1, Depths.Trap.Waves do
+		waitChoice(run)
 		local root = rootOf(run.player)
 		if not active(run, room) then
 			return
@@ -595,6 +666,9 @@ local function placeNodes(run: Run, room: DepthsRooms.Room, kind: Depths.DoorKin
 			left += 1
 			HarvestService.addSpecialNode(node, {
 				owner = run.player,
+				frozen = function()
+					return run.choice ~= nil
+				end,
 				variant = DepthsRules.variant(
 					run.floor,
 					effects.pureNodeChanceMult,
@@ -709,14 +783,30 @@ local function crossedDoor(run: Run, position: Vector3): DepthsRooms.Door?
 end
 
 local function step(run: Run, dt: number)
-	if run.busy or run.over then
+	if run.over then
+		return
+	end
+	local choice = run.choice
+	if choice then
+		if choice.buying and flasksOf(run) > 0 then
+			relight(run) -- la fiole achetée vient d'arriver
+		elseif os.clock() > choice.ends then
+			task.spawn(finish, run, "Dark")
+		end
+		return
+	end
+	if run.busy then
 		return
 	end
 	if os.clock() - run.enteredAt > Depths.MinRoomSeconds then
 		setOil(run, run.oil - DepthsRules.burnPerSecond(run.floor) * dt)
 	end
 	if run.oil <= 0 then
-		task.spawn(finish, run, "Dark")
+		if canRelight(run) then
+			offerRelight(run)
+		else
+			task.spawn(finish, run, "Dark")
+		end
 		return
 	end
 	local root = rootOf(run.player)
@@ -773,6 +863,8 @@ function DepthsService.start(player: Player, oil: number, floor: number, kind: D
 		over = false,
 		room = nil,
 		safeUntil = 0,
+		refills = 0,
+		choice = nil,
 		lantern = nil,
 		connections = {},
 	}
@@ -899,11 +991,13 @@ local function checkGift(player: Player, profile: DataService.Profile)
 	end
 	depths.gift = true
 	DataService.addStack(profile, Depths.LanternId, 1)
+	DataService.addConsumable(profile, FLASK, 1)
 	AnnounceService.popup(player, "Say", {
 		speaker = "Bram",
 		lines = {
 			"You're strong enough now. See the old well, next to the forge? It goes down... way down.",
 			"Take this lantern. When its oil runs out, you drop half of what you found. So climb back in time!",
+			"And here's an oil flask, just in case. It relights your lantern once.",
 		},
 		modal = false,
 	})
@@ -927,6 +1021,19 @@ function DepthsService:Init()
 	local action = remotes:WaitForChild("DepthsAction") :: RemoteFunction
 	action.OnServerInvoke = function(player: Player, stackId: unknown)
 		return enter(player, stackId)
+	end
+	local relightRemote = remotes:WaitForChild("DepthsRelight") :: RemoteFunction
+	relightRemote.OnServerInvoke = function(player: Player, useFlask: unknown): boolean
+		local run = runs[player]
+		if not run or not run.choice or run.over then
+			return false
+		end
+		if useFlask == true then
+			relight(run) -- vérifie qu'il en a une
+			return run.choice == nil
+		end
+		task.spawn(finish, run, "Dark")
+		return true
 	end
 	DataService.onDirty(function(player)
 		task.defer(onProfile, player)

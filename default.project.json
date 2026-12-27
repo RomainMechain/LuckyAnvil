@@ -41,6 +41,9 @@
         "DepthsAction": {
           "$className": "RemoteFunction"
         },
+        "DepthsRelight": {
+          "$className": "RemoteFunction"
+        },
         "DepthsEvent": {
           "$className": "RemoteEvent"
         },

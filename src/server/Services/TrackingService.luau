@@ -3,7 +3,7 @@
 --   Funnel  : où les nouveaux joueurs abandonnent (étapes de l'histoire, dans l'ordre) ;
 --   Economy : d'où viennent les pièces et où elles partent ;
 --   Custom  : ItemForged, SecretFound, Experiment, NodeBroken, VeinBroken, QuestSeconds, Expedition,
---             ExpeditionSeconds, InvitedJoin, FriendsMet.
+--             ExpeditionSeconds, RelightChoice, InvitedJoin, FriendsMet.
 -- Roblox compte déjà les visites, la durée de jeu, le retour des joueurs et les ventes : rien à refaire ici.
 --
 -- Ne dépend d'aucun service : les autres l'appellent. Une mesure ratée ne doit jamais gêner le jeu (pcall).
@@ -145,6 +145,11 @@ end
 function TrackingService.expedition(player: Player, floor: number, reason: string, seconds: number, level: number)
 	custom(player, "Expedition", floor, `End - {reason}`, levelField(level))
 	custom(player, "ExpeditionSeconds", math.floor(seconds + 0.5), `Floor - {floor}`)
+end
+
+-- Lanterne éteinte : ce que choisit le joueur (Bought, Owned ou Climb)
+function TrackingService.relightChoice(player: Player, floor: number, choice: string)
+	custom(player, "RelightChoice", floor, `Choice - {choice}`)
 end
 
 -- Joueur arrivé grâce à l'invitation d'un autre

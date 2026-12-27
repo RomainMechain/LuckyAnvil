@@ -39,6 +39,17 @@ local Depths = {
 	GuardianOil = 0.2, -- rendue par un gardien vaincu
 	ChestOil = 0.15,
 
+	-- ===== Fiole d'huile : lanterne éteinte, la rallumer sur place au lieu de remonter =====
+	-- Se gagne (cadeau de Bram, records) ou s'achète en Robux (Monetization.Products.OilFlask).
+	Flask = {
+		Id = "OilFlask", -- Config/Consumables
+		Oil = 0.5, -- part de réservoir rendue
+		PerRun = 1, -- une seule relance par expédition : on ne paie pas en boucle, et les records gardent un sens
+		Grace = 3, -- secondes d'invulnérabilité en reprenant
+		ChoiceSeconds = 120, -- l'expédition est en pause ; sans réponse au bout de ce temps, le joueur remonte
+		GiftEvery = 5, -- une fiole offerte à chaque record multiple de 5 étages
+	},
+
 	-- ===== Étages =====
 	Themes = {
 		{ id = "Caves", name = "The Old Caves", fromFloor = 1, color = Color3.fromRGB(255, 196, 120) },

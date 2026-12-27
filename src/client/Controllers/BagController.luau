@@ -20,6 +20,7 @@ local LuckyShopController = require(script.Parent:WaitForChild("LuckyShopControl
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local RecipeBookController = require(script.Parent:WaitForChild("RecipeBookController"))
 local Config = ReplicatedStorage:WaitForChild("Config")
+local Consumables = require(Config:WaitForChild("Consumables"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
 
@@ -705,18 +706,22 @@ local function showMaterial(state: ClientState.State, stack: ClientState.Stack)
 end
 
 local function showBoost(consumable: ClientState.Consumable)
+	local kind = Consumables.ById[consumable.id].kind
 	local top = Cards.art(detail, {
 		icon = consumable.icon,
 		name = consumable.name,
 		colorKey = consumable.id,
-		color = if consumable.id == "HintScroll" then Theme.Colors.Purple else Theme.Colors.Green,
+		color = if kind == "HintScroll"
+			then Theme.Colors.Purple
+			elseif kind == "OilFlask" then Theme.Colors.Orange
+			else Theme.Colors.Green,
 		kind = "BOOST",
 	})
 	local rows = detailList(top, 100)
 	Cards.stat(rows, 1, "You have", tostring(consumable.qty), Theme.Colors.Yellow)
 	Cards.box(rows, 2, nil, consumable.description, Theme.Colors.Text)
 	local bonus, remaining = ClientState.luckBoost()
-	if remaining > 0 and consumable.id ~= "HintScroll" then
+	if remaining > 0 and kind == "LuckPotion" then
 		Cards.box(
 			rows,
 			3,
@@ -726,11 +731,11 @@ local function showBoost(consumable: ClientState.Consumable)
 		)
 	end
 	C.button({
-		text = if consumable.usable then "USE" else "SOON",
+		text = if consumable.usable then "USE" else "FOR THE DEPTHS",
 		color = if consumable.usable then Theme.Colors.Green else Theme.Colors.Tile,
 		size = UDim2.new(1, -28, 0, 76),
 		position = UDim2.new(0, 14, 1, -88),
-		textSize = 36,
+		textSize = if consumable.usable then 36 else 26,
 		onClick = if consumable.usable
 			then function()
 				useBoost(consumable)

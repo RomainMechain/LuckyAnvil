@@ -116,11 +116,12 @@ src/
 - [x] Mesures (`TrackingService`) : entonnoir des nouveaux joueurs, pièces, objets forgés, secrets. Ne jamais renuméroter les étapes après publication ; tout `DataService.addCoins` donne sa source
 - [x] Premières minutes resserrées (`serverstorage/Quests`) et premier objet Rare garanti (`Economy.Craft.FirstItemRarity`)
 
-- [x] Les Profondeurs, expédition sous le vieux puits : `DepthsService` (déroulement), `serverstorage/DepthsRooms` (salles), `Shared/DepthsLayout` et `Shared/DepthsRules` (plans et règles, fonctions pures), `Config/Depths`, `DepthsController` et `client/DepthsFx`. Jamais de Robux dans ce mode
+- [x] Les Profondeurs, expédition sous le vieux puits : `DepthsService` (déroulement), `serverstorage/DepthsRooms` (salles), `Shared/DepthsLayout` et `Shared/DepthsRules` (plans et règles, fonctions pures), `Config/Depths`, `DepthsController` et `client/DepthsFx`
 
 - [x] Jouer entre amis : bouton INVITE (`FriendsController`) et bonus d'XP par ami présent (`FriendService`, `Economy.Friends`), jamais de bonus de chance
 - [x] Boutique Robux LUCKY SHOP (`LuckyShopController`, `Config/LuckyShop` : une fiche par article, `client/RobuxStore` : prix réels et achats, `UI/Flair` : reflets et rayons). Les commandes tactiles de Roblox sont cachées tant qu'une fenêtre est ouverte (`UIController`)
 - [x] Grand sac (gamepass BigBag, taille du sac ×2) et chance de serveur (`ServerLuckService`, `Shared/ServerLuck` : +0,25 pour tous pendant 10 min)
+- [x] Fiole d'huile (`Config/Depths.Flask`, `DepthsRelight`) : lanterne éteinte, expédition en pause, remonter ou rallumer. Garde-fous à garder : une relance par expédition, choix gratuit aussi visible que le payant, pas de compte à rebours
 - [x] Badges Roblox (`AchievementService`, `Config/Badges`) : buts lus dans le profil, images générées par `outils/badges_icones.py`, ids remplis par `outils/badges_ids.sh`
 
 Tests à plusieurs joueurs simulés, sans personne : `src/server/Dev/MultiTest.server.luau` (`"Multi"` à 3 joueurs, `"Tutorial"` pour un nouveau joueur, `"Depths"` pour les Profondeurs), à lancer depuis la barre de commande. À relancer après tout changement de la récolte, de la forge, des quêtes ou du filon ancien.

@@ -657,7 +657,30 @@ local function depths()
 	task.wait(0.3)
 	check(rope ~= nil and rope.Enabled and satchel() >= Depths.Guardian.OreMin, `butin du gardien ({satchel()})`)
 
-	-- 6. Lanterne éteinte : la moitié du butin, rien de plus
+	-- 6. Lanterne éteinte avec la fiole de Bram : pause, puis on repart sans rien perdre
+	local flask = Depths.Flask.Id
+	local function flasks(): number
+		return DataService.getConsumable(profileOf(player), flask)
+	end
+	check(flasks() == 1, "Bram offre une fiole d'huile")
+	local loaded = satchel()
+	give(player, "!oil 0")
+	check(
+		untilTrue(4, function()
+			return (ask(player, "depths").LightsOut or 0) == 1
+		end),
+		"lanterne éteinte : le choix est proposé"
+	)
+	task.wait(1.5)
+	check(floor() == 3 and satchel() == loaded, "l'expédition attend la réponse")
+	check(ask(player, "invoke", "DepthsRelight", true) == true, "fiole acceptée")
+	task.wait(0.3)
+	check(flasks() == 0 and floor() == 3 and satchel() == loaded, "fiole consommée, butin intact")
+	check(oil() > Depths.Flask.Oil - 0.05 and oil() <= Depths.Flask.Oil, `demi-réservoir ({oil()})`)
+	check(ask(player, "invoke", "DepthsRelight", true) == false, "rien à rallumer : demande refusée")
+
+	-- Seconde extinction : plus de relance, même avec une fiole. La moitié du butin, rien de plus
+	give(player, `!give {flask} 1`)
 	local before, half = bag(), math.ceil(satchel() / 2)
 	give(player, "!oil 0")
 	check(
@@ -667,6 +690,22 @@ local function depths()
 		"lanterne éteinte : fin de l'expédition"
 	)
 	check(bag() - before == half, `la moitié est gardée ({bag() - before} sur {half} attendus)`)
+	check(flasks() == 1, "une seule relance par expédition")
+
+	-- Refuser la relance : fin normale, la fiole reste
+	task.wait(1)
+	give(player, "!depths 2")
+	untilTrue(8, function()
+		return floor() == 2
+	end)
+	task.wait(1)
+	give(player, "!oil 0")
+	task.wait(1)
+	check(ask(player, "invoke", "DepthsRelight", false) == true, "remontée choisie")
+	check(untilTrue(8, function()
+		return floor() == nil
+	end) and flasks() == 1, "retour au village, fiole gardée")
+	give(player, `!give {flask} -1`)
 
 	-- 7. Les trois mystères
 	for _, mystery in { "Treasure", "Mural", "Trap" } do

@@ -71,7 +71,17 @@ Expédition en solo de 3 à 5 minutes, sous le vieux puits du village. Elle s'ou
 
 **Le butin** va dans une sacoche à part et n'entre dans le sac qu'au retour, même au-delà de sa taille. Le record de profondeur est sauvegardé et rapporte des pièces à chaque nouvel étage atteint.
 
-**Pas de Robux ici** : ni lanterne payante, ni seconde chance payante. Payer pour ne pas perdre serait vécu comme un piège.
+**Lanterne éteinte : la fiole d'huile.** Quand la lanterne s'éteint (temps écoulé ou coups du gardien), tout se met en pause et le joueur choisit : remonter avec la moitié du butin, ou rallumer la lanterne sur place avec une fiole (demi-réservoir, butin intact). La fiole se gagne (une offerte par Bram avec la première lanterne, une à chaque record multiple de 5 étages) ou s'achète en Robux, au moment du choix ou dans la boutique.
+
+Payer pour ne pas perdre peut vite être vécu comme un piège. Les garde-fous ne se négocient donc pas :
+
+- **une seule relance par expédition**, gratuite ou payante : on ne paie jamais en boucle, et les records gardent un sens ;
+- le choix gratuit est aussi grand et aussi visible que le choix payant, et chacun dit exactement ce qu'on garde ;
+- aucun compte à rebours : l'expédition est en pause ;
+- sans fiole et avec une sacoche vide, rien n'est proposé à la vente ;
+- un achat arrivé trop tard n'est pas perdu : la fiole reste dans le sac.
+
+La lanterne elle-même ne se vend pas en Robux. La mort du personnage, elle, met toujours fin à l'expédition.
 
 **Plus tard** : classement mondial de profondeur, objet exclusif des grands fonds, expéditions entre amis.
 
@@ -214,6 +224,7 @@ Les achats font gagner du temps et du confort, sans bloquer le contenu : un joue
 | Dev product | Potion de chance | +0,25 de chance pendant 15 minutes |
 | Dev product | Parchemin d'indice | Révèle un ingrédient d'une recette cachée |
 | Dev product | Boost serveur | +0,25 de chance pour tout le serveur pendant 10 minutes, cumulable avec les potions ; un nouvel achat prolonge la durée |
+| Dev product | Fiole d'huile | Rallume la lanterne dans les Profondeurs, une fois par expédition (règles dans la section Les Profondeurs) |
 | Événement | Objets limités | Cosmétiques et recettes saisonnières |
 
 Le boost serveur est un bon levier social : l'acheteur est annoncé et remercié par tout le serveur. Les bonus sont additifs : un vrai ×2 ferait monter le Mythique vers 3 %, trop courant pour rester un événement. Les prix en Robux seront fixés après les premiers tests, en regardant les jeux comparables.

@@ -51,6 +51,14 @@ local serverLuck: Product = {
 	serverLuck = table.freeze({ bonus = 0.25, seconds = 600 }),
 }
 
+local oilFlask: Product = {
+	key = "OilFlask",
+	id = 0,
+	name = "Oil Flask",
+	random = false,
+	consumable = "OilFlask", -- va dans le sac ; DepthsService la consomme pour rallumer la lanterne
+}
+
 return table.freeze({
 	GamePasses = table.freeze({
 		DoubleXp = table.freeze(doubleXp),
@@ -59,5 +67,6 @@ return table.freeze({
 	Products = table.freeze({
 		LuckPotion = table.freeze(luckPotion),
 		ServerLuck = table.freeze(serverLuck),
+		OilFlask = table.freeze(oilFlask),
 	}),
 })

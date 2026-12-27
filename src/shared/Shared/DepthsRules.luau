@@ -229,6 +229,12 @@ function DepthsRules.recordCoins(previousBest: number, reached: number): number
 	return coins
 end
 
+-- Fioles d'huile offertes pour un nouveau record (étages 5, 10, 15...)
+function DepthsRules.recordFlasks(previousBest: number, reached: number): number
+	local every = Depths.Flask.GiftEvery
+	return math.max(0, reached // every - previousBest // every)
+end
+
 function DepthsRules.count(loot: Loot): number
 	local total = 0
 	for _, qty in loot do

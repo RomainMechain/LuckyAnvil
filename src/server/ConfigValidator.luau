@@ -323,6 +323,9 @@ function ConfigValidator.run()
 			end
 		end
 	end
+	if not Consumables.ById[Depths.Flask.Id] then
+		fail(`Depths.Flask.Id : consommable inconnu "{Depths.Flask.Id}"`)
+	end
 	for variant in NodeVariants do
 		if not Depths.LanternOil[variant] then
 			fail(`Depths.LanternOil : variante {variant} absente`)
