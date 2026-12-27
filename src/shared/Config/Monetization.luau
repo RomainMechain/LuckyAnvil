@@ -7,6 +7,7 @@ export type GamePass = {
 	id: number, -- id du gamepass (Creator Hub → Monetization → Passes)
 	name: string,
 	xpMult: number?,
+	bagMult: number?, -- multiplie la taille du sac (DataService.bagSize)
 }
 
 -- Dev product : achat répétable (Creator Hub → Monetization → Developer Products)
@@ -25,6 +26,13 @@ local doubleXp: GamePass = {
 	xpMult = 2, -- toute l'XP gagnée en jouant (récolte, craft, découvertes), dans les deux métiers
 }
 
+local bigBag: GamePass = {
+	key = "BigBag",
+	id = 0,
+	name = "Big Bag",
+	bagMult = 2, -- tout compte double : place de base, agrandissements en pièces et pages retrouvées
+}
+
 local luckPotion: Product = {
 	key = "LuckPotion",
 	id = 3748910508,
@@ -36,6 +44,7 @@ local luckPotion: Product = {
 return table.freeze({
 	GamePasses = table.freeze({
 		DoubleXp = table.freeze(doubleXp),
+		BigBag = table.freeze(bigBag),
 	}),
 	Products = table.freeze({
 		LuckPotion = table.freeze(luckPotion),

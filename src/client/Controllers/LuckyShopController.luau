@@ -26,7 +26,7 @@ local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
 local WINDOW = "LuckyShop"
 local HEIGHT = 484
-local WIDTH = { wide = 550, small = 330 }
+local WIDTH = { wide = 516, small = 330 } -- deux grandes cartes, et la suivante dépasse : on voit qu'il y a une suite
 local WHITE = Color3.new(1, 1, 1)
 local PRICE_COLOR = Theme.Colors.Yellow
 
@@ -47,6 +47,7 @@ type Card = {
 
 local cards: { Card } = {}
 local shelf: ScrollingFrame
+local arrows: { left: Frame, right: Frame }
 -- Une fonction par élément animé, appelée à chaque image quand la fenêtre est ouverte (t en secondes)
 local animations: { (t: number) -> () } = {}
 local running: RBXScriptConnection? = nil
@@ -255,16 +256,16 @@ local function buildCard(entry: LuckyShop.Entry, order: number)
 	}, { C.corner(26), C.stroke(5) })
 	local scale: UIScale = C.new("UIScale", { Parent = card })
 
-	local iconSize = if entry.wide then 236 else 190
-	local center = if entry.wide then UDim2.fromOffset(152, 142) else UDim2.new(0.5, 0, 0, 118)
+	local iconSize = if entry.wide then 226 else 190
+	local center = if entry.wide then UDim2.fromOffset(146, 142) else UDim2.new(0.5, 0, 0, 118)
 	buildArt(card, entry, center, iconSize)
 	buildIcon(card, entry, center, iconSize)
 
 	local centered = Enum.TextXAlignment.Center
-	C.title(if entry.wide then entry.title else (entry.title:gsub("\n", " ")), if entry.wide then 60 else 36, WHITE, {
+	C.title(if entry.wide then entry.title else (entry.title:gsub("\n", " ")), if entry.wide then 56 else 36, WHITE, {
 		LineHeight = 0.92,
-		Size = if entry.wide then UDim2.new(1, -296, 0, 116) else UDim2.new(1, -20, 0, 44),
-		Position = if entry.wide then UDim2.fromOffset(288, 28) else UDim2.fromOffset(10, 222),
+		Size = if entry.wide then UDim2.new(1, -286, 0, 116) else UDim2.new(1, -20, 0, 44),
+		Position = if entry.wide then UDim2.fromOffset(276, 28) else UDim2.fromOffset(10, 222),
 		TextXAlignment = if entry.wide then Enum.TextXAlignment.Left else centered,
 		ZIndex = 4,
 		Parent = card,
@@ -275,8 +276,8 @@ local function buildCard(entry: LuckyShop.Entry, order: number)
 		TextWrapped = true,
 		TextXAlignment = if entry.wide then Enum.TextXAlignment.Left else centered,
 		TextYAlignment = Enum.TextYAlignment.Top,
-		Size = if entry.wide then UDim2.new(1, -306, 0, 100) else UDim2.new(1, -36, 0, 100),
-		Position = if entry.wide then UDim2.fromOffset(290, 152) else UDim2.fromOffset(18, 274),
+		Size = if entry.wide then UDim2.new(1, -292, 0, 100) else UDim2.new(1, -36, 0, 100),
+		Position = if entry.wide then UDim2.fromOffset(278, 152) else UDim2.fromOffset(18, 274),
 		ZIndex = 4,
 		Parent = card,
 	})
@@ -341,6 +342,11 @@ local function pitchOf(card: Card, status: RobuxStore.Status): string
 	elseif status == "Maxed" then
 		return "Your luck is already at its maximum. You don't need it!"
 	end
+	local pass = (Monetization.GamePasses :: any)[entry.key] :: Monetization.GamePass?
+	local state = ClientState.current
+	if pass and pass.bagMult and state and status ~= "Owned" then
+		return `{entry.pitch}\nYours: {state.bag.size} → {state.bag.size * pass.bagMult} slots`
+	end
 	local product = (Monetization.Products :: any)[entry.key] :: Monetization.Product?
 	local potion = product and product.consumable and Consumables.ById[product.consumable]
 	if potion and potion.durationSeconds then
@@ -385,6 +391,22 @@ local function refresh()
 			card.refreshProof()
 		end
 	end
+end
+
+local function maxScroll(): number
+	return math.max(0, shelf.AbsoluteCanvasSize.X - shelf.AbsoluteWindowSize.X)
+end
+
+local function scrollTo(x: number)
+	TweenService:Create(shelf, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {
+		CanvasPosition = Vector2.new(math.clamp(x, 0, maxScroll()), 0),
+	}):Play()
+end
+
+local function refreshArrows()
+	local x = shelf.CanvasPosition.X
+	arrows.left.Visible = x > 8
+	arrows.right.Visible = x < maxScroll() - 8
 end
 
 local function step(t: number)
@@ -476,8 +498,7 @@ local function build()
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.X,
 		ScrollingDirection = Enum.ScrollingDirection.X,
-		ScrollBarThickness = 8,
-		ScrollBarImageColor3 = Theme.Colors.Yellow,
+		ScrollBarThickness = 0, -- flèches et carte qui dépasse suffisent
 		Parent = window.body,
 	}, {
 		C.list(Enum.FillDirection.Horizontal, 24),
@@ -486,8 +507,30 @@ local function build()
 	for order, entry in LuckyShop.List do
 		buildCard(entry, order)
 	end
+	local function arrow(text: string, side: number): Frame
+		return (
+			C.button({
+				text = text,
+				color = Theme.Colors.Yellow,
+				size = UDim2.fromOffset(64, 84),
+				position = UDim2.new(side, if side == 0 then -22 else 22, 0, HEIGHT / 2),
+				anchor = Vector2.new(side, 0.5),
+				textSize = 44,
+				radius = 20,
+				onClick = function()
+					scrollTo(shelf.CanvasPosition.X + (side * 2 - 1) * shelf.AbsoluteWindowSize.X * 0.7)
+				end,
+				parent = window.body,
+			})
+		)
+	end
+	arrows = { left = arrow("<", 0), right = arrow(">", 1) }
+	arrows.left.ZIndex, arrows.right.ZIndex = 10, 10
+	shelf:GetPropertyChangedSignal("CanvasPosition"):Connect(refreshArrows)
+	shelf:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(refreshArrows)
+	shelf:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(refreshArrows)
 	C.label({
-		Text = "Everything can be found by playing: the shop saves you time, it never locks content.",
+		Text = "You can discover everything for free: the shop saves you time, it never locks content.",
 		TextSize = 18,
 		TextColor3 = Theme.Colors.TextDim,
 		TextXAlignment = Enum.TextXAlignment.Center,
@@ -496,6 +539,18 @@ local function build()
 		Parent = window.body,
 	})
 	UIController.registerWindow(WINDOW, window.frame, onOpen)
+end
+
+-- Ouvre la boutique et amène un article sous les yeux (ex. le grand sac depuis la fenêtre du sac)
+function LuckyShopController.show(key: string)
+	UIController.open(WINDOW)
+	task.delay(0.3, function() -- la fenêtre a fini de s'ouvrir
+		local slot = shelf:FindFirstChild(key)
+		if slot and slot:IsA("Frame") then
+			local gap = slot.AbsolutePosition.X - shelf.AbsolutePosition.X
+			scrollTo(shelf.CanvasPosition.X + gap - (shelf.AbsoluteWindowSize.X - slot.AbsoluteSize.X) / 2)
+		end
+	end)
 end
 
 function LuckyShopController:Init()

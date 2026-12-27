@@ -19,6 +19,7 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Professions = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Professions"))
 local Economy = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Economy"))
+local Monetization = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Monetization"))
 local Settings = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Settings"))
 local Secrets = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Secrets"))
 local Rarities = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Rarities"))
@@ -327,9 +328,16 @@ end
 -- Capacité : unités de ressources et d'intermédiaires (les objets finis n'y comptent pas).
 
 function DataService.bagSize(profile: Profile): number
-	return Economy.Bag.BaseSize
+	local size = Economy.Bag.BaseSize
 		+ profile.bagLevel * Economy.Shop.BagSlotsPerUpgrade
 		+ DataService.secretBonuses(profile).bag
+	local player = owners[profile]
+	for _, pass in Monetization.GamePasses do
+		if pass.bagMult and player and player:GetAttribute(`Pass_{pass.key}`) == true then
+			size *= pass.bagMult -- attribut posé par MonetizationService
+		end
+	end
+	return size
 end
 
 function DataService.bagUsed(profile: Profile): number

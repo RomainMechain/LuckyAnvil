@@ -49,6 +49,19 @@ local List: { Entry } = {
 		proof = "Odds",
 		thanks = "Quick, to the anvil!",
 	},
+	{
+		kind = "GamePasses",
+		key = "BigBag",
+		title = "BIG\nBAG",
+		pitch = "Every slot counts double, forever. Even the ones you buy with coins!",
+		ribbon = "FOREVER",
+		icon = "BigBag",
+		sparkle = Color3.fromHex("#fff2a8"),
+		light = Color3.fromHex("#ffb84d"),
+		dark = Color3.fromHex("#d9480f"),
+		wide = false,
+		thanks = "Your bag is now twice as big, forever!",
+	},
 }
 
 local ByKey: { [string]: Entry } = {}

@@ -14,7 +14,9 @@ local C = require(UI:WaitForChild("Components"))
 local Cards = require(UI:WaitForChild("Cards"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local Novelty = require(script.Parent.Parent:WaitForChild("Novelty"))
+local RobuxStore = require(script.Parent.Parent:WaitForChild("RobuxStore"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
+local LuckyShopController = require(script.Parent:WaitForChild("LuckyShopController"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local RecipeBookController = require(script.Parent:WaitForChild("RecipeBookController"))
 local Config = ReplicatedStorage:WaitForChild("Config")
@@ -68,6 +70,7 @@ local slotHolder: Frame
 local viewport: ViewportFrame
 local statHolder: Frame
 local spaceLabel: TextLabel
+local moreSpace: Frame -- « + » vers le grand sac de la boutique Robux
 local spaceFill: Frame
 local filterRow: Frame
 local list: ScrollingFrame
@@ -290,6 +293,7 @@ local function refreshWorn(state: ClientState.State)
 		elseif share >= 0.7 then Theme.Colors.Orange
 		else Theme.Colors.Blue
 	C.setProgress(spaceFill, share)
+	moreSpace.Visible = RobuxStore.status("GamePasses", "BigBag") == "Buy"
 end
 
 -- ===== Colonne 2 : ce que je possède =====
@@ -856,13 +860,26 @@ local function build()
 		Parent = worn,
 	})
 	spaceLabel = C.title("", 21, Theme.Colors.Text, {
-		Size = UDim2.new(1, -32, 0, 24),
+		Size = UDim2.new(1, -90, 0, 24),
 		Position = UDim2.new(0, 16, 1, -102),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Parent = worn,
 	})
+	moreSpace = C.button({
+		text = "+",
+		color = Theme.Colors.Yellow,
+		size = UDim2.fromOffset(50, 50),
+		position = UDim2.new(1, -14, 1, -104),
+		anchor = Vector2.new(1, 0),
+		textSize = 32,
+		radius = 14,
+		onClick = function()
+			LuckyShopController.show("BigBag")
+		end,
+		parent = worn,
+	})
 	local _, fill = C.progress(Theme.Colors.Blue, {
-		Size = UDim2.new(1, -28, 0, 18),
+		Size = UDim2.new(1, -86, 0, 18),
 		Position = UDim2.new(0, 14, 1, -72),
 		Parent = worn,
 	})

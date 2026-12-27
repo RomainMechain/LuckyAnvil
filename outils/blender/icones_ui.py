@@ -234,8 +234,65 @@ def boutique():
     return fini(m)
 
 
+def grand_sac():
+    """Sac violet et or qui déborde de minerais : le gamepass du sac doublé."""
+    m = Modele("GrandSac")
+    m.convexe_biseaute("Tuile_violette", [(x * k, y * k2, z) for z, k, k2 in ((0, 1.15, 0.68), (0.4, 1.38, 0.82),
+                       (1.35, 1.25, 0.74), (1.75, 1.0, 0.62)) for x in (-1, 1) for y in (-1, 1)], 0.14)
+    m.boite("Bois_clair", (1.5, 0.28, 0.82), (0, -0.84, 0.56), biseau=0.08)
+    m.boite("Bois_sombre", (1.58, 0.32, 0.22), (0, -0.86, 0.92), biseau=0.05)
+    m.boite("Or", (0.34, 0.12, 0.36), (0, -1.04, 0.86), biseau=0.04)
+    for s in (-1, 1):
+        m.boite("Bois_clair", (0.34, 0.86, 0.74), (s * 1.4, 0, 0.56), biseau=0.08)
+        m.boite("Or", (0.2, 0.1, 0.7), (s * 0.95, -0.76, 1.35), biseau=0.03)
+    m.boite("Or", (2.16, 1.36, 0.18), (0, 0, 1.78), biseau=0.05)
+    # butin : pépites et cristaux qui dépassent
+    m.caillou("Or", 0.42, (-0.62, -0.2, 2.02), bruit=0.12, sol=False)
+    m.caillou("Cuivre", 0.38, (0.12, -0.36, 1.98), bruit=0.14, sol=False)
+    m.caillou("Fer_clair", 0.36, (0.68, -0.22, 1.98), bruit=0.14, sol=False)
+    m.cristal("Quartz", (0.42, 0.1, 1.8), (0.86, 0.05, 2.95), 0.24)
+    m.cristal("Quartz", (0.14, 0.15, 1.8), (0.2, 0.1, 2.75), 0.19)
+    m.cristal("Emeraude", (-0.25, 0.1, 1.8), (-0.42, 0.05, 2.95), 0.24)
+    m.cristal("Emeraude", (-0.7, 0.2, 1.8), (-1.08, 0.15, 2.6), 0.18)
+    return fini(m)
+
+
+def chance_serveur():
+    """Un grand trèfle vert cerné d'or, entouré de petits trèfles dorés : la chance de tout le serveur."""
+    m = Modele("ChanceServeur")
+    for k in range(5):
+        a = pi * (1.1 + 0.2 * k)
+        trefle(m, "Feuille_or_clair", (1.5 * cos(a), 1.36 * sin(a) + 0.2), 0.46, -0.5, ep=0.18)
+    trefle(m, "Or", (0, 0.5), 1.3, 0.12, ep=0.2)
+    trefle(m, "Tuile_verte", (0, 0.5), 1.08, -0.1, ep=0.3)
+    return fini(m)
+
+
+def huile():
+    """Burette d'huile en cuivre, flamme sur le ventre : rallume la lanterne dans les Profondeurs."""
+    m = Modele("Huile")
+    n = 16
+    for r0, r1, z0, z1, cle in ((0.98, 1.02, 0.0, 0.16, "Laiton"), (0.98, 0.98, 0.16, 1.0, "Cuivre"),
+                                (1.02, 1.02, 1.0, 1.14, "Laiton"), (0.96, 0.34, 1.14, 1.8, "Cuivre"),
+                                (0.38, 0.38, 1.8, 1.94, "Laiton"), (0.24, 0.24, 1.94, 2.1, "Cuivre_sombre"),
+                                (0.32, 0.2, 2.1, 2.34, "Laiton")):
+        m.cylindre(cle, r0, r1, z1 - z0, (0, 0, (z0 + z1) / 2), seg=n)
+    # bec et anse
+    m.chaine("Laiton", [(0.6, 0, 1.3), (1.15, 0, 1.75), (1.45, 0, 2.3), (1.72, 0, 2.52)], [0.17, 0.13, 0.1, 0.08], seg=8)
+    m.chaine("Laiton", [(-0.5, 0, 1.6), (-1.25, 0, 1.75), (-1.5, 0, 1.15), (-1.25, 0, 0.5), (-0.95, 0, 0.42)],
+             [0.1, 0.12, 0.12, 0.12, 0.1], seg=8)
+    m.caillou("Toile_jaune", 0.16, (1.84, 0, 2.18), echelle=(0.85, 0.85, 1.3), bruit=0, sol=False)
+    # flamme en relief
+    flamme = [(0, 0.98), (0.17, 0.76), (0.32, 0.5), (0.3, 0.27), (0.16, 0.14), (-0.16, 0.14), (-0.3, 0.27),
+              (-0.3, 0.48), (-0.17, 0.58), (-0.1, 0.78)]
+    m.contour_extrude("Braises", flamme, 0.14, y=-0.98)
+    m.contour_extrude("Toile_jaune", [(x * 0.5, 0.14 + (z - 0.14) * 0.52) for x, z in flamme], 0.14, y=-1.05)
+    return fini(m)
+
+
 MODELES = {
     "DoubleXp": double_xp, "Boutique": boutique,
+    "GrandSac": grand_sac, "ChanceServeur": chance_serveur, "Huile": huile,
     "PetitePotion": petite_potion, "PotionDeChance": grande_potion, "Parchemin": parchemin, "Sac": sac,
     "Piece": piece, "Trefle": icone_trefle, "Cadeau": cadeau, "Livre": livre, "Engrenage": engrenage,
     "Cloche": cloche, "Quete": quete, "Enclume": icone_enclume,

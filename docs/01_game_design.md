@@ -209,7 +209,7 @@ Les achats font gagner du temps et du confort, sans bloquer le contenu : un joue
 | --- | --- | --- |
 | Gamepass | XP de métier ×2 | Double l'XP gagnée dans tous les métiers |
 | Gamepass | Auto-récolte | Mine automatiquement le nœud le plus proche |
-| Gamepass | Grand sac | Inventaire agrandi |
+| Gamepass | Grand sac | Taille du sac ×2, agrandissements en pièces et pages retrouvées compris |
 | Gamepass | Établi supplémentaire | Deux crafts en même temps |
 | Dev product | Potion de chance | Multiplicateur de chance ×2 pendant 15 minutes |
 | Dev product | Parchemin d'indice | Révèle un ingrédient d'une recette cachée |

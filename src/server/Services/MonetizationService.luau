@@ -31,6 +31,10 @@ end
 -- Pose l'attribut (aussi utilisé par les outils de développement pour simuler un achat).
 function MonetizationService.setPass(player: Player, pass: Monetization.GamePass, owned: boolean)
 	player:SetAttribute(attributeName(pass), if owned then true else nil)
+	local profile = DataService.get(player)
+	if profile then
+		DataService.markDirty(profile) -- la taille du sac peut changer
+	end
 end
 
 -- Multiplicateur d'XP des gamepasses du joueur (1 sans gamepass).
@@ -53,18 +57,26 @@ local function passById(id: number): Monetization.GamePass?
 	return nil
 end
 
+local RETRIES = 4 -- Roblox ne répond pas toujours du premier coup : un joueur qui a payé ne doit pas en pâtir
+
+local function checkPass(player: Player, pass: Monetization.GamePass)
+	for attempt = 1, RETRIES do
+		local ok, owned = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass.id)
+		if ok then
+			if owned then
+				MonetizationService.setPass(player, pass, true)
+			end
+			return
+		end
+		warn(`[Monetization] Vérification du gamepass {pass.key} impossible (essai {attempt}) : {owned}`)
+		task.wait(2 ^ attempt)
+	end
+end
+
 local function checkPasses(player: Player)
 	for _, pass in Monetization.GamePasses do
 		if pass.id ~= 0 then
-			local ok, owned =
-				pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, pass.id)
-			if ok then
-				if owned then
-					MonetizationService.setPass(player, pass, true)
-				end
-			else
-				warn(`[Monetization] Vérification du gamepass {pass.key} impossible : {owned}`)
-			end
+			task.spawn(checkPass, player, pass)
 		end
 	end
 end
@@ -74,12 +86,11 @@ end
 -- la vente reste fermée. L'attribut sert à l'affichage ; le serveur ouvre lui-même la fenêtre d'achat.
 
 local PAID_LUCK = "PaidLuckAllowed"
-local POLICY_RETRIES = 4
 local PROMPT_COOLDOWN = 1
 local lastPrompt: { [Player]: number } = {}
 
 local function checkPolicy(player: Player)
-	for attempt = 1, POLICY_RETRIES do
+	for attempt = 1, RETRIES do
 		local ok, policy = pcall(PolicyService.GetPolicyInfoForPlayerAsync, PolicyService, player)
 		if ok then
 			player:SetAttribute(PAID_LUCK, policy.ArePaidRandomItemsRestricted == false)

@@ -11,7 +11,7 @@
 --       !xp <Métier> <quantité>      ex. !xp Miner 700 (avec les messages de palier)
 --       !lock [Zone]                reverrouille une zone (DeepMine par défaut)
 --       !daily next|skip|reset       simule le jour suivant, un jour raté, ou efface la série
---       !pass DoubleXp on|off        simule la possession d'un gamepass
+--       !pass DoubleXp|BigBag on|off simule la possession d'un gamepass
 --       !friends <n>                 simule n amis présents sur le serveur (bonus d'XP)
 --       !badges                      liste les badges Roblox mérités (Studio ne les donne pas vraiment)
 --       !buy LuckPotion              simule l'achat d'un dev product

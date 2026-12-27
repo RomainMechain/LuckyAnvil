@@ -64,6 +64,7 @@ local Icons: { [string]: string } = {
 
 	-- Les Profondeurs
 	MinersLantern = "rbxassetid://96302702724146", -- LanterneMineur.png
+	OilFlask = "rbxassetid://85754071185053", -- Huile.png
 }
 
 return table.freeze(Icons)

@@ -22,6 +22,9 @@ return table.freeze({
 	Shop = "rbxassetid://108593384806952",
 	DoubleXp = "rbxassetid://82712458313424",
 	BigPotion = "rbxassetid://102995237718866",
+	BigBag = "rbxassetid://115062286203182",
+	ServerLuck = "rbxassetid://134757205679874",
+	OilFlask = "rbxassetid://85754071185053",
 	-- Textures blanches, à teinter avec ImageColor3
 	Rays = "rbxassetid://123171793077194",
 	Glow = "rbxassetid://93275983996446",
