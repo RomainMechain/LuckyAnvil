@@ -29,7 +29,7 @@ local doubleXp: GamePass = {
 
 local bigBag: GamePass = {
 	key = "BigBag",
-	id = 0,
+	id = 2133616008,
 	name = "Big Bag",
 	bagMult = 2, -- tout compte double : place de base, agrandissements en pièces et pages retrouvées
 }
@@ -44,7 +44,7 @@ local luckPotion: Product = {
 
 local serverLuck: Product = {
 	key = "ServerLuck",
-	id = 0,
+	id = 3753775344,
 	name = "Server Luck",
 	random = true,
 	-- Additif, comme les potions : ×2 rendrait le Mythique trop courant (docs/01_game_design.md « Monétisation »)
@@ -53,7 +53,7 @@ local serverLuck: Product = {
 
 local oilFlask: Product = {
 	key = "OilFlask",
-	id = 0,
+	id = 3753775350,
 	name = "Oil Flask",
 	random = false,
 	consumable = "OilFlask", -- va dans le sac ; DepthsService la consomme pour rallumer la lanterne
