@@ -1,12 +1,13 @@
 --!strict
--- Fenêtre LUCK (bouton « + » de la chance) : chances exactes maintenant et avec la Luck Potion, puis achat en Robux.
+-- Fenêtre LUCK : chances exactes maintenant et avec un article, puis achat en Robux. Ouverte sur la Luck Potion par le
+-- « + » de la chance, ou sur l'article choisi par le bouton ALL ODDS de la boutique (LuckController.show).
 -- Règles Roblox sur les objets payants liés au hasard : l'effet doit être chiffré AVANT l'achat, et l'achat fermé
 -- aux joueurs restreints (attribut PaidLuckAllowed, posé par MonetizationService). Pour eux, la potion se gagne en jouant.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = ReplicatedStorage:WaitForChild("Config")
-local Consumables = require(Config:WaitForChild("Consumables"))
+local LuckyShop = require(Config:WaitForChild("LuckyShop"))
 local Monetization = require(Config:WaitForChild("Monetization"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local UiIcons = require(Config:WaitForChild("UiIcons"))
@@ -19,9 +20,7 @@ local RobuxStore = require(script.Parent.Parent:WaitForChild("RobuxStore"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 
 local WINDOW = "Luck"
-local PRODUCT = Monetization.Products.LuckPotion
-local POTION = Consumables.ById[PRODUCT.consumable or "LuckPotion"]
-local POTION_LUCK = POTION.luckBonus or 0
+local DEFAULT = Monetization.Products.LuckPotion.key
 
 local LuckController = {}
 
@@ -31,16 +30,30 @@ local withLuck: TextLabel
 local buyButton: Frame
 local buyFace: TextButton
 local note: TextLabel
+local iconHolder: Frame
+local nameLabel: TextLabel
+local effectLabel: TextLabel
+local withTitle: TextLabel
+local shown = DEFAULT -- clé du produit affiché
 
 local function refresh()
 	local state = ClientState.current
 	if not state then
 		return
 	end
+	local entry = LuckyShop.ByKey[shown]
+	if iconHolder:GetAttribute("Key") ~= shown then
+		iconHolder:SetAttribute("Key", shown)
+		iconHolder:ClearAllChildren()
+		C.icon(iconHolder, (UiIcons :: any)[entry.icon], entry.key)
+	end
+	nameLabel.Text = (entry.title:gsub("\n", " "))
+	effectLabel.Text = entry.pitch
+	withTitle.Text = if (Monetization.Products :: any)[shown].serverLuck then "WITH BOOST" else "WITH POTION"
+
 	local level = ClientState.level("Blacksmith")
-	local steady = ClientState.steadyLuck()
-	local active = ClientState.luckBoost()
-	local bonusNow, bonusWith = steady + active, steady + math.max(active, POTION_LUCK)
+	local bonusNow = ClientState.steadyLuck() + (ClientState.luckBoost())
+	local _, bonusWith = RobuxStore.luckEffect(shown)
 	nowLuck.Text = string.format("×%.2f", RarityRoll.luck(level, bonusNow))
 	withLuck.Text = string.format("×%.2f", RarityRoll.luck(level, bonusWith))
 	local now = RarityRoll.odds(level, bonusNow, state.rerollCommon, ClientState.minRarity())
@@ -50,18 +63,26 @@ local function refresh()
 		row.with.Text = RarityRoll.formatExact(with[i])
 	end
 
-	local status = RobuxStore.status("Products", PRODUCT.key)
-	local price = RobuxStore.price("Products", PRODUCT.key)
+	local status = RobuxStore.status("Products", shown)
+	local price = RobuxStore.price("Products", shown)
 	C.setButtonColor(buyButton, if status == "Buy" then Theme.Colors.Yellow else Theme.Colors.Tile)
 	buyFace.Text = if status == "Restricted"
 		then "NOT AVAILABLE"
 		elseif status == "Maxed" then "MAX LUCK"
 		elseif status == "Soon" then "COMING SOON"
 		elseif price then `{RobuxStore.Robux} {price.now}`
-		else "GET POTION"
-	note.Text = if status == "Restricted"
+		else "GET IT!"
+	local running = math.abs(bonusNow - bonusWith) < 1e-6
+	local boost = (Monetization.Products :: any)[shown].serverLuck
+	note.Text = if boost
+		then (if status == "Restricted"
+			then "This item can't be sold to your account, but you get it too when someone shares it!"
+			elseif running then `Already running: another one adds {boost.seconds // 60} minutes.`
+			else "Every player on this server gets it, you included.")
+		elseif
+			status == "Restricted"
 		then "This item can't be sold to your account. You can still earn potions: Daily Gifts, story and daily chest!"
-		elseif active == POTION_LUCK then "A potion is active: another one adds 15 minutes."
+		elseif running then "A potion is active: another one adds 15 minutes."
 		else "You can also earn potions for free: Daily Gifts, story and daily chest!"
 end
 
@@ -86,27 +107,26 @@ local function build()
 
 	-- À gauche : la potion
 	local card = C.section({ Size = UDim2.new(0, 340, 1, 0), Parent = body })
-	local icon = C.new("Frame", {
+	iconHolder = C.new("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(140, 140),
 		Position = UDim2.new(0.5, 0, 0, 14),
 		AnchorPoint = Vector2.new(0.5, 0),
 		Parent = card,
 	})
-	C.icon(icon, UiIcons.BigPotion, POTION.name, POTION.id)
-	C.title(string.upper(POTION.name), 30, Theme.Colors.Text, {
+	nameLabel = C.title("", 30, Theme.Colors.Text, {
 		Size = UDim2.new(1, -20, 0, 36),
 		Position = UDim2.fromOffset(10, 160),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Parent = card,
 	})
-	C.label({
-		Text = POTION.description,
+	effectLabel = C.label({
+		Text = "",
 		TextSize = 20,
 		TextColor3 = Theme.Colors.Green,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Size = UDim2.new(1, -40, 0, 50),
+		Size = UDim2.new(1, -40, 0, 72),
 		Position = UDim2.fromOffset(20, 200),
 		Parent = card,
 	})
@@ -117,17 +137,17 @@ local function build()
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Size = UDim2.new(1, -40, 0, 84),
-		Position = UDim2.fromOffset(20, 256),
+		Position = UDim2.fromOffset(20, 280),
 		Parent = card,
 	})
 	buyButton, buyFace = C.button({
-		text = "GET POTION",
+		text = "GET IT!",
 		color = Theme.Colors.Green,
 		size = UDim2.new(1, -40, 0, 76),
 		position = UDim2.new(0, 20, 1, -96),
 		textSize = 30,
 		onClick = function()
-			RobuxStore.buy("Products", PRODUCT.key)
+			RobuxStore.buy("Products", shown)
 		end,
 		parent = card,
 	})
@@ -140,7 +160,7 @@ local function build()
 		Parent = odds,
 	})
 	column(odds, "NOW", 236, 16, 24, Theme.Colors.TextDim)
-	column(odds, "WITH POTION", 430, 16, 24, Theme.Colors.Green)
+	withTitle = column(odds, "WITH POTION", 430, 16, 24, Theme.Colors.Green)
 	C.title("LUCK", 22, Theme.Colors.Text, {
 		Size = UDim2.fromOffset(200, 34),
 		Position = UDim2.fromOffset(22, 58),
@@ -174,6 +194,12 @@ local function build()
 	UIController.registerWindow(WINDOW, window.frame, refresh)
 end
 
+-- Ouvre la fenêtre sur un article qui agit sur la chance (clé de Monetization.Products)
+function LuckController.show(key: string)
+	shown = key
+	UIController.open(WINDOW)
+end
+
 function LuckController:Init()
 	build()
 end
@@ -184,6 +210,11 @@ function LuckController:Start()
 			refresh()
 		end
 	end
+	UIController.onWindowChanged(function(name)
+		if name ~= WINDOW then
+			shown = DEFAULT
+		end
+	end)
 	ClientState.onChanged(refreshIfOpen)
 	RobuxStore.onChanged(refreshIfOpen)
 end

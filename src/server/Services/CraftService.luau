@@ -17,6 +17,7 @@ local Rarities = require(Config:WaitForChild("Rarities"))
 local Economy = require(Config:WaitForChild("Economy"))
 local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
 local TraitRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TraitRoll"))
+local ServerLuck = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ServerLuck"))
 local StackId = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("StackId"))
 local NodeVariants = require(Config:WaitForChild("NodeVariants"))
 local Recipes = require(ServerStorage:WaitForChild("Recipes"))
@@ -430,6 +431,7 @@ function CraftService.craft(player: Player, payload: unknown, wantedCount: unkno
 			+ effects.luckBonus -- Talisman
 			+ DataService.secretBonuses(profile).luck
 			+ CraftService.heatBonus(profile)
+			+ (ServerLuck.current())
 		local rarity = RarityRoll.roll(level, bonus, nextNumber)
 		if rarity.index == 0 and nextNumber() < effects.rerollCommon then
 			rarity = RarityRoll.roll(level, bonus, nextNumber)

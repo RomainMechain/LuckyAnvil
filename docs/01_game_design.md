@@ -211,12 +211,12 @@ Les achats font gagner du temps et du confort, sans bloquer le contenu : un joue
 | Gamepass | Auto-récolte | Mine automatiquement le nœud le plus proche |
 | Gamepass | Grand sac | Taille du sac ×2, agrandissements en pièces et pages retrouvées compris |
 | Gamepass | Établi supplémentaire | Deux crafts en même temps |
-| Dev product | Potion de chance | Multiplicateur de chance ×2 pendant 15 minutes |
+| Dev product | Potion de chance | +0,25 de chance pendant 15 minutes |
 | Dev product | Parchemin d'indice | Révèle un ingrédient d'une recette cachée |
-| Dev product | Boost serveur | Chance augmentée pour tout le serveur pendant 10 minutes |
+| Dev product | Boost serveur | +0,25 de chance pour tout le serveur pendant 10 minutes, cumulable avec les potions ; un nouvel achat prolonge la durée |
 | Événement | Objets limités | Cosmétiques et recettes saisonnières |
 
-Le boost serveur est un bon levier social : l'acheteur est annoncé et remercié par tout le serveur. Les prix en Robux seront fixés après les premiers tests, en regardant les jeux comparables.
+Le boost serveur est un bon levier social : l'acheteur est annoncé et remercié par tout le serveur. Les bonus sont additifs : un vrai ×2 ferait monter le Mythique vers 3 %, trop courant pour rester un événement. Les prix en Robux seront fixés après les premiers tests, en regardant les jeux comparables.
 
 ## Architecture technique
 

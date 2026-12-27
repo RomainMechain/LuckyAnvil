@@ -62,6 +62,20 @@ local List: { Entry } = {
 		wide = false,
 		thanks = "Your bag is now twice as big, forever!",
 	},
+	{
+		kind = "Products",
+		key = "ServerLuck",
+		title = "SERVER\nLUCK",
+		pitch = "+0.25 luck for EVERYONE here, for 10 minutes. Adds up with potions!",
+		ribbon = "FOR ALL",
+		icon = "ServerLuck",
+		sparkle = Color3.fromHex("#fff2a8"),
+		light = Color3.fromHex("#ff8fd8"),
+		dark = Color3.fromHex("#7b1fa8"),
+		wide = true,
+		proof = "Odds",
+		thanks = "Everyone here is luckier, and they know it's thanks to you!",
+	},
 }
 
 local ByKey: { [string]: Entry } = {}

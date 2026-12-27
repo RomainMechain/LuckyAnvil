@@ -11,7 +11,9 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Consumables = require(Config:WaitForChild("Consumables"))
 local Monetization = require(Config:WaitForChild("Monetization"))
 local Rarities = require(Config:WaitForChild("Rarities"))
-local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local RarityRoll = require(Shared:WaitForChild("RarityRoll"))
+local ServerLuck = require(Shared:WaitForChild("ServerLuck"))
 local Theme = require(script.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local ClientState = require(script.Parent:WaitForChild("ClientState"))
 local UIController = require(script.Parent:WaitForChild("Controllers"):WaitForChild("UIController"))
@@ -84,14 +86,27 @@ function RobuxStore.status(kind: Kind, key: string): Status
 	if item.random and player:GetAttribute("PaidLuckAllowed") ~= true then
 		return "Restricted"
 	end
-	local consumable = item.consumable and Consumables.ById[item.consumable]
-	if consumable and consumable.kind == "LuckPotion" then
-		-- Chance déjà au plafond sans potion : on ne vend pas un achat inutile
-		if RarityRoll.luck(ClientState.level("Blacksmith"), ClientState.steadyLuck()) >= Rarities.Luck.Max then
+	if item.random then
+		-- Chance déjà au plafond sans aide : on ne vend pas un achat inutile
+		if RarityRoll.luck(ClientState.level("Blacksmith"), ClientState.personalLuck()) >= Rarities.Luck.Max then
 			return "Maxed"
 		end
 	end
 	return "Buy"
+end
+
+-- Bonus de chance du joueur sans puis avec un article (potion ou boost de serveur), le reste étant égal.
+-- Sert à chiffrer l'effet avant l'achat : obligatoire pour ce qui agit sur un tirage.
+function RobuxStore.luckEffect(key: string): (number, number)
+	local product = itemOf("Products", key) :: Monetization.Product
+	local personal = ClientState.personalLuck()
+	if product.serverLuck then
+		local others = personal + (ClientState.luckBoost())
+		return others, others + product.serverLuck.bonus
+	end
+	local potion = Consumables.ById[product.consumable or ""]
+	local others = personal + (ServerLuck.current())
+	return others, others + (potion and potion.luckBonus or 0)
 end
 
 -- Ouvre la fenêtre d'achat de Roblox

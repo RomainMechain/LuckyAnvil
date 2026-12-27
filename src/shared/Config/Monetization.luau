@@ -17,6 +17,7 @@ export type Product = {
 	name: string,
 	random: boolean, -- agit sur un tirage : vente interdite à certains joueurs (PolicyService)
 	consumable: string?, -- id de Config/Consumables donné à l'achat (une potion est bue tout de suite)
+	serverLuck: { bonus: number, seconds: number }?, -- chance pour tout le serveur (ServerLuckService)
 }
 
 local doubleXp: GamePass = {
@@ -41,6 +42,15 @@ local luckPotion: Product = {
 	consumable = "LuckPotion", -- +0,25 de chance pendant 15 min (Config/Consumables)
 }
 
+local serverLuck: Product = {
+	key = "ServerLuck",
+	id = 0,
+	name = "Server Luck",
+	random = true,
+	-- Additif, comme les potions : ×2 rendrait le Mythique trop courant (docs/01_game_design.md « Monétisation »)
+	serverLuck = table.freeze({ bonus = 0.25, seconds = 600 }),
+}
+
 return table.freeze({
 	GamePasses = table.freeze({
 		DoubleXp = table.freeze(doubleXp),
@@ -48,5 +58,6 @@ return table.freeze({
 	}),
 	Products = table.freeze({
 		LuckPotion = table.freeze(luckPotion),
+		ServerLuck = table.freeze(serverLuck),
 	}),
 })

@@ -17,6 +17,7 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Economy = require(Config:WaitForChild("Economy"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
+local ServerLuck = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ServerLuck"))
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
 local C = require(UI:WaitForChild("Components"))
@@ -176,13 +177,16 @@ local function refreshOdds(state: ClientState.State, ingredientBonus: number, no
 	end
 	local level = ClientState.level("Blacksmith")
 	local potionBonus, potionRemaining = ClientState.luckBoost()
+	local serverBonus, serverRemaining = ServerLuck.current()
 	local bonus = ingredientBonus + potionBonus + ClientState.steadyLuck()
 	local probabilities = RarityRoll.odds(level, bonus, state.rerollCommon, ClientState.minRarity(minRarity))
 	for i, row in oddsRows do
 		local p = probabilities[i]
 		row.percent.Text = if noRarity
 			then "-"
-			elseif potionBonus > 0 then RarityRoll.formatExact(p) -- chance peut-être achetée : chances exactes
+			elseif
+				potionBonus > 0 or serverBonus > 0
+			then RarityRoll.formatExact(p) -- chance peut-être achetée : chances exactes
 			elseif p < 0.01 then string.format("%.2f%%", p * 100)
 			else string.format("%.1f%%", p * 100)
 		C.setProgress(row.fill, if noRarity then 0 else p)
@@ -206,6 +210,7 @@ local function refreshOdds(state: ClientState.State, ingredientBonus: number, no
 	line("🔥 Anvil heat", state.heat)
 	line("Talisman", state.gearLuck)
 	line(`Potion ({ClientState.formatDuration(potionRemaining)})`, potionBonus)
+	line(`Server luck ({ClientState.formatDuration(serverRemaining)})`, serverBonus)
 	breakdownLabel.Text = if noRarity then "Materials have no rarity" else table.concat(lines, "\n")
 	local luck = RarityRoll.luck(level, bonus)
 	totalLabel.Text = string.format("TOTAL LUCK ×%.2f%s", luck, if luck >= Rarities.Luck.Max then " (MAX)" else "")

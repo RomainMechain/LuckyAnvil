@@ -15,12 +15,14 @@ local LuckyShop = require(Config:WaitForChild("LuckyShop"))
 local Monetization = require(Config:WaitForChild("Monetization"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
+local ServerLuck = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ServerLuck"))
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
 local C = require(UI:WaitForChild("Components"))
 local Flair = require(UI:WaitForChild("Flair"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local RobuxStore = require(script.Parent.Parent:WaitForChild("RobuxStore"))
+local LuckController = require(script.Parent:WaitForChild("LuckController"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
@@ -114,10 +116,8 @@ local function xpRace(card: Instance)
 	end)
 end
 
--- Chances Légendaire et Mythique du joueur, sans puis avec la potion (détail complet : bouton ALL ODDS)
+-- Chances Légendaire et Mythique du joueur, sans puis avec l'article (détail complet : bouton ALL ODDS)
 local function oddsProof(card: Instance, entry: LuckyShop.Entry): () -> ()
-	local product = (Monetization.Products :: any)[entry.key] :: Monetization.Product
-	local potion = Consumables.ById[product.consumable or ""]
 	local panel = proofPanel(card, "YOUR CHANCES AT THE ANVIL")
 	local rows: { { index: number, odds: TextLabel, gain: TextLabel } } = {}
 	for i, rarity in { Rarities.ById.Legendary, Rarities.ById.Mythic } do
@@ -146,14 +146,14 @@ local function oddsProof(card: Instance, entry: LuckyShop.Entry): () -> ()
 		if not state then
 			return
 		end
-		local level, steady = ClientState.level("Blacksmith"), ClientState.steadyLuck()
-		local without = RarityRoll.odds(level, steady, state.rerollCommon, ClientState.minRarity())
-		local with =
-			RarityRoll.odds(level, steady + (potion.luckBonus or 0), state.rerollCommon, ClientState.minRarity())
+		local level = ClientState.level("Blacksmith")
+		local before, after = RobuxStore.luckEffect(entry.key)
+		local without = RarityRoll.odds(level, before, state.rerollCommon, ClientState.minRarity())
+		local with = RarityRoll.odds(level, after, state.rerollCommon, ClientState.minRarity())
 		for _, row in rows do
-			local before, after = without[row.index], with[row.index]
-			row.odds.Text = string.format("%.2f%% → %.2f%%", before * 100, after * 100)
-			row.gain.Text = string.format("×%.1f", after / before)
+			local low, high = without[row.index], with[row.index]
+			row.odds.Text = string.format("%.2f%% → %.2f%%", low * 100, high * 100)
+			row.gain.Text = string.format("×%.1f", high / low)
 		end
 	end
 end
@@ -298,7 +298,7 @@ local function buildCard(entry: LuckyShop.Entry, order: number)
 			textSize = 24,
 			radius = 18,
 			onClick = function()
-				UIController.open("Luck")
+				LuckController.show(entry.key)
 			end,
 			parent = card,
 		})
@@ -337,8 +337,11 @@ end
 
 local function pitchOf(card: Card, status: RobuxStore.Status): string
 	local entry = card.entry
+	local product = (Monetization.Products :: any)[entry.key] :: Monetization.Product?
 	if status == "Restricted" then
-		return "Can't be sold to your account, but you can earn it: Daily Gifts, story and daily chest!"
+		return if product and product.serverLuck
+			then "Can't be sold to your account, but you get it too when someone shares it!"
+			else "Can't be sold to your account, but you can earn it: Daily Gifts, story and daily chest!"
 	elseif status == "Maxed" then
 		return "Your luck is already at its maximum. You don't need it!"
 	end
@@ -347,7 +350,13 @@ local function pitchOf(card: Card, status: RobuxStore.Status): string
 	if pass and pass.bagMult and state and status ~= "Owned" then
 		return `{entry.pitch}\nYours: {state.bag.size} → {state.bag.size * pass.bagMult} slots`
 	end
-	local product = (Monetization.Products :: any)[entry.key] :: Monetization.Product?
+	if product and product.serverLuck then
+		local _, remaining, by = ServerLuck.current()
+		if remaining > 0 then
+			local minutes = product.serverLuck.seconds // 60
+			return `Active for {ClientState.formatDuration(remaining)}, thanks to {by}! Another one adds {minutes} minutes.`
+		end
+	end
 	local potion = product and product.consumable and Consumables.ById[product.consumable]
 	if potion and potion.durationSeconds then
 		local bonus, remaining = ClientState.luckBoost()
@@ -405,8 +414,8 @@ end
 
 local function refreshArrows()
 	local x = shelf.CanvasPosition.X
-	arrows.left.Visible = x > 8
-	arrows.right.Visible = x < maxScroll() - 8
+	arrows.left.Visible = x > 40
+	arrows.right.Visible = x < maxScroll() - 40
 end
 
 local function step(t: number)
@@ -499,6 +508,7 @@ local function build()
 		AutomaticCanvasSize = Enum.AutomaticSize.X,
 		ScrollingDirection = Enum.ScrollingDirection.X,
 		ScrollBarThickness = 0, -- flèches et carte qui dépasse suffisent
+		ScrollBarImageTransparency = 1,
 		Parent = window.body,
 	}, {
 		C.list(Enum.FillDirection.Horizontal, 24),

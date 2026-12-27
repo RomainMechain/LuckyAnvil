@@ -208,6 +208,15 @@ function ConfigValidator.run()
 	if not Rarities.ById[Economy.Craft.FirstItemRarity] then
 		fail(`Economy.Craft.FirstItemRarity : rareté inconnue "{Economy.Craft.FirstItemRarity}"`)
 	end
+	for key, product in Monetization.Products :: { [string]: Monetization.Product } do
+		local potion = product.consumable and Consumables.ById[product.consumable]
+		if product.consumable and not potion then
+			fail(`Monetization {key} : consommable inconnu "{product.consumable}"`)
+		end
+		if (product.serverLuck or (potion and potion.kind == "LuckPotion")) and not product.random then
+			fail(`Monetization {key} : agit sur un tirage, donc random = true`)
+		end
+	end
 	for _, entry in LuckyShop.List do
 		local item = (Monetization :: any)[entry.kind][entry.key]
 		if not item then

@@ -7,6 +7,7 @@ local Config = ReplicatedStorage:WaitForChild("Config")
 local Economy = require(Config:WaitForChild("Economy"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Settings = require(Config:WaitForChild("Settings"))
+local ServerLuck = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ServerLuck"))
 
 export type Stack = {
 	id: string, -- « Copper_Pure »
@@ -203,6 +204,15 @@ local receivedAt = os.clock() -- moment de réception de la dernière vue (déco
 
 local listeners: { (State) -> () } = {}
 
+local function notify()
+	local state = ClientState.current
+	if state then
+		for _, listener in listeners do
+			task.spawn(listener, state)
+		end
+	end
+end
+
 -- Appelle `listener` à chaque nouvelle vue (et tout de suite si une vue existe déjà).
 function ClientState.onChanged(listener: (State) -> ())
 	table.insert(listeners, listener)
@@ -231,10 +241,15 @@ function ClientState.luckBoost(): (number, number)
 	return boost.bonus, remaining
 end
 
--- Bonus de chance hors ingrédients et potion : équipement, pages retrouvées, chaleur de l'enclume
-function ClientState.steadyLuck(): number
+-- Bonus de chance propre au joueur, hors ingrédients et potion : équipement, pages retrouvées, chaleur de l'enclume
+function ClientState.personalLuck(): number
 	local state = ClientState.current
 	return if state then state.gearLuck + state.secretLuck + state.heat else 0
+end
+
+-- Même chose, avec la chance offerte à tout le serveur
+function ClientState.steadyLuck(): number
+	return ClientState.personalLuck() + (ServerLuck.current())
 end
 
 -- Index de la rareté minimale garantie au prochain tirage (recette, premier objet du joueur)
@@ -252,12 +267,7 @@ ClientState.tracked = nil :: string?
 
 function ClientState.track(recipeId: string?)
 	ClientState.tracked = recipeId
-	local state = ClientState.current
-	if state then
-		for _, listener in listeners do
-			task.spawn(listener, state)
-		end
-	end
+	notify()
 end
 
 -- Bonus de chance de l'équipement
@@ -314,9 +324,14 @@ local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("StateUpda
 remote.OnClientEvent:Connect(function(state: State)
 	receivedAt = os.clock()
 	ClientState.current = state
-	for _, listener in listeners do
-		task.spawn(listener, state)
-	end
+	notify()
+end)
+
+-- La chance du serveur change aussi les chances affichées : au début du boost et à sa fin
+workspace:GetAttributeChangedSignal("ServerLuckUntil"):Connect(function()
+	notify()
+	local _, remaining = ServerLuck.current()
+	task.delay(remaining + 0.2, notify)
 end)
 
 return ClientState

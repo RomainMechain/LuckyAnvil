@@ -14,7 +14,7 @@
 --       !pass DoubleXp|BigBag on|off simule la possession d'un gamepass
 --       !friends <n>                 simule n amis présents sur le serveur (bonus d'XP)
 --       !badges                      liste les badges Roblox mérités (Studio ne les donne pas vraiment)
---       !buy LuckPotion              simule l'achat d'un dev product
+--       !buy LuckPotion              simule l'achat d'un dev product (LuckPotion, ServerLuck)
 --       !tp hub|mine|cave            téléporte au hub, devant la mine ou dans la caverne
 --       !time <0..24>                règle l'heure du jeu (ex. !time 21)
 --       !tasks [done]                nouveaux défis du jour, ou les trois finis

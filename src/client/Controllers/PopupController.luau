@@ -515,6 +515,22 @@ local HANDLERS: { [string]: (any) -> () } = {
 			})
 		end
 	end,
+	-- Un autre joueur offre de la chance à tout le serveur
+	ServerLuck = function(data)
+		PopupController.card({
+			title = "SERVER LUCK!",
+			subtitle = string.format(
+				"%s gives everyone +%.2f luck at the anvil for %d minutes!",
+				data.by,
+				data.bonus,
+				data.minutes
+			),
+			color = LuckyShop.ByKey.ServerLuck.light,
+			icon = UiIcons.ServerLuck,
+			sound = "LevelUp",
+			hold = 5,
+		})
+	end,
 	WorldFirst = function(data)
 		PopupController.card({
 			title = "WORLD FIRST!",

@@ -13,6 +13,8 @@ local Flair = require(UI:WaitForChild("Flair"))
 local ClientState = require(script.Parent.Parent:WaitForChild("ClientState"))
 local UIController = require(script.Parent:WaitForChild("UIController"))
 local RarityRoll = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RarityRoll"))
+local ServerLuck = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ServerLuck"))
+local LuckyShop = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("LuckyShop"))
 local Monetization = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("Monetization"))
 
 local UiIcons = require(ReplicatedStorage:WaitForChild("Config"):WaitForChild("UiIcons"))
@@ -42,6 +44,8 @@ local EQUIP_SLOTS = {
 local equipSlots: { [string]: EquipSlot } = {}
 local potionBadge: Frame
 local potionLabel: TextLabel
+local serverBadge: Frame
+local serverLabel: TextLabel
 local passChip: Frame
 local shopShine: UIGradient
 
@@ -251,28 +255,40 @@ local function build()
 	})
 
 	-- Potion de chance active : badge sous la pastille de chance, avec le temps restant
-	potionBadge = C.new("Frame", {
-		Name = "Potion",
-		BackgroundColor3 = Theme.Colors.Section,
-		Size = UDim2.fromOffset(200, 38),
+	-- (et sous elle la chance offerte à tout le serveur)
+	local boosts = C.new("Frame", {
+		Name = "LuckBoosts",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(200, 84),
 		Position = UDim2.new(0.5, 150, 0, 80),
 		AnchorPoint = Vector2.new(0.5, 0),
-		Visible = false,
 		Parent = hud,
-	}, { C.corner(19), C.stroke(3, Theme.Colors.Green) })
-	potionLabel = C.title("", 20, Theme.Colors.Green, {
-		Size = UDim2.new(1, -34, 1, 0),
-		Position = UDim2.fromOffset(34, 0),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Parent = potionBadge,
-	})
-	local flask = C.new("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromOffset(44, 44),
-		Position = UDim2.fromOffset(0, -3),
-		Parent = potionBadge,
-	})
-	C.icon(flask, UiIcons.Potion, "Potion")
+	}, { C.list(Enum.FillDirection.Vertical, 8) })
+	local function boostBadge(icon: string, color: Color3, order: number): (Frame, TextLabel)
+		local badge: Frame = C.new("Frame", {
+			BackgroundColor3 = Theme.Colors.Section,
+			Size = UDim2.new(1, 0, 0, 38),
+			LayoutOrder = order,
+			Visible = false,
+			Parent = boosts,
+		}, { C.corner(19), C.stroke(3, color) })
+		local label = C.title("", 20, color, {
+			Size = UDim2.new(1, -34, 1, 0),
+			Position = UDim2.fromOffset(34, 0),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Parent = badge,
+		})
+		local holder = C.new("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(44, 44),
+			Position = UDim2.fromOffset(0, -3),
+			Parent = badge,
+		})
+		C.icon(holder, icon, "Luck")
+		return badge, label
+	end
+	potionBadge, potionLabel = boostBadge(UiIcons.Potion, Theme.Colors.Green, 1)
+	serverBadge, serverLabel = boostBadge(UiIcons.ServerLuck, LuckyShop.ByKey.ServerLuck.light, 2)
 
 	-- Boutons latéraux
 	local column = C.new("Frame", {
@@ -390,6 +406,11 @@ local function refreshLuck()
 	potionBadge.Visible = remaining > 0
 	if remaining > 0 then
 		potionLabel.Text = string.format("+%.2f · %s", potionBonus, ClientState.formatDuration(remaining))
+	end
+	local serverBonus, serverRemaining = ServerLuck.current()
+	serverBadge.Visible = serverRemaining > 0
+	if serverRemaining > 0 then
+		serverLabel.Text = string.format("+%.2f · %s", serverBonus, ClientState.formatDuration(serverRemaining))
 	end
 end
 

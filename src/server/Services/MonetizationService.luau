@@ -1,5 +1,5 @@
 --!strict
--- Gamepasses (2× XP) et dev products (potion de chance, via ProcessReceipt).
+-- Gamepasses et dev products (via ProcessReceipt) : Config/Monetization.
 --
 -- La possession d'un gamepass est vérifiée à la connexion (UserOwnsGamePassAsync) et après un achat en jeu,
 -- puis posée en attribut sur le joueur (`Pass_DoubleXp = true`). Un attribut posé par le serveur est
@@ -15,6 +15,7 @@ local Monetization = require(ReplicatedStorage:WaitForChild("Config"):WaitForChi
 local AnnounceService = require(script.Parent:WaitForChild("AnnounceService"))
 local DataService = require(script.Parent:WaitForChild("DataService"))
 local ConsumableService = require(script.Parent:WaitForChild("ConsumableService"))
+local ServerLuckService = require(script.Parent:WaitForChild("ServerLuckService"))
 
 local MAX_RECEIPTS = 50 -- achats gardés dans le profil (Roblox ne rejoue que les achats récents)
 
@@ -136,10 +137,14 @@ local function productById(id: number): Monetization.Product?
 end
 
 local function grantProduct(player: Player, profile: DataService.Profile, product: Monetization.Product)
+	local message: string? = nil
 	if product.consumable then
-		local message = ConsumableService.grantAndUse(profile, product.consumable)
-		AnnounceService.popup(player, "Purchase", { key = product.key, message = message })
+		message = ConsumableService.grantAndUse(profile, product.consumable)
 	end
+	if product.serverLuck then
+		ServerLuckService.start(player, product.serverLuck.bonus, product.serverLuck.seconds)
+	end
+	AnnounceService.popup(player, "Purchase", { key = product.key, message = message })
 	print(`[Monetization] {player.Name} achète {product.key}`)
 end
 
